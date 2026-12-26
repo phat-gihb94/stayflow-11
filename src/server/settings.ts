@@ -5,7 +5,8 @@ import { BANKS } from "@/lib/banks";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { assertCan, type Actor } from "@/lib/permissions";
-import { parse } from "@/lib/validate";
+import type { OddMonthTier } from "@/lib/rent";
+import { parse, zMoney } from "@/lib/validate";
 import { audit } from "./audit";
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ không hợp lệ.");
@@ -21,7 +22,6 @@ const tier = z.object({
   maxNights: z.coerce.number("Nhập số đêm.").int("Nhập số nguyên.").min(1, "Từ 1 đêm.").max(30, "Tối đa 30."),
   percent: z.coerce.number("Nhập phần trăm.").int("Nhập số nguyên.").min(0, "Từ 0%.").max(100, "Tối đa 100%."),
 });
-export type OddMonthTier = z.infer<typeof tier>;
 
 const tiersSchema = z
   .array(tier)
@@ -55,6 +55,7 @@ const schema = z
     electricUnitPrice: optionalPrice,
     waterUnitPrice: optionalPrice,
     idPhotoRetentionMonths: z.coerce.number("Nhập số tháng.").int("Nhập số nguyên.").min(1, "Từ 1 tháng.").max(120),
+    taxThreshold: zMoney.refine((v) => v >= 1_000_000, "Hãy nhập ngưỡng doanh thu cả năm."),
   })
   .superRefine((s, ctx) => {
     // Điền dở dang sẽ tạo mã QR sai, nên phải đủ cả ba hoặc để trống cả ba.
@@ -66,13 +67,15 @@ const schema = z
 
 export const getSettingRow = () => db.setting.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
 
+export const tiersOf = (row: { oddMonthTiers: string }) => JSON.parse(row.oddMonthTiers) as OddMonthTier[];
+
 export async function getSettings(actor: Actor) {
   assertCan(actor, "settings");
   const row = await getSettingRow();
   return {
     ...row,
     weekendDays: row.weekendDays ? row.weekendDays.split(",").map(Number) : [],
-    oddMonthTiers: JSON.parse(row.oddMonthTiers) as OddMonthTier[],
+    oddMonthTiers: tiersOf(row),
   };
 }
 

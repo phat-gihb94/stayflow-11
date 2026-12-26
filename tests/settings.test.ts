@@ -30,7 +30,8 @@ const form = (patch: object = {}) => ({
   bankAccountName: "",
   electricUnitPrice: "",
   waterUnitPrice: "",
-  idPhotoRetentionMonths: "12",
+  idPhotoRetentionMonths: "36",
+  taxThreshold: "1.000.000.000",
   ...patch,
 });
 

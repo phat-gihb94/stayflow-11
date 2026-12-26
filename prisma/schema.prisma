@@ -42,6 +42,7 @@ model User {
   declarations BookingGuest[]
   payments     Payment[]
   cleaningLogs CleaningLog[]
+  visitors     Visitor[]
 }
 
 model Session {
@@ -88,7 +89,9 @@ model Setting {
   /// null = chưa nhập; chặn chốt điện nước cho tới khi có.
   electricUnitPrice      Int?
   waterUnitPrice         Int?
-  idPhotoRetentionMonths Int      @default(12)
+  idPhotoRetentionMonths Int      @default(36)
+  /// Ngưỡng doanh thu năm để cảnh báo thuế.
+  taxThreshold           Int      @default(1000000000)
   /// Thư mục Google Drive trên máy đang chạy app.
   backupRemoteDir        String   @default("")
   version                Int      @default(1)
@@ -139,6 +142,7 @@ model Room {
   rates        RoomRate[]
   blocks       RoomBlock[]
   bookings     Booking[]
+  stays        BookingRoom[]
   readings     UtilityReading[]
   expenses     Expense[]
   maintenances Maintenance[]
@@ -263,8 +267,11 @@ model Booking {
 
   guests         BookingGuest[]
   nights         BookingNight[]
+  stays          BookingRoom[]
   changes        BookingChange[]
   fees           BookingFee[]
+  extras         BookingExtra[]
+  visitors       Visitor[]
   readings       UtilityReading[]
   invoices       Invoice[]
   payments       Payment[]
@@ -293,6 +300,23 @@ model BookingGuest {
   @@unique([bookingId, guestId])
 }
 
+/// Booking giữ phòng nào trong đoạn [fromDate, toDate). Là nguồn DUY NHẤT để kiểm tra trùng
+/// lịch, vẽ lịch và tính tỷ lệ lấp đầy. Các đoạn của một booking nối liền nhau và phủ đúng
+/// [checkInDate, checkOutDate); chuyển phòng giữa kỳ thì có nhiều đoạn. Booking.roomId là
+/// phòng của đoạn cuối. Booking đã hủy hoặc không đến thì không có đoạn nào.
+model BookingRoom {
+  id        Int     @id @default(autoincrement())
+  bookingId Int
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  roomId    Int
+  room      Room    @relation(fields: [roomId], references: [id])
+  fromDate  String
+  toDate    String
+
+  @@index([roomId, fromDate])
+  @@index([bookingId])
+}
+
 model BookingNight {
   id        Int     @id @default(autoincrement())
   bookingId Int
@@ -308,6 +332,8 @@ enum BookingChangeType {
   SHORTEN
   MOVE_ROOM
   CHANGE_PRICE
+  CANCEL
+  NO_SHOW
 }
 
 model BookingChange {
@@ -333,6 +359,24 @@ model BookingFee {
 
 // ───────────── Tiền ─────────────
 
+/// Phụ thu, bồi thường, giảm giá. amount luôn dương; DISCOUNT thì trừ đi.
+/// Ngắn hạn: cộng thẳng vào số phải thu. Dài hạn: chờ đưa vào phiếu kế tiếp (invoiceId).
+model BookingExtra {
+  id          Int             @id @default(autoincrement())
+  bookingId   Int
+  booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  type        InvoiceItemType
+  description String
+  amount      Int
+  date        String
+  invoiceId   Int?
+  invoice     Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+
+  @@index([bookingId])
+  @@index([invoiceId])
+}
+
 enum ReadingKind {
   MOVE_IN
   MONTHLY
@@ -353,10 +397,14 @@ model UtilityReading {
   electric  Float?
   water     Float?
   photoPath String?
+  /// Phiếu đã tính tiền tới chỉ số này; null = chưa tính.
+  invoiceId Int?
+  invoice   Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   createdAt DateTime    @default(now())
 
   @@index([roomId, readDate])
   @@index([bookingId, readDate])
+  @@index([invoiceId])
 }
 
 enum UtilityType {
@@ -383,12 +431,17 @@ enum InvoiceStatus {
   VOID
 }
 
+/// Phiếu báo tiền dài hạn. Ngắn hạn không có Invoice: số phải thu tính thẳng từ booking.
 model Invoice {
   id          Int           @id @default(autoincrement())
   number      String        @unique
   bookingId   Int
   booking     Booking       @relation(fields: [bookingId], references: [id])
   title       String
+  /// "YYYY-MM"; null = phiếu quyết toán khi trả phòng.
+  month       String?
+  /// "bookingId:YYYY-MM" hoặc "bookingId:FINAL"; null khi đã hủy. Chặn lập trùng phiếu cùng kỳ.
+  liveKey     String?       @unique
   periodStart String
   periodEnd   String
   total       Int
@@ -402,6 +455,8 @@ model Invoice {
 
   items    InvoiceItem[]
   payments Payment[]
+  readings UtilityReading[]
+  extras   BookingExtra[]
 
   @@index([bookingId, periodStart])
   @@index([status, dueDate])
@@ -423,11 +478,17 @@ model InvoiceItem {
   invoice     Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   type        InvoiceItemType
   description String
+  /// Tháng của dòng tiền phòng. quantity là phần tháng đã tính (0,5 = 50%), kể cả khi amount được sửa tay.
+  month       String?
   quantity    Float           @default(1)
   unitPrice   Int
   amount      Int
   oldReading  Float?
   newReading  Float?
+  /// Lý do khi quản lý sửa số tiền.
+  note        String          @default("")
+
+  @@index([invoiceId])
 }
 
 enum PaymentDirection {
@@ -440,14 +501,17 @@ enum PaymentMethod {
   TRANSFER
   CARD
   OTA
+  /// Trả bằng tiền cọc khi quyết toán.
   DEPOSIT
+  /// Bù trừ giữa hai phiếu của cùng booking, tổng luôn bằng 0.
+  OFFSET
 }
 
 model Payment {
   id           Int              @id @default(autoincrement())
   bookingId    Int
   booking      Booking          @relation(fields: [bookingId], references: [id])
-  /// null = tiền trả trước, chưa gắn hóa đơn.
+  /// null = khoản thu của booking ngắn hạn, hoặc hoàn tiền khi hủy booking.
   invoiceId    Int?
   invoice      Invoice?         @relation(fields: [invoiceId], references: [id])
   direction    PaymentDirection @default(IN)
@@ -457,6 +521,8 @@ model Payment {
   receivedById Int?
   receivedBy   User?            @relation(fields: [receivedById], references: [id])
   notes        String           @default("")
+  /// Các dòng sinh ra trong một lần quyết toán có chung mã, để hủy cùng nhau.
+  settlementId String?
   voidedAt     DateTime?
   voidReason   String?
   createdAt    DateTime         @default(now())
@@ -473,17 +539,21 @@ enum DepositEntryType {
   FORFEITED
 }
 
-/// Sổ tiền cọc dài hạn. Không phải doanh thu, trừ APPLIED và FORFEITED.
+/// Sổ tiền cọc dài hạn. RECEIVED/REFUNDED không phải doanh thu. FORFEITED là doanh thu.
+/// APPLIED luôn đi kèm Payment method DEPOSIT cùng settlementId; doanh thu chỉ đếm ở Payment.
 model DepositEntry {
-  id        Int              @id @default(autoincrement())
-  bookingId Int
-  booking   Booking          @relation(fields: [bookingId], references: [id])
-  type      DepositEntryType
-  amount    Int
-  date      String
-  method    PaymentMethod
-  notes     String           @default("")
-  createdAt DateTime         @default(now())
+  id           Int              @id @default(autoincrement())
+  bookingId    Int
+  booking      Booking          @relation(fields: [bookingId], references: [id])
+  type         DepositEntryType
+  amount       Int
+  date         String
+  method       PaymentMethod
+  notes        String           @default("")
+  settlementId String?
+  voidedAt     DateTime?
+  voidReason   String?
+  createdAt    DateTime         @default(now())
 
   @@index([bookingId])
   @@index([date])
@@ -525,13 +595,15 @@ enum MaintenanceStatus {
 
 model Maintenance {
   id            Int               @id @default(autoincrement())
-  roomId        Int
-  room          Room              @relation(fields: [roomId], references: [id])
+  /// null = khu vực chung.
+  roomId        Int?
+  room          Room?             @relation(fields: [roomId], references: [id])
   equipment     String
   description   String            @default("")
   reportedAt    DateTime          @default(now())
   performedDate String?
   intervalDays  Int?
+  /// PENDING: null = báo hỏng cần sửa ngay; có ngày = lịch định kỳ.
   nextDueDate   String?
   status        MaintenanceStatus @default(PENDING)
   createdAt     DateTime          @default(now())
@@ -560,4 +632,24 @@ model CleaningLog {
   userId    Int
   user      User     @relation(fields: [userId], references: [id])
   cleanedAt DateTime @default(now())
+}
+
+/// Sổ người đến thăm. Giữ ít nhất 36 tháng (SPEC 9); app không tự xóa.
+model Visitor {
+  id           Int       @id @default(autoincrement())
+  bookingId    Int
+  booking      Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  roomNumber   String
+  fullName     String
+  idType       IdType    @default(CCCD)
+  idNumber     String
+  phone        String    @default("")
+  notes        String    @default("")
+  arrivedAt    DateTime  @default(now())
+  leftAt       DateTime?
+  recordedById Int?
+  recordedBy   User?     @relation(fields: [recordedById], references: [id])
+
+  @@index([bookingId])
+  @@index([arrivedAt])
 }

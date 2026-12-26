@@ -45,3 +45,20 @@ export function formatDateTime(at: Date): string {
   const p = Object.fromEntries(dateTime.formatToParts(at).map((x) => [x.type, x.value]));
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
+
+const WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+/** 0 = Chủ nhật ... 6 = Thứ Bảy */
+export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
+/** "2026-12-26" → "Thứ Bảy, 26/12/2026" */
+export const formatLongDay = (day: string) => `${WEEKDAYS[weekdayOf(day)]}, ${formatDay(day)}`;
+
+/** Cộng tháng; ngày không có thì lấy ngày cuối tháng: 31/01 + 1 tháng = 28/02. */
+export function addMonths(day: string, n: number) {
+  const [y, m, d] = day.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0));
+  return `${last.toISOString().slice(0, 8)}${String(Math.min(d, last.getUTCDate())).padStart(2, "0")}`;
+}
+
+/** Các ngày trong [from, to). */
+export const eachDay = (from: string, to: string) =>
+  Array.from({ length: Math.max(0, daysBetween(from, to)) }, (_, i) => addDays(from, i));

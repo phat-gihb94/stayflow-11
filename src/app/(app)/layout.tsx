@@ -11,17 +11,17 @@ import { getSettingRow } from "@/server/settings";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const actor = await requirePage("view");
   const { propertyName } = await getSettingRow();
-  const allowed = (["view", "settings", "users", "backup", "audit"] as NavPermission[]).filter((p) => can(actor, p));
+  const allowed = (["view", "operate", "settings", "users", "backup", "audit"] as NavPermission[]).filter((p) => can(actor, p));
   return (
-    <div className="md:grid md:min-h-dvh md:grid-cols-[14rem_minmax(0,1fr)]">
-      <aside className="hidden border-r bg-card p-4 md:block">
+    <div className="print:block! md:grid md:min-h-dvh md:grid-cols-[14rem_minmax(0,1fr)]">
+      <aside className="hidden border-r bg-card p-4 md:block print:hidden!">
         <div className="sticky top-4">
           <p className="mb-6 px-3 text-lg font-semibold tracking-tight text-primary">{propertyName}</p>
           <Nav allowed={allowed} variant="side" />
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="flex items-center justify-between gap-3 border-b bg-card px-4 py-2.5 md:px-8">
+        <header className="flex items-center justify-between gap-3 border-b bg-card px-4 py-2.5 md:px-8 print:hidden">
           <p className="truncate font-semibold text-primary md:hidden">{propertyName}</p>
           <div className="ml-auto flex min-w-0 items-center gap-2">
             <Link href="/doi-mat-khau" className="truncate py-2 text-sm underline-offset-4 hover:underline" title="Đổi mật khẩu">
@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         {actor.grantEndsAt && (
-          <p className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950 md:px-8">
+          <p className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950 md:px-8 print:hidden">
             Bạn đang được ủy quyền vận hành đến hết ngày {formatDay(addDays(toDay(actor.grantEndsAt), -1))}. Mọi thao tác đều được ghi lại.
           </p>
         )}

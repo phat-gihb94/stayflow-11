@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import { markCleanAction, markDirtyAction } from "@/app/stay-actions";
+import { ActionForm, SubmitButton } from "@/components/action-form";
+import { PageHeader } from "@/components/page-header";
+import { formatDateTime } from "@/lib/dates";
+import { listCleaning } from "@/server/rooms";
+import { requirePage } from "@/server/session";
+
+export const metadata: Metadata = { title: "Dọn phòng" };
+
+export default async function CleaningPage() {
+  const actor = await requirePage("operate");
+  const rooms = await listCleaning(actor);
+  const arriving = (r: (typeof rooms)[number]) => r.bookings.some((b) => b.status === "CONFIRMED");
+  // Phòng có khách sắp vào hôm nay được dọn trước.
+  const dirty = rooms.filter((r) => r.cleanStatus === "DIRTY").sort((a, b) => Number(arriving(b)) - Number(arriving(a)));
+  const clean = rooms.filter((r) => r.cleanStatus === "CLEAN");
+  return (
+    <>
+      <PageHeader title="Dọn phòng">{dirty.length ? `${dirty.length} phòng chờ dọn.` : "Không còn phòng nào chờ dọn."}</PageHeader>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {dirty.map((r) => (
+          <li key={r.id} className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+            <p className="text-2xl font-semibold">{r.roomNumber}</p>
+            <p className="mt-0.5 text-sm">
+              {arriving(r) ? <strong>Có khách nhận phòng hôm nay</strong> : r.bookings.some((b) => b.status === "CHECKED_IN") ? "Khách đang ở" : "Phòng trống"}
+            </p>
+            <ActionForm action={markCleanAction} className="mt-3">
+              <input type="hidden" name="id" value={r.id} />
+              <SubmitButton className="h-12 w-full text-base md:h-12">Đã dọn xong</SubmitButton>
+            </ActionForm>
+          </li>
+        ))}
+      </ul>
+      <h2 className="mt-7 mb-3 font-semibold">Phòng sạch</h2>
+      <ul className="divide-y rounded-xl border bg-card">
+        {clean.map((r) => (
+          <li key={r.id} className="flex items-center justify-between gap-3 p-3">
+            <div className="min-w-0">
+              <p className="font-medium">{r.roomNumber}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {r.cleaningLogs[0] ? `Dọn ${formatDateTime(r.cleaningLogs[0].cleanedAt)}, ${r.cleaningLogs[0].user.fullName}` : "Chưa có lần dọn nào được ghi"}
+              </p>
+            </div>
+            <ActionForm action={markDirtyAction}>
+              <input type="hidden" name="id" value={r.id} />
+              <SubmitButton variant="outline" size="sm">
+                Cần dọn
+              </SubmitButton>
+            </ActionForm>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

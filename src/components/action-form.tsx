@@ -78,10 +78,10 @@ function Secret({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function SubmitButton({ children, ...props }: React.ComponentProps<typeof Button>) {
+export function SubmitButton({ children, disabled, ...props }: React.ComponentProps<typeof Button>) {
   const { pending } = use(FormContext);
   return (
-    <Button type="submit" disabled={pending} {...props}>
+    <Button type="submit" disabled={pending || disabled} {...props}>
       {pending ? "Đang xử lý…" : children}
     </Button>
   );
@@ -144,6 +144,48 @@ export function SelectField({ name, label, hint, className, children, ...select 
       <select {...select} {...aria} className={controlClass}>
         {children}
       </select>
+    </FieldFrame>
+  );
+}
+
+export function TextareaField({ name, label, hint, className, ...input }: FieldProps & Omit<React.ComponentProps<"textarea">, "name" | "id">) {
+  const { id, error, aria } = useField(name);
+  return (
+    <FieldFrame {...{ id, label, hint, error, className }}>
+      <textarea rows={3} {...input} {...aria} className={cn(controlClass, "h-auto py-2 md:h-auto")} />
+    </FieldFrame>
+  );
+}
+
+export function MoneyField(props: React.ComponentProps<typeof TextField>) {
+  return <TextField inputMode="numeric" autoComplete="off" {...props} />;
+}
+
+export function CheckField({ name, label, className, ...input }: Omit<FieldProps, "hint"> & Omit<React.ComponentProps<"input">, "name" | "id">) {
+  const { id, error, aria } = useField(name);
+  return (
+    <div className={className}>
+      <label htmlFor={id} className={cn("flex min-h-10 items-center gap-2.5 text-sm", error && "font-medium text-red-700")}>
+        <input type="checkbox" value="1" {...input} {...aria} className="size-4.5 shrink-0 accent-primary" />
+        {label}
+      </label>
+      <p id={`${id}-note`} className="sr-only">
+        {error}
+      </p>
+    </div>
+  );
+}
+
+export function FileField({ name, label, hint, className, ...input }: FieldProps & Omit<React.ComponentProps<"input">, "name" | "id" | "type">) {
+  const { id, error, aria } = useField(name);
+  return (
+    <FieldFrame {...{ id, label, hint, error, className }}>
+      <input
+        type="file"
+        {...input}
+        {...aria}
+        className="block w-full min-w-0 text-sm file:mr-3 file:h-10 file:rounded-lg file:border file:border-solid file:border-input file:bg-card file:px-3 file:text-sm file:font-medium"
+      />
     </FieldFrame>
   );
 }

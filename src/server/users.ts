@@ -4,11 +4,11 @@ import { addDays, daysBetween, formatDay, isDay, startOfDay, today, toDay } from
 import { AppError } from "@/lib/errors";
 import { generatePassword, hashPassword } from "@/lib/password";
 import { assertCan, type Actor } from "@/lib/permissions";
-import { parse } from "@/lib/validate";
+import { parse, STALE } from "@/lib/validate";
 import { audit } from "./audit";
 
 export const MAX_GRANT_DAYS = 90;
-const STALE = "Dữ liệu vừa được người khác thay đổi. Hãy tải lại trang rồi thử lại.";
+
 
 const createSchema = z.object({
   username: z

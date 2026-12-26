@@ -1,6 +1,10 @@
-import { today } from "@/lib/dates";
+import { addDays, today } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { assertCan, type Actor } from "@/lib/permissions";
+import { monthEnd, monthOf, monthStart } from "@/lib/rent";
+import { dueMaintenance } from "./maintenance";
+import { getDebts, totalDepositHeld, unsettledBookings } from "./money";
+import { getTaxState } from "./reports";
 
 export type RoomState = "MAINTENANCE" | "OCCUPIED" | "DIRTY" | "READY";
 
@@ -20,6 +24,7 @@ export async function getOverview(actor: Actor, day = today()) {
         orderBy: { checkInDate: "desc" },
         take: 1,
         select: {
+          id: true,
           type: true,
           checkOutDate: true,
           primaryGuest: { select: { fullName: true, nationality: true } },
@@ -42,6 +47,7 @@ export async function getOverview(actor: Actor, day = today()) {
       state,
       blockReason: blocks[0]?.reason ?? null,
       stay: stay && {
+        bookingId: stay.id,
         type: stay.type,
         guestName: stay.primaryGuest.fullName,
         nationality: stay.primaryGuest.nationality,
@@ -63,4 +69,54 @@ export async function getOverview(actor: Actor, day = today()) {
       undeclaredGuests: list.reduce((n, r) => n + (r.stay?.undeclared ?? 0), 0),
     },
   };
+}
+
+const PERMIT_WARNING_DAYS = 14;
+const CONTRACT_WARNING_DAYS = 30;
+
+/** Việc cần làm hôm nay. Không trả về số giấy tờ nên người chỉ xem cũng dùng được. */
+export async function getTodayTasks(actor: Actor, day = today()) {
+  assertCan(actor, "view");
+  const booking = {
+    select: {
+      id: true,
+      status: true,
+      checkInDate: true,
+      checkOutDate: true,
+      room: { select: { roomNumber: true, cleanStatus: true } },
+      primaryGuest: { select: { fullName: true } },
+    },
+  } as const;
+  const [arrivals, departures, ending, permits] = await Promise.all([
+    db.booking.findMany({ where: { status: "CONFIRMED", checkInDate: { lte: day } }, orderBy: { checkInDate: "asc" }, ...booking }),
+    db.booking.findMany({ where: { status: "CHECKED_IN", checkOutDate: { lte: day } }, orderBy: { checkOutDate: "asc" }, ...booking }),
+    db.booking.findMany({
+      where: { status: "CHECKED_IN", type: "LONG_TERM", checkOutDate: { gt: day, lte: addDays(day, CONTRACT_WARNING_DAYS) } },
+      orderBy: { checkOutDate: "asc" },
+      ...booking,
+    }),
+    db.bookingGuest.findMany({
+      where: { arrivedAt: { not: null }, leftAt: null, guest: { nationality: { not: "VN" }, residencePermitExpiry: { lte: addDays(day, PERMIT_WARNING_DAYS) } } },
+      select: { id: true, bookingId: true, guest: { select: { fullName: true, residencePermitExpiry: true } }, booking: { select: { room: { select: { roomNumber: true } } } } },
+    }),
+  ]);
+  return { arrivals, departures, ending, permits };
+}
+
+/** Phần tiền và bảo trì của trang tổng quan. */
+export async function getMoneyTasks(actor: Actor, day = today()) {
+  assertCan(actor, "view");
+  const month = monthOf(day);
+  const [debts, deposits, unsettled, maintenance, tax, unbilled] = await Promise.all([
+    getDebts(actor, day),
+    totalDepositHeld(actor),
+    unsettledBookings(actor),
+    dueMaintenance(actor, day),
+    getTaxState(actor, Number(day.slice(0, 4))),
+    db.booking.findMany({
+      where: { type: "LONG_TERM", status: "CHECKED_IN", checkInDate: { lt: monthEnd(month) }, checkOutDate: { gt: monthStart(month) }, invoices: { none: { month, status: { not: "VOID" } } } },
+      select: { id: true, room: { select: { roomNumber: true } }, primaryGuest: { select: { fullName: true } } },
+    }),
+  ]);
+  return { month, overdue: debts.filter((d) => d.overdue && d.due > 0), debt: debts.reduce((s, d) => s + Math.max(0, d.due), 0), deposits, unsettled, maintenance, tax, unbilled };
 }

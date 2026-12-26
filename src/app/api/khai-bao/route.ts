@@ -1,0 +1,14 @@
+import { today } from "@/lib/dates";
+import { exportDeclarations } from "@/server/declarations";
+import { serveFile } from "@/server/download";
+
+export async function GET(request: Request) {
+  const q = new URL(request.url).searchParams;
+  const kind = q.get("loai") === "viet-nam" ? "viet-nam" : "nuoc-ngoai";
+  const format = q.get("dang") === "csv" ? "csv" : "xlsx";
+  return serveFile(async (actor) => ({
+    body: await exportDeclarations(actor, kind, q.get("xong") === "1", format),
+    type: format === "csv" ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    name: `khai-bao-${kind}-${today()}.${format}`,
+  }));
+}

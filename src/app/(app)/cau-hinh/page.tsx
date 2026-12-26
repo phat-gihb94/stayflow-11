@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { saveSettingsAction } from "@/app/actions";
-import { ActionForm, SelectField, SubmitButton, TextField } from "@/components/action-form";
+import { ActionForm, MoneyField, SelectField, SubmitButton, TextField } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/section";
 import { BANKS } from "@/lib/banks";
@@ -79,7 +79,11 @@ export default async function SettingsPage() {
           </div>
         </Section>
 
-        <Section title="Ảnh giấy tờ của khách">
+        <Section title="Cảnh báo ngưỡng thuế" description="App cảnh báo khi doanh thu trong năm gần tới ngưỡng này. App không tính số thuế phải nộp.">
+          <MoneyField name="taxThreshold" label="Ngưỡng doanh thu cả năm (₫)" defaultValue={price(s.taxThreshold)} className="max-w-xs" required />
+        </Section>
+
+        <Section title="Ảnh giấy tờ của khách" description="Thông tin khách lưu trú phải giữ ít nhất 36 tháng. Hỏi công an phường trước khi đặt thấp hơn.">
           <TextField
             name="idPhotoRetentionMonths"
             label="Nhắc xóa sau khi trả phòng (tháng)"

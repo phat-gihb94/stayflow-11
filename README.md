@@ -2,8 +2,8 @@
 
 Phần mềm quản lý căn hộ 11 phòng. Yêu cầu và lộ trình: [SPEC.md](SPEC.md).
 
-**Đã xong:** Phase 0 và 1 (tài khoản, phân quyền, ủy quyền tạm thời, cấu hình, sao lưu mã hóa, màn hình tổng quan chỉ xem).
-**Chưa có:** tạo booking, nhận/trả phòng, hóa đơn, báo cáo. Xem Phase 2–4 trong SPEC.
+**Đã xong:** Phase 0 đến 4 (tài khoản, phân quyền, sao lưu mã hóa, lịch phòng, đặt phòng, nhận/trả phòng, khai báo lưu trú, thu tiền, cọc, điện nước, phiếu kèm mã VietQR, chi phí, bảo trì, báo cáo).
+**Chưa có:** đưa lên VPS (Phase 5), Excel theo mẫu của cổng khai báo.
 
 ## Chạy app
 
@@ -39,7 +39,16 @@ Wi-Fi của khách phải tách khỏi Wi-Fi này.
 
 - **Sao lưu → Hiện khóa để in.** In ra giấy, cất 2 nơi, không lưu trên Google Drive. Mất khóa và hỏng máy cùng lúc thì không ai lấy lại được dữ liệu.
 - **Sao lưu → Thư mục Google Drive.** Cài Google Drive for Desktop, rồi nhập một thư mục trong Drive.
-- Trước khi dùng thật: `npm run db:clear-sample` để xóa dữ liệu mẫu.
+- **Cấu hình.** Nhập tài khoản ngân hàng để phiếu có mã QR, và giá điện nước để lập được phiếu tháng. Chuyển thử một khoản nhỏ bằng mã QR trước khi gửi phiếu cho khách.
+- Trước khi dùng thật: tắt app, rồi chạy `npm run db:clear-sample` để xóa dữ liệu mẫu. Nếu bạn đã tạo booking để dùng thử, chạy `npm run db:clear-sample -- --tat-ca`: lệnh này xóa **mọi** booking, khách, thu chi, bảo trì, đồ thất lạc và hóa đơn điện nước, giữ phòng, tài khoản và cấu hình. App tự sao lưu trước khi xóa.
+
+## Mỗi tháng với khách dài hạn
+
+1. Cuối tháng, đọc đồng hồ rồi vào **Thu tiền → Chốt điện nước và lập phiếu tháng**.
+2. Mở từng phiếu, bấm **Lưu thành ảnh** và gửi cho khách.
+3. Khi nhận được tiền, mở phiếu và bấm **Ghi thu tiền**. App không tự biết khách đã chuyển khoản.
+
+Khi khách trả phòng, trang booking hướng dẫn 2 bước: lập phiếu cuối, rồi quyết toán tiền cọc.
 
 ## Lệnh khác
 
