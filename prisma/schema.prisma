@@ -1,0 +1,563 @@
+// Quy ước:
+// - Tiền: số nguyên VNĐ.
+// - Ngày thuần (nhận/trả phòng, ngày thu...): String "YYYY-MM-DD", không dính múi giờ.
+// - Thời điểm (đăng nhập, khai báo...): DateTime.
+// - version: tăng mỗi lần sửa, để phát hiện hai người cùng sửa một mục.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ───────────── Hệ thống ─────────────
+
+enum Role {
+  ADMIN
+  VIEWER
+}
+
+model User {
+  id                 Int       @id @default(autoincrement())
+  username           String    @unique
+  passwordHash       String
+  fullName           String
+  role               Role
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  failedLogins       Int       @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  sessions     Session[]
+  grants       RoleGrant[]    @relation("GrantUser")
+  grantsGiven  RoleGrant[]    @relation("GrantGivenBy")
+  auditLogs    AuditLog[]
+  declarations BookingGuest[]
+  payments     Payment[]
+  cleaningLogs CleaningLog[]
+}
+
+model Session {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Ủy quyền tạm thời: VIEWER được quyền vận hành trong khoảng [startsAt, endsAt).
+model RoleGrant {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation("GrantUser", fields: [userId], references: [id])
+  startsAt    DateTime
+  endsAt      DateTime
+  grantedById Int
+  grantedBy   User      @relation("GrantGivenBy", fields: [grantedById], references: [id])
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, endsAt])
+}
+
+/// Luôn chỉ có một dòng, id = 1.
+model Setting {
+  id                     Int      @id @default(1)
+  propertyName           String   @default("StayFlow 11")
+  propertyAddress        String   @default("")
+  checkInTime            String   @default("14:00")
+  checkOutTime           String   @default("12:00")
+  /// Các đêm tính giá cuối tuần, 0 = Chủ nhật ... 6 = Thứ Bảy.
+  weekendDays            String   @default("5,6")
+  /// JSON: [{"maxNights":7,"percent":25}, ...]; nhiều đêm hơn bậc cuối = 100%.
+  oddMonthTiers          String   @default("[{\"maxNights\":7,\"percent\":25},{\"maxNights\":14,\"percent\":50},{\"maxNights\":21,\"percent\":75}]")
+  bankBin                String   @default("")
+  bankName               String   @default("")
+  bankAccountNo          String   @default("")
+  bankAccountName        String   @default("")
+  /// null = chưa nhập; chặn chốt điện nước cho tới khi có.
+  electricUnitPrice      Int?
+  waterUnitPrice         Int?
+  idPhotoRetentionMonths Int      @default(12)
+  /// Thư mục Google Drive trên máy đang chạy app.
+  backupRemoteDir        String   @default("")
+  version                Int      @default(1)
+  updatedAt              DateTime @updatedAt
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id])
+  /// true khi thao tác được làm nhờ ủy quyền tạm thời.
+  viaGrant  Boolean  @default(false)
+  action    String
+  entity    String
+  entityId  String?
+  summary   String
+  before    String?
+  after     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+// ───────────── Phòng và giá ─────────────
+
+enum CleanStatus {
+  CLEAN
+  DIRTY
+}
+
+model Room {
+  id           Int         @id @default(autoincrement())
+  roomNumber   String      @unique
+  floor        Int
+  roomType     String      @default("Studio")
+  maxGuests    Int         @default(2)
+  dailyPrice   Int
+  weekendPrice Int
+  monthlyPrice Int
+  cleanStatus  CleanStatus @default(CLEAN)
+  doorCode     String      @default("")
+  notes        String      @default("")
+  version      Int         @default(1)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  rates        RoomRate[]
+  blocks       RoomBlock[]
+  bookings     Booking[]
+  readings     UtilityReading[]
+  expenses     Expense[]
+  maintenances Maintenance[]
+  lostItems    LostItem[]
+  cleaningLogs CleaningLog[]
+}
+
+model RoomRate {
+  id     Int    @id @default(autoincrement())
+  roomId Int
+  room   Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  date   String
+  price  Int
+  label  String @default("")
+
+  @@unique([roomId, date])
+}
+
+/// Khóa phòng trong [startDate, endDate).
+model RoomBlock {
+  id        Int      @id @default(autoincrement())
+  roomId    Int
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  startDate String
+  endDate   String
+  reason    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([roomId, startDate])
+}
+
+// ───────────── Khách và booking ─────────────
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum IdType {
+  CCCD
+  PASSPORT
+  OTHER
+}
+
+model Guest {
+  id                    Int      @id @default(autoincrement())
+  fullName              String
+  gender                Gender?
+  dateOfBirth           String?
+  /// Mã quốc gia ISO 3166-1 alpha-2, VD: VN, KR, US.
+  nationality           String   @default("VN")
+  idType                IdType   @default(PASSPORT)
+  idNumber              String   @default("")
+  /// Chứng nhận tạm trú / gia hạn / thẻ tạm trú (khách nước ngoài).
+  residencePermitType   String   @default("")
+  residencePermitExpiry String?
+  phone                 String   @default("")
+  email                 String   @default("")
+  licensePlate          String   @default("")
+  idFrontPath           String?
+  idBackPath            String?
+  notes                 String   @default("")
+  version               Int      @default(1)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  primaryBookings Booking[]
+  stays           BookingGuest[]
+
+  @@index([fullName])
+  @@index([idNumber])
+  @@index([phone])
+}
+
+enum BookingType {
+  SHORT_TERM
+  LONG_TERM
+}
+
+enum BookingSource {
+  DIRECT
+  ZALO
+  AIRBNB
+  BOOKING
+  AGODA
+  OTHER
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+
+/// Khoảng ở là [checkInDate, checkOutDate).
+model Booking {
+  id               Int           @id @default(autoincrement())
+  code             String        @unique
+  roomId           Int
+  room             Room          @relation(fields: [roomId], references: [id])
+  primaryGuestId   Int
+  primaryGuest     Guest         @relation(fields: [primaryGuestId], references: [id])
+  type             BookingType
+  source           BookingSource @default(DIRECT)
+  externalId       String?
+  checkInDate      String
+  checkOutDate     String
+  actualCheckInAt  DateTime?
+  actualCheckOutAt DateTime?
+  /// Chỉ dùng cho dài hạn. Ngắn hạn lưu giá từng đêm ở BookingNight.
+  monthlyPrice     Int?
+  depositRequired  Int           @default(0)
+  status           BookingStatus @default(CONFIRMED)
+  contractPath     String?
+  notes            String        @default("")
+  version          Int           @default(1)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  guests         BookingGuest[]
+  nights         BookingNight[]
+  changes        BookingChange[]
+  fees           BookingFee[]
+  readings       UtilityReading[]
+  invoices       Invoice[]
+  payments       Payment[]
+  depositEntries DepositEntry[]
+  lostItems      LostItem[]
+
+  @@unique([source, externalId])
+  @@index([roomId, checkInDate])
+  @@index([status])
+}
+
+/// Mỗi người ở trong phòng một dòng; khai báo lưu trú theo từng người.
+model BookingGuest {
+  id             Int       @id @default(autoincrement())
+  bookingId      Int
+  booking        Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  guestId        Int
+  guest          Guest     @relation(fields: [guestId], references: [id])
+  arrivedAt      DateTime?
+  leftAt         DateTime?
+  declaredAt     DateTime?
+  declaredById   Int?
+  declaredBy     User?     @relation(fields: [declaredById], references: [id])
+  declarationRef String    @default("")
+
+  @@unique([bookingId, guestId])
+}
+
+model BookingNight {
+  id        Int     @id @default(autoincrement())
+  bookingId Int
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  date      String
+  price     Int
+
+  @@unique([bookingId, date])
+}
+
+enum BookingChangeType {
+  EXTEND
+  SHORTEN
+  MOVE_ROOM
+  CHANGE_PRICE
+}
+
+model BookingChange {
+  id            Int               @id @default(autoincrement())
+  bookingId     Int
+  booking       Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  type          BookingChangeType
+  effectiveDate String
+  oldValue      String
+  newValue      String
+  notes         String            @default("")
+  createdAt     DateTime          @default(now())
+}
+
+model BookingFee {
+  id        Int     @id @default(autoincrement())
+  bookingId Int
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  name      String
+  amount    Int
+  isActive  Boolean @default(true)
+}
+
+// ───────────── Tiền ─────────────
+
+enum ReadingKind {
+  MOVE_IN
+  MONTHLY
+  MOVE_OUT
+  METER_OLD_END
+  METER_NEW_START
+}
+
+model UtilityReading {
+  id        Int         @id @default(autoincrement())
+  roomId    Int
+  room      Room        @relation(fields: [roomId], references: [id])
+  bookingId Int?
+  booking   Booking?    @relation(fields: [bookingId], references: [id])
+  readDate  String
+  kind      ReadingKind
+  /// null khi chỉ thay một trong hai đồng hồ.
+  electric  Float?
+  water     Float?
+  photoPath String?
+  createdAt DateTime    @default(now())
+
+  @@index([roomId, readDate])
+  @@index([bookingId, readDate])
+}
+
+enum UtilityType {
+  ELECTRIC
+  WATER
+}
+
+model UtilityBill {
+  id          Int         @id @default(autoincrement())
+  year        Int
+  month       Int
+  type        UtilityType
+  totalUsage  Float
+  totalAmount Int
+  createdAt   DateTime    @default(now())
+
+  @@unique([year, month, type])
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  VOID
+}
+
+model Invoice {
+  id          Int           @id @default(autoincrement())
+  number      String        @unique
+  bookingId   Int
+  booking     Booking       @relation(fields: [bookingId], references: [id])
+  title       String
+  periodStart String
+  periodEnd   String
+  total       Int
+  dueDate     String
+  status      InvoiceStatus @default(UNPAID)
+  voidReason  String?
+  notes       String        @default("")
+  version     Int           @default(1)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  items    InvoiceItem[]
+  payments Payment[]
+
+  @@index([bookingId, periodStart])
+  @@index([status, dueDate])
+}
+
+enum InvoiceItemType {
+  ROOM
+  ELECTRIC
+  WATER
+  SERVICE
+  EXTRA
+  DAMAGE
+  DISCOUNT
+}
+
+model InvoiceItem {
+  id          Int             @id @default(autoincrement())
+  invoiceId   Int
+  invoice     Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  type        InvoiceItemType
+  description String
+  quantity    Float           @default(1)
+  unitPrice   Int
+  amount      Int
+  oldReading  Float?
+  newReading  Float?
+}
+
+enum PaymentDirection {
+  IN
+  REFUND
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+  OTA
+  DEPOSIT
+}
+
+model Payment {
+  id           Int              @id @default(autoincrement())
+  bookingId    Int
+  booking      Booking          @relation(fields: [bookingId], references: [id])
+  /// null = tiền trả trước, chưa gắn hóa đơn.
+  invoiceId    Int?
+  invoice      Invoice?         @relation(fields: [invoiceId], references: [id])
+  direction    PaymentDirection @default(IN)
+  amount       Int
+  method       PaymentMethod
+  paidDate     String
+  receivedById Int?
+  receivedBy   User?            @relation(fields: [receivedById], references: [id])
+  notes        String           @default("")
+  voidedAt     DateTime?
+  voidReason   String?
+  createdAt    DateTime         @default(now())
+
+  @@index([paidDate])
+  @@index([bookingId])
+  @@index([invoiceId])
+}
+
+enum DepositEntryType {
+  RECEIVED
+  APPLIED
+  REFUNDED
+  FORFEITED
+}
+
+/// Sổ tiền cọc dài hạn. Không phải doanh thu, trừ APPLIED và FORFEITED.
+model DepositEntry {
+  id        Int              @id @default(autoincrement())
+  bookingId Int
+  booking   Booking          @relation(fields: [bookingId], references: [id])
+  type      DepositEntryType
+  amount    Int
+  date      String
+  method    PaymentMethod
+  notes     String           @default("")
+  createdAt DateTime         @default(now())
+
+  @@index([bookingId])
+  @@index([date])
+}
+
+enum ExpenseCategory {
+  ELECTRIC_WATER
+  LAUNDRY
+  AMENITIES
+  REPAIR
+  INTERNET
+  OTA_FEE
+  TAX
+  OTHER
+}
+
+model Expense {
+  id            Int             @id @default(autoincrement())
+  date          String
+  category      ExpenseCategory
+  amount        Int
+  roomId        Int?
+  room          Room?           @relation(fields: [roomId], references: [id])
+  maintenanceId Int?
+  maintenance   Maintenance?    @relation(fields: [maintenanceId], references: [id])
+  description   String          @default("")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([date])
+}
+
+// ───────────── Vận hành ─────────────
+
+enum MaintenanceStatus {
+  PENDING
+  DONE
+}
+
+model Maintenance {
+  id            Int               @id @default(autoincrement())
+  roomId        Int
+  room          Room              @relation(fields: [roomId], references: [id])
+  equipment     String
+  description   String            @default("")
+  reportedAt    DateTime          @default(now())
+  performedDate String?
+  intervalDays  Int?
+  nextDueDate   String?
+  status        MaintenanceStatus @default(PENDING)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  expenses Expense[]
+
+  @@index([status, nextDueDate])
+}
+
+model LostItem {
+  id          Int       @id @default(autoincrement())
+  roomId      Int
+  room        Room      @relation(fields: [roomId], references: [id])
+  bookingId   Int?
+  booking     Booking?  @relation(fields: [bookingId], references: [id])
+  description String
+  foundAt     DateTime  @default(now())
+  returnedAt  DateTime?
+}
+
+model CleaningLog {
+  id        Int      @id @default(autoincrement())
+  roomId    Int
+  room      Room     @relation(fields: [roomId], references: [id])
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  cleanedAt DateTime @default(now())
+}
