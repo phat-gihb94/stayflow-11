@@ -91,12 +91,12 @@ export function SubmitButton({ children, disabled, ...props }: React.ComponentPr
   );
 }
 
-const controlClass =
+export const controlClass =
   "h-10 md:h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-base md:text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
 
 type FieldProps = { name: string; label: string; hint?: string; className?: string };
 
-function useField(name: string) {
+export function useField(name: string) {
   const id = useId();
   const error = use(FormContext).state?.fieldErrors?.[name];
   return { id, error, aria: { id, name, "aria-invalid": !!error || undefined, "aria-describedby": `${id}-note` } };

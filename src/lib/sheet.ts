@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 
-const xml = (s: string) =>
+export const escapeXml = (s: string) =>
   s
     // Ký tự điều khiển không hợp lệ trong XML sẽ làm Excel báo file hỏng.
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
@@ -34,9 +34,9 @@ function sheetXml({ header, rows, title }: Sheet) {
   const cell = (v: Cell, r: number, c: number) =>
     typeof v === "number"
       ? `<c r="${column(c)}${r + top}" s="2"><v>${v}</v></c>`
-      : `<c r="${column(c)}${r + top}" s="${r === 0 ? 1 : 0}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+      : `<c r="${column(c)}${r + top}" s="${r === 0 ? 1 : 0}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(v)}</t></is></c>`;
   const widths = header.map((h, c) => Math.min(40, rows.reduce((max, r) => Math.max(max, String(r[c]).length + (typeof r[c] === "number" ? 3 : 0)), h.length) + 3));
-  const titleRow = title === undefined ? "" : `<row r="1" ht="42" customHeight="1"><c r="A1" s="3" t="inlineStr"><is><t xml:space="preserve">${xml(title)}</t></is></c></row>`;
+  const titleRow = title === undefined ? "" : `<row r="1" ht="42" customHeight="1"><c r="A1" s="3" t="inlineStr"><is><t xml:space="preserve">${escapeXml(title)}</t></is></c></row>`;
   const merge = title === undefined ? "" : `<mergeCells count="1"><mergeCell ref="A1:${column(header.length - 1)}1"/></mergeCells>`;
   return `<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="${top}" topLeftCell="A${top + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${titleRow}${[header, ...rows].map((row, r) => `<row r="${r + top}">${row.map((v, c) => cell(v, r, c)).join("")}</row>`).join("")}</sheetData>${merge}</worksheet>`;
 }
@@ -47,7 +47,7 @@ function formXml({ widths, top, header, rows, total, bottom }: FormSheet) {
   const merges: string[] = [];
   const out: string[] = [];
   let r = 0;
-  const text = (c: number, s: number, v: string) => `<c r="${column(c)}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+  const text = (c: number, s: number, v: string) => `<c r="${column(c)}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(v)}</t></is></c>`;
   const line = (l: FormLine) => {
     r++;
     const from = l.from ?? 0;
@@ -72,7 +72,7 @@ export function toWorkbook(sheets: (Sheet | FormSheet)[]) {
   const files: Record<string, string> = {
     "[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${OFFICE}.sheet.main+xml"/>${each((_, n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="${OFFICE}.worksheet+xml"/>`)}<Override PartName="/xl/styles.xml" ContentType="${OFFICE}.styles+xml"/></Types>`,
     "_rels/.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    "xl/workbook.xml": `<workbook ${NS} xmlns:r="${REL}"><sheets>${each((s, n) => `<sheet name="${xml(s.name.slice(0, 31))}" sheetId="${n}" r:id="rId${n}"/>`)}</sheets></workbook>`,
+    "xl/workbook.xml": `<workbook ${NS} xmlns:r="${REL}"><sheets>${each((s, n) => `<sheet name="${escapeXml(s.name.slice(0, 31))}" sheetId="${n}" r:id="rId${n}"/>`)}</sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${each((_, n) => `<Relationship Id="rId${n}" Type="${REL}/worksheet" Target="worksheets/sheet${n}.xml"/>`)}<Relationship Id="rId${sheets.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
     // Kiểu 0: chữ, định dạng "@" (Text). Kiểu 1: tiêu đề in đậm. Kiểu 2: số có dấu ngăn nghìn. Kiểu 3: dòng tên bảng, in đậm, giữa ô, xuống dòng. Kiểu 4 đến 9: mẫu sổ có kẻ ô.
     "xl/styles.xml": `<styleSheet ${NS}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10"><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>${FORM_XFS}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,

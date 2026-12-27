@@ -14,6 +14,7 @@ import {
   updateBookingAction,
 } from "@/app/stay-actions";
 import { ActionForm, CheckField, FileField, MoneyField, SelectField, SubmitButton, TextareaField, TextField } from "@/components/action-form";
+import { AssetCheckCard } from "@/components/asset-check";
 import { BookingMoney, CancelMoneyFields, type Money } from "@/components/booking-money";
 import { CountryOptions } from "@/components/country-options";
 import { GuestPicker } from "@/components/guest-picker";
@@ -25,6 +26,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { VisitorForm } from "@/components/visitor-form";
 import { VisitorRow } from "@/components/visitors";
 import { Warn } from "@/components/warn";
+import { isFreshCheck } from "@/lib/assets";
 import { countryName } from "@/lib/countries";
 import { daysBetween, formatDateTime, formatDay, formatLongDay, today } from "@/lib/dates";
 import { BOOKING_SOURCE, BOOKING_TYPE, CHANGE_TYPE, READING_KIND } from "@/lib/labels";
@@ -32,6 +34,7 @@ import { formatAmount, formatReading, formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { permitConflict, permitLeft } from "@/lib/stay-permit";
 import { cn } from "@/lib/utils";
+import { bookingAssets } from "@/server/assets";
 import { checkTimes, getBooking, roomOptions } from "@/server/bookings";
 import { guestMessages } from "@/server/messages";
 import { getMoney } from "@/server/money";
@@ -50,12 +53,14 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   if (!booking) notFound();
   const operate = can(actor, "operate");
   const open = booking.status === "CONFIRMED" || booking.status === "CHECKED_IN";
+  const inside = booking.status === "CHECKED_IN" || booking.status === "CHECKED_OUT";
   const times = await checkTimes(actor);
   const rooms = operate && open ? await roomOptions(actor) : [];
   const money = operate ? await getMoney(actor, booking.id) : null;
   const outbox = operate ? await guestMessages(actor, booking.id) : null;
   const visitors = operate ? await visitorsOf(actor, booking.id) : [];
   const known = operate && booking.status === "CHECKED_IN" ? await knownVisitors(actor) : [];
+  const assets = operate && inside ? await bookingAssets(actor, booking.id) : null;
   const nights = daysBetween(booking.checkInDate, booking.checkOutDate);
   return (
     <>
@@ -86,9 +91,14 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
 
       <div className="space-y-5">
         {operate && booking.status === "CONFIRMED" && <CheckInCard booking={booking} />}
+        {assets && (
+          <div id="tai-san" className="scroll-mt-4 empty:hidden">
+            <AssetCheckCard booking={booking} assets={assets} />
+          </div>
+        )}
         {money && booking.status === "CHECKED_IN" && (
           <div id="tra-phong" className="scroll-mt-4">
-            <CheckOutCard booking={booking} money={money} />
+            <CheckOutCard booking={booking} money={money} unchecked={!!assets?.items.length && !isFreshCheck(assets.checkedAt)} />
           </div>
         )}
         {money && (
@@ -172,7 +182,7 @@ function CheckInCard({ booking }: { booking: Booking }) {
   );
 }
 
-function CheckOutCard({ booking, money }: { booking: Booking; money: Money }) {
+function CheckOutCard({ booking, money, unchecked }: { booking: Booking; money: Money; /** Có danh sách bàn giao mà chưa đối chiếu. */ unchecked: boolean }) {
   const t = today();
   const late = daysBetween(booking.checkOutDate, t);
   const undeclared = booking.guests.filter((g) => g.arrivedAt && !g.declaredAt);
@@ -184,6 +194,15 @@ function CheckOutCard({ booking, money }: { booking: Booking; money: Money }) {
           <Link href="/khai-bao" className="font-semibold underline underline-offset-4">
             Khai báo ngay
           </Link>
+        </Warn>
+      )}
+      {unchecked && (
+        <Warn>
+          Chưa kiểm tra tài sản trong phòng.{" "}
+          <a href="#tai-san" className="font-semibold underline underline-offset-4">
+            Kiểm tra trước
+          </a>{" "}
+          để tiền đền kịp vào phiếu.
         </Warn>
       )}
       {late > 0 && <Warn>Khách ở quá {late} đêm so với ngày trả.</Warn>}
@@ -200,6 +219,7 @@ function CheckOutCard({ booking, money }: { booking: Booking; money: Money }) {
         {late < 0 && <CheckField name="acceptEarly" label={`Khách trả sớm ${-late} đêm, bỏ các đêm còn lại`} />}
         {late > 0 && <CheckField name="acceptOverdue" label={`Không tính thêm tiền cho ${late} đêm ở quá`} />}
         {money.due > money.held && <CheckField name="acceptDebt" label="Vẫn cho trả phòng dù còn nợ" />}
+        {unchecked && <CheckField name="acceptUnchecked" label="Bỏ qua kiểm tra tài sản" />}
         <SubmitButton>Trả phòng</SubmitButton>
       </ActionForm>
     </Section>
@@ -428,16 +448,17 @@ function InfoCard({ booking }: { booking: Booking }) {
 }
 
 function SlipsCard({ booking }: { booking: Booking }) {
-  const [first, second] = [
+  const [first, second, third] = [
     { href: "xac-nhan", label: "Phiếu xác nhận đặt phòng" },
     { href: "phieu-nhan-phong", label: "Phiếu nhận phòng" },
+    { href: "ban-giao", label: "Biên bản bàn giao" },
   ];
   // Khách chưa tới thì cần gửi xác nhận, tới rồi thì cần phiếu để ký.
   const main = booking.status === "CONFIRMED" ? first : second;
   return (
-    <Section title="Phiếu cho khách" description={booking.confirmSentAt ? `Đã gửi phiếu xác nhận lúc ${formatDateTime(booking.confirmSentAt)}, bởi ${booking.confirmSentBy}.` : "Phiếu xác nhận gửi trước khi khách đến. Phiếu nhận phòng in ra để ký lúc giao phòng."}>
+    <Section title="Phiếu cho khách" description={booking.confirmSentAt ? `Đã gửi phiếu xác nhận lúc ${formatDateTime(booking.confirmSentAt)}, bởi ${booking.confirmSentBy}.` : "Phiếu xác nhận gửi trước khi khách đến. Phiếu nhận phòng và biên bản bàn giao in ra để ký lúc giao phòng."}>
       <div className="flex flex-wrap gap-2">
-        {[first, second].map((x) => (
+        {[first, second, third].map((x) => (
           <Link key={x.href} href={`/dat-phong/${booking.id}/${x.href}`} className={buttonVariants({ variant: x === main ? "default" : "outline" })}>
             {x.label}
           </Link>

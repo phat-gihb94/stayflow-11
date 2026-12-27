@@ -5,6 +5,7 @@ import { ActionForm, MoneyField, SelectField, SubmitButton, TextField } from "@/
 import { PageHeader } from "@/components/page-header";
 import { CareTabs } from "@/components/section-tabs";
 import { Section } from "@/components/section";
+import { jobState } from "@/lib/assets";
 import { formatDateTime, formatDay, today } from "@/lib/dates";
 import { formatVnd } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -74,10 +75,15 @@ function Jobs({ pending, done, rooms, report }: Awaited<ReturnType<typeof listMa
                     {m.equipment} <span className="font-normal text-muted-foreground">· {m.room?.roomNumber ?? "Khu vực chung"}</span>
                   </p>
                   <p className={cn("text-xs", urgent ? "font-semibold text-red-800" : "text-muted-foreground")}>
-                    {m.nextDueDate ? `${m.nextDueDate < t ? "Quá hạn" : "Đến hạn"} ${formatDay(m.nextDueDate)}` : "Đang hỏng, cần sửa"}
+                    {m.nextDueDate ? `${m.nextDueDate < t ? "Quá hạn" : "Đến hạn"} ${formatDay(m.nextDueDate)}` : jobState(m.assetIssue).full}
                     {m.intervalDays && `, lặp lại mỗi ${m.intervalDays} ngày`}
                   </p>
                   {m.description && <p className="mt-1 text-xs text-muted-foreground">{m.description}</p>}
+                  {m.assetIssue && (
+                    <Link href={`/dat-phong/${m.assetIssue.bookingAsset.bookingId}#tai-san`} className="text-xs font-medium text-primary underline underline-offset-4">
+                      Xem booking và tiền đền
+                    </Link>
+                  )}
                   <details>
                     <summary className="cursor-pointer py-1 text-xs text-primary underline underline-offset-4">Đã làm xong hoặc bỏ</summary>
                     <ActionForm action={completeMaintenanceAction} className="space-y-2 pt-2">

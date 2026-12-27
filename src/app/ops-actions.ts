@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/permissions";
 import { uploadPapers } from "@/lib/upload";
+import * as assets from "@/server/assets";
 import * as expenses from "@/server/expenses";
 import * as maintenance from "@/server/maintenance";
 import * as notes from "@/server/notes";
 import { getActor, runAction, toFailure, type ActionState } from "@/server/session";
+import * as tax from "@/server/tax";
 import * as visitors from "@/server/visitors";
 
 const run = (message: string, job: (actor: Actor) => Promise<unknown>) =>
@@ -19,6 +21,37 @@ const run = (message: string, job: (actor: Actor) => Promise<unknown>) =>
 const all = (data: FormData) => Object.fromEntries(data);
 const id = (data: FormData) => Number(data.get("id"));
 
+/** Như `run`, nhưng câu báo do phần xử lý trả về. */
+const tell = (job: (actor: Actor) => Promise<string>) =>
+  runAction(async (actor) => {
+    const message = await job(actor);
+    revalidatePath("/", "layout");
+    return { message };
+  });
+/** Bảng nhiều dòng gửi lên trong một ô dạng JSON. */
+function rowsOf(data: FormData, name: string): unknown {
+  try {
+    return JSON.parse(String(data.get(name)));
+  } catch {
+    return undefined;
+  }
+}
+
+export async function saveRoomAssetsAction(_: ActionState, data: FormData) {
+  return run("Đã lưu danh sách.", (a) => assets.saveRoomAssets(a, { roomId: data.get("roomId"), version: data.get("version"), rows: rowsOf(data, "rows") }));
+}
+export async function copyRoomAssetsAction(_: ActionState, data: FormData) {
+  return tell((a) => assets.copyRoomAssets(a, { fromId: data.get("fromId"), toIds: data.getAll("toIds"), update: data.get("update") }));
+}
+export async function refreshHandoverAction(_: ActionState, data: FormData) {
+  return run("Đã lấy danh sách theo phòng.", (a) => assets.refreshHandover(a, all(data)));
+}
+export async function checkAssetsAction(_: ActionState, data: FormData) {
+  return tell((a) => assets.checkAssets(a, { bookingId: data.get("bookingId"), version: data.get("version"), issues: rowsOf(data, "issues") }));
+}
+export async function removeAssetIssueAction(_: ActionState, data: FormData) {
+  return run("Đã bỏ.", (a) => assets.removeAssetIssue(a, id(data)));
+}
 export async function saveExpenseAction(_: ActionState, data: FormData) {
   return run("Đã lưu khoản chi.", (a) => expenses.saveExpense(a, all(data)));
 }
@@ -39,6 +72,12 @@ export async function addLostItemAction(_: ActionState, data: FormData) {
 }
 export async function returnLostItemAction(_: ActionState, data: FormData) {
   return run("Đã trả đồ.", (a) => maintenance.returnLostItem(a, id(data)));
+}
+export async function saveTaxProfileAction(_: ActionState, data: FormData) {
+  return run("Đã lưu thông tin khai thuế.", (a) => tax.saveTaxProfile(a, all(data)));
+}
+export async function saveTaxFormAction(_: ActionState, data: FormData) {
+  return run("Đã lưu số liệu.", (a) => tax.saveTaxForm(a, all(data)));
 }
 export async function addVisitorAction(_: ActionState, data: FormData) {
   return run("Đã ghi người đến thăm.", async (a) => visitors.addVisitor(a, all(data), await uploadPapers(data)));

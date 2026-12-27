@@ -133,7 +133,7 @@ export async function listCleaning(actor: Actor) {
       id: true,
       roomNumber: true,
       cleanStatus: true,
-      maintenances: { where: { status: "PENDING", OR: [{ nextDueDate: null }, { nextDueDate: { lte: t } }] }, orderBy: { id: "asc" }, select: { id: true, equipment: true, nextDueDate: true } },
+      maintenances: { where: { status: "PENDING", OR: [{ nextDueDate: null }, { nextDueDate: { lte: t } }] }, orderBy: { id: "asc" }, select: { id: true, equipment: true, nextDueDate: true, assetIssue: { select: { kind: true } } } },
       cleaningLogs: { orderBy: { cleanedAt: "desc" }, take: 1, select: { cleanedAt: true, user: { select: { fullName: true } } } },
       bookings: {
         where: { OR: [{ status: "CHECKED_IN" }, { status: "CONFIRMED", checkInDate: { lte: t } }] },

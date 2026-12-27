@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BookingQuery } from "@/lib/booking-query";
+import { isFreshCheck } from "@/lib/assets";
 import { countryName } from "@/lib/countries";
 import { addDays, addMonths, daysBetween, eachDay, formatDay, today } from "@/lib/dates";
 import { db, type Tx } from "@/lib/db";
@@ -13,6 +14,7 @@ import { toWorkbook, type Cell } from "@/lib/sheet";
 import { fold } from "@/lib/text";
 import { parse, STALE, zCheck, zDay, zId, zMoney, zText, zVersion } from "@/lib/validate";
 import type { BookingStatus, Prisma } from "@/generated/prisma/client";
+import { handOver } from "./assets";
 import { audit } from "./audit";
 import { createGuestIn } from "./guests";
 import { createFirstInvoice, voidInvoicesIn } from "./invoices";
@@ -306,6 +308,10 @@ export async function moveRoom(actor: Actor, raw: unknown) {
       }
       await tx.room.update({ where: { id: b.roomId }, data: { cleanStatus: "DIRTY" } });
       if (input.doorCode && input.doorCode !== room.doorCode) await setDoorCode(tx, room.id, input.doorCode);
+      // Danh sách phòng cũ giữ lại để còn kiểm tra. Quay về phòng từng ở thì chốt lại từ đầu.
+      await tx.bookingAsset.deleteMany({ where: { bookingId: b.id, roomId: room.id, issues: { none: {} } } });
+      await handOver(tx, b.id, room.id);
+      await tx.booking.update({ where: { id: b.id }, data: { assetsCheckedAt: null, assetsCheckedBy: "" } });
     }
     const last = b.stays.at(-1)!;
     if (last.fromDate >= from) await tx.bookingRoom.update({ where: { id: last.id }, data: { roomId: room.id } });
@@ -389,6 +395,7 @@ export async function checkIn(actor: Actor, raw: unknown, meters: { electric?: B
       const now = new Date();
       await tx.booking.update({ where: { id: b.id }, data: { status: "CHECKED_IN", actualCheckInAt: now, notes: input.notes } });
       await tx.bookingGuest.updateMany({ where: { bookingId: b.id, arrivedAt: null }, data: { arrivedAt: now } });
+      await handOver(tx, b.id, b.roomId);
       await audit(tx, actor, { action: "CHECK_IN", entity: "Booking", entityId: b.id, summary: `Nhận phòng ${nameOf(b)}` });
       if (b.type === "LONG_TERM") await createFirstInvoice(tx, actor, b.id);
     }),
@@ -402,19 +409,22 @@ export async function undoCheckIn(actor: Actor, raw: unknown) {
   const photos = await db.$transaction(async (tx) => {
     const b = await claim(tx, input, ["CHECKED_IN"]);
     const where = { bookingId: b.id };
-    const [declared, invoices, moved, readings] = await Promise.all([
+    const [declared, invoices, moved, readings, issues] = await Promise.all([
       tx.bookingGuest.count({ where: { ...where, declaredAt: { not: null } } }),
       tx.invoice.findMany({ where: { ...where, status: { not: "VOID" } }, include: { payments: { where: { voidedAt: null } } } }),
       tx.bookingChange.count({ where: { ...where, type: "MOVE_ROOM", createdAt: { gte: b.actualCheckInAt ?? undefined } } }),
       tx.utilityReading.count({ where: { ...where, kind: { not: "MOVE_IN" } } }),
+      tx.assetIssue.count({ where: { bookingAsset: where } }),
     ]);
+    if (issues) throw new AppError("Đã ghi đồ hỏng hoặc mất nên không hoàn tác được. Hãy bỏ các món đó trước.");
+    await tx.bookingAsset.deleteMany({ where });
     if (declared || moved || readings || invoices.some((i) => i.payments.length))
       throw new AppError("Đã khai báo khách, thu tiền theo phiếu, ghi chỉ số hoặc chuyển phòng nên không hoàn tác được. Hãy dùng Trả phòng.");
     await voidInvoicesIn(tx, actor, invoices.map((i) => i.id), "Hoàn tác nhận phòng");
     const taken = await tx.utilityReading.findMany({ where: { ...where, kind: "MOVE_IN" }, select: { photoPath: true, waterPhotoPath: true } });
     await tx.utilityReading.deleteMany({ where: { ...where, kind: "MOVE_IN" } });
     await tx.bookingGuest.updateMany({ where, data: { arrivedAt: null, leftAt: null } });
-    await tx.booking.update({ where: { id: b.id }, data: { status: "CONFIRMED", actualCheckInAt: null } });
+    await tx.booking.update({ where: { id: b.id }, data: { status: "CONFIRMED", actualCheckInAt: null, assetsCheckedAt: null, assetsCheckedBy: "" } });
     await audit(tx, actor, { action: "UNDO_CHECK_IN", entity: "Booking", entityId: b.id, summary: `Hoàn tác nhận phòng ${nameOf(b)}` });
     return taken.flatMap((r) => [r.photoPath, r.waterPhotoPath]);
   });
@@ -423,7 +433,7 @@ export async function undoCheckIn(actor: Actor, raw: unknown) {
 
 export async function checkOut(actor: Actor, raw: unknown) {
   assertCan(actor, "operate");
-  const input = parse(z.object({ ...ref, doorCode: zText(20), acceptEarly: zCheck, acceptOverdue: zCheck, acceptDebt: zCheck }), raw);
+  const input = parse(z.object({ ...ref, doorCode: zText(20), acceptEarly: zCheck, acceptOverdue: zCheck, acceptDebt: zCheck, acceptUnchecked: zCheck }), raw);
   await db.$transaction(async (tx) => {
     const b = await claim(tx, input, ["CHECKED_IN"]);
     const t = today();
@@ -438,6 +448,9 @@ export async function checkOut(actor: Actor, raw: unknown) {
       throw new AppError(`Khách ở quá ${extra} đêm. Hãy gia hạn đến ${formatDay(t)} để tính tiền, hoặc tick vào ô không tính thêm.`, {
         acceptOverdue: "Cần xác nhận.",
       });
+    const unchecked = !isFreshCheck(b.assetsCheckedAt) && (await tx.bookingAsset.count({ where: { bookingId: b.id } })) > 0;
+    if (unchecked && !input.acceptUnchecked)
+      throw new AppError("Chưa kiểm tra tài sản trong phòng. Hãy kiểm tra trước, hoặc tick vào ô bỏ qua.", { acceptUnchecked: "Cần xác nhận." });
     // Tính sau khi bỏ các đêm trả sớm. Dài hạn: tiền cọc đủ trả nợ thì để dành cho bước quyết toán.
     const { due, held } = await bookingBalance(tx, b.id);
     if (due > held && !input.acceptDebt)
@@ -452,7 +465,7 @@ export async function checkOut(actor: Actor, raw: unknown) {
       action: "CHECK_OUT",
       entity: "Booking",
       entityId: b.id,
-      summary: `Trả phòng ${nameOf(b)}${extra > 0 ? `, ở quá ${extra} đêm không tính tiền` : ""}${due > held ? `, còn nợ ${formatVnd(due)}` : ""}`,
+      summary: `Trả phòng ${nameOf(b)}${extra > 0 ? `, ở quá ${extra} đêm không tính tiền` : ""}${due > held ? `, còn nợ ${formatVnd(due)}` : ""}${unchecked ? ", chưa kiểm tra tài sản" : ""}`,
     });
   });
 }

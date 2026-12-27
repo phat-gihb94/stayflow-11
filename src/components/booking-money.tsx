@@ -316,7 +316,7 @@ function Settlement({ booking, money }: Props) {
     );
   if (money.unbilled.length > 0)
     return (
-      <Section title="Quyết toán trả phòng: bước 1 trong 2" description="Kiểm tra các khoản chưa tính. Nếu khách làm hỏng đồ, hãy thêm khoản bồi thường ở mục phụ thu bên dưới trước.">
+      <Section title="Quyết toán trả phòng: bước 1 trong 2" description="Kiểm tra các khoản chưa tính. Nếu khách làm hỏng đồ, hãy ghi trước ở mục Kiểm tra tài sản, hoặc thêm khoản bồi thường ở mục phụ thu.">
         <dl className="mb-4 space-y-1 text-sm">
           {money.unbilled.map((l, i) => (
             <Row key={i} label={l.description} value={l.amount} />

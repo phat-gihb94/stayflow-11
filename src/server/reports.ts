@@ -9,6 +9,7 @@ import { audit } from "./audit";
 import { getDebts, totalDepositHeld } from "./money";
 import { serviceSales } from "./services";
 import { getSettingRow } from "./settings";
+import { profileOf, taxRows } from "./tax";
 
 export type Period = { from: string; to: string; label: string };
 export const monthPeriod = (month: string): Period => ({ from: monthStart(month), to: monthEnd(month), label: `tháng ${formatMonth(month)}` });
@@ -58,10 +59,12 @@ async function occupancy({ from, to }: Pick<Period, "from" | "to">, day: string)
 export type TaxState = { year: number; income: ReturnType<typeof byType>; threshold: number; ratio: number; level: "ok" | "near" | "over" };
 const NEAR = 0.8;
 
+/** So với ngưỡng theo doanh thu tính thuế (xem taxRows), nên có thể khác tổng thực thu. */
 export async function getTaxState(actor: Actor, year = Number(today().slice(0, 4))): Promise<TaxState> {
   assertCan(actor, "view");
-  const [rows, { taxThreshold }] = await Promise.all([incomeRows(yearPeriod(year)), getSettingRow()]);
-  const income = byType(rows);
+  const { taxThreshold, taxProfile } = await getSettingRow();
+  const rows = await taxRows(yearPeriod(year), profileOf({ taxProfile }).longTermAs);
+  const income = byType(rows.map((r) => ({ type: r.type, amount: r.total })));
   const ratio = income.total / taxThreshold;
   return { year, income, threshold: taxThreshold, ratio, level: ratio > 1 ? "over" : ratio >= NEAR ? "near" : "ok" };
 }
@@ -141,21 +144,22 @@ export async function exportReport(actor: Actor, period: Period) {
 
 /**
  * Sổ doanh thu mẫu S1a-HKD (Thông tư 152/2025/TT-BTC), cho hộ kinh doanh chưa phải nộp thuế GTGT và TNCN.
- * Mỗi khoản một dòng, theo ngày nhận tiền; hoàn tiền ghi số âm. Tổng bằng đúng "Tổng thực thu" ở Báo cáo.
+ * Dùng chung nguồn với tờ khai thuế (taxRows) để sổ và tờ khai khớp nhau: khách trả phòng hoặc hết kỳ thuê thì ghi, dù đã thu tiền hay chưa.
  */
 export async function exportRevenueBook(actor: Actor, period: Period, day = today()) {
   assertCan(actor, "operate");
-  const [incomes, s] = await Promise.all([incomeRows(period), getSettingRow()]);
+  const s = await getSettingRow();
+  const p = profileOf(s);
+  const incomes = await taxRows(period, p.longTermAs);
   await audit(db, actor, { action: "EXPORT", entity: "Report", summary: `Xuất sổ doanh thu S1a-HKD ${period.label}` });
   const dots = "…………………………";
-  const what = { Thu: "Thu tiền phòng", Hoàn: "Hoàn tiền phòng" } as Record<string, string>;
   return toWorkbook([
     {
       name: "S1a-HKD",
       widths: [14, 62, 20],
       top: [
-        { text: `HỘ, CÁ NHÂN KINH DOANH: ${s.ownerName || dots}` },
-        { text: `Địa chỉ: ${s.ownerAddress || dots}` },
+        { text: `HỘ, CÁ NHÂN KINH DOANH: ${p.taxName || s.ownerName || dots}` },
+        { text: `Địa chỉ: ${p.taxAddress || s.ownerAddress || dots}` },
         { text: `Mã số thuế: ${s.taxCode || dots}` },
         { text: "Mẫu số S1a-HKD (Kèm theo Thông tư số 152/2025/TT-BTC)", style: "note" },
         { text: "" },
@@ -165,8 +169,8 @@ export async function exportRevenueBook(actor: Actor, period: Period, day = toda
         { text: "Đơn vị tính: đồng", style: "note" },
       ],
       header: ["Ngày tháng", "Diễn giải", "Số tiền"],
-      rows: incomes.map((r) => [formatDay(r.date), `${what[r.kind] ?? "Tiền cọc giữ lại"} ${r.roomNumber}, ${r.guestName}, ${r.ref || r.code}`, r.amount]),
-      total: ["", "Tổng cộng", incomes.reduce((sum, r) => sum + r.amount, 0)],
+      rows: incomes.map((r) => [formatDay(r.date), `${r.what}, ${r.roomNumber}, ${r.guestName}, ${r.ref}`, r.total]),
+      total: ["", "Tổng cộng", incomes.reduce((sum, r) => sum + r.total, 0)],
       bottom: [
         { text: "" },
         { text: `Ngày ${day.slice(8)} tháng ${day.slice(5, 7)} năm ${day.slice(0, 4)}`, style: "note", from: 1 },

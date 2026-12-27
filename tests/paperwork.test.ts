@@ -158,16 +158,17 @@ describe("tin nhắn", () => {
   });
 });
 
-it("sổ doanh thu S1a: khớp thực thu, không gồm tiền cọc", async () => {
+it("sổ doanh thu S1a: ghi khi khách trả phòng, không gồm tiền cọc", async () => {
   const id = await book();
   await recordPayment(admin, { bookingId: id, direction: "IN", amount: "1500000", method: "CASH", paidDate: MON });
   await recordPayment(admin, { bookingId: id, direction: "REFUND", amount: "200000", method: "CASH", paidDate: MON });
+  await db.booking.update({ where: { id }, data: { status: "CHECKED_OUT", actualCheckOutAt: new Date() } });
   const long = await lease({ checkInDate: "2027-02-01", checkOutDate: "2027-08-01", fullName: "Kim & Co", nationality: "KR" });
   await receiveDeposit(admin, { bookingId: long, amount: "8500000", method: "CASH", date: MON });
   const period = monthPeriod("2027-01");
   const xml = part(await exportRevenueBook(admin, period), "xl/worksheets/sheet1.xml");
   expect((await getReport(admin, period)).income.total).toBe(1_300_000);
-  expect([...xml.matchAll(/<v>(-?\d+)<\/v>/g)].map((m) => Number(m[1]))).toEqual([1_500_000, -200_000, 1_300_000]);
+  expect([...xml.matchAll(/<v>(-?\d+)<\/v>/g)].map((m) => Number(m[1]))).toEqual([1_500_000, 1_500_000]);
   for (const t of ["HỘ, CÁ NHÂN KINH DOANH: Nguyễn Văn A", "Mã số thuế: 0123456789", "SỔ DOANH THU BÁN HÀNG HÓA, DỊCH VỤ", "Kỳ kê khai: Tháng 01/2027", "04/01/2027", "Tổng cộng"]) expect(xml).toContain(t);
 });
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { MonthNav } from "@/components/month-nav";
 import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/section";
-import { Tabs } from "@/components/tabs";
+import { ReportTabs } from "@/components/section-tabs";
 import { TaxNotice } from "@/components/tax-notice";
 import { buttonVariants } from "@/components/ui/button";
 import { today } from "@/lib/dates";
@@ -31,12 +31,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Báo cáo">Tính theo ngày thực nhận tiền và ngày thực chi. Tiền cọc đang giữ không phải doanh thu.</PageHeader>
-      <Tabs
-        items={[
-          { href: `/bao-cao?thang=${byYear && String(year) !== today().slice(0, 4) ? `${year}-12` : month}`, label: "Theo tháng", active: !byYear },
-          { href: `/bao-cao?nam=${year}`, label: "Theo năm", active: byYear },
-        ]}
-      />
+      <ReportTabs actor={actor} active={byYear ? "nam" : "thang"} month={byYear && String(year) !== today().slice(0, 4) ? `${year}-12` : month} year={year} />
       {byYear ? (
         <div className="mb-4 flex items-center gap-2">
           <Link href={`/bao-cao?nam=${year - 1}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -84,7 +79,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
             ]}
           />
         </Section>
-        <Section title={`Doanh thu năm ${year} so với ngưỡng thuế`} description="Ngưỡng do quản lý đặt ở Cấu hình. Hãy hỏi cơ quan thuế về cách tính chính thức.">
+        <Section title={`Doanh thu năm ${year} so với ngưỡng thuế`} description="Tính khi khách trả phòng hoặc hết kỳ thuê, dù đã thu tiền hay chưa, nên có thể khác Thực thu.">
           <Table
             rows={[
               ["Ngắn hạn", tax.income.SHORT_TERM],
@@ -142,7 +137,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <p className="max-w-prose text-xs text-muted-foreground">
             {tax.level === "over"
               ? "Doanh thu năm đã vượt ngưỡng thuế. Mẫu S1a chỉ dành cho hộ chưa phải nộp thuế, hãy hỏi cơ quan thuế về mẫu S2a."
-              : "Mẫu S1a dành cho hộ kinh doanh chưa phải nộp thuế. Mỗi khoản một dòng theo ngày nhận tiền, không gồm tiền cọc đang giữ."}
+              : "Mẫu S1a dành cho hộ kinh doanh chưa phải nộp thuế. Sổ ghi khi khách trả phòng hoặc theo kỳ thuê để khớp với tờ khai thuế, nên có thể khác Thực thu."}
           </p>
         </div>
       )}

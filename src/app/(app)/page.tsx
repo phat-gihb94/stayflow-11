@@ -6,6 +6,7 @@ import { NotesBoard } from "@/components/notes-board";
 import { PageHeader } from "@/components/page-header";
 import { RESERVED, ROOM_STATE } from "@/components/room-state";
 import { TaxNotice } from "@/components/tax-notice";
+import { jobState } from "@/lib/assets";
 import { countryName } from "@/lib/countries";
 import { formatDateTime, formatDay, today } from "@/lib/dates";
 import { formatAmount, formatVnd } from "@/lib/money";
@@ -306,7 +307,7 @@ function Tasks({ tasks, money, visitors, operate }: TasksProps) {
       id: null,
       href: operate ? "/bao-tri" : undefined,
       room: m.room?.roomNumber ?? "Chung",
-      label: m.nextDueDate ? `${m.nextDueDate < t ? "Quá hạn bảo trì" : "Bảo trì ngày"} ${formatDay(m.nextDueDate)}` : "Đang hỏng, cần sửa",
+      label: m.nextDueDate ? `${m.nextDueDate < t ? "Quá hạn bảo trì" : "Bảo trì ngày"} ${formatDay(m.nextDueDate)}` : jobState(m.assetIssue).full,
       name: m.equipment,
       urgent: !m.nextDueDate || m.nextDueDate <= t,
     })),

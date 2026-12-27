@@ -17,6 +17,7 @@ import { BOOKING_SOURCE, BOOKING_TYPE } from "@/lib/labels";
 import { formatVnd } from "@/lib/money";
 import { permitConflict } from "@/lib/stay-permit";
 import { cn } from "@/lib/utils";
+import { getRoomAssets } from "@/server/assets";
 import { getBooking } from "@/server/bookings";
 import { getGuest } from "@/server/guests";
 import { getMoney } from "@/server/money";
@@ -76,7 +77,7 @@ export default async function CheckInPage({ params }: { params: Promise<{ id: st
       </>
     );
 
-  const [money, guests] = await Promise.all([getMoney(actor, booking.id), Promise.all(booking.guests.map((g) => getGuest(actor, g.guestId)))]);
+  const [money, stock, guests] = await Promise.all([getMoney(actor, booking.id), getRoomAssets(actor, booking.roomId), Promise.all(booking.guests.map((g) => getGuest(actor, g.guestId)))]);
   if (!money) notFound();
   const long = booking.type === "LONG_TERM";
   const dirty = booking.room.cleanStatus === "DIRTY";
@@ -85,10 +86,11 @@ export default async function CheckInPage({ params }: { params: Promise<{ id: st
     guests: { id: "nguoi-o", title: "Người ở và giấy tờ", missing: people },
     money: { id: "tien", title: "Tiền", missing: missingMoney(booking, money) },
     meters: { id: "dien-nuoc", title: "Điện nước", missing: null },
+    assets: { id: "tai-san", title: "Bàn giao tài sản", missing: null },
     door: { id: "ma-cua", title: "Mã cửa và ghi chú", missing: null },
     confirm: { id: "xac-nhan", title: "Xác nhận", missing: null },
   } satisfies Record<string, Step>;
-  const order: Step[] = [steps.guests, steps.money, ...(long ? [steps.meters] : []), steps.door, steps.confirm];
+  const order: Step[] = [steps.guests, steps.money, ...(long ? [steps.meters] : []), steps.assets, steps.door, steps.confirm];
   const no = (s: Step) => order.indexOf(s) + 1;
   const left = [...steps.guests.missing, ...steps.money.missing];
   return (
@@ -183,6 +185,25 @@ export default async function CheckInPage({ params }: { params: Promise<{ id: st
               <CheckField name="meterReplaced" label="Số nhỏ hơn lần trước vì đã thay đồng hồ" />
             </StepBox>
           )}
+          <StepBox step={steps.assets} no={no(steps.assets)}>
+            {stock?.assets.length ? (
+              <p className="text-sm">
+                Phòng có {stock.assets.length} món.{" "}
+                <Link href={`/dat-phong/${booking.id}/ban-giao`} target="_blank" className="font-semibold text-primary underline underline-offset-4">
+                  Mở biên bản bàn giao để in
+                </Link>
+                , hai bên cùng kiểm tra và ký. App chốt danh sách này khi bạn bấm Nhận phòng.
+              </p>
+            ) : (
+              <p className="text-sm">
+                Phòng chưa có danh sách tài sản, nên lúc trả phòng app không đối chiếu đồ hỏng hoặc mất được.{" "}
+                <Link href={`/phong/tai-san?phong=${booking.roomId}`} target="_blank" className="font-semibold text-primary underline underline-offset-4">
+                  Lập danh sách
+                </Link>
+                . Bỏ qua bước này cũng được.
+              </p>
+            )}
+          </StepBox>
           <StepBox step={steps.door} no={no(steps.door)}>
             <TextField name="doorCode" label="Mã cửa" hint="Đổi mã mới cho mỗi lượt khách." defaultValue={booking.room.doorCode} maxLength={20} autoComplete="off" className="max-w-52" />
             <TextareaField name="notes" label="Ghi chú cho lượt khách này" defaultValue={booking.notes} maxLength={2000} rows={2} />

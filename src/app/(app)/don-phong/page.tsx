@@ -6,6 +6,7 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
 import { CareTabs } from "@/components/section-tabs";
 import { buttonVariants } from "@/components/ui/button";
+import { jobState } from "@/lib/assets";
 import { formatDateTime } from "@/lib/dates";
 import { listCleaning } from "@/server/rooms";
 import { requirePage } from "@/server/session";
@@ -67,13 +68,13 @@ export default async function CleaningPage() {
 }
 
 /** Đồ đang hỏng hoặc tới hạn bảo trì của phòng, để người dọn biết luôn. */
-function Broken({ jobs }: { jobs: { id: number; equipment: string; nextDueDate: string | null }[] }) {
+function Broken({ jobs }: { jobs: { id: number; equipment: string; nextDueDate: string | null; assetIssue: { kind: "DAMAGED" | "LOST" } | null }[] }) {
   if (jobs.length === 0) return null;
   return (
     <p className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-red-800">
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
-        {jobs.map((j) => `${j.nextDueDate ? "Tới hạn bảo trì" : "Đang hỏng"}: ${j.equipment}`).join(". ")}.{" "}
+        {jobs.map((j) => `${j.nextDueDate ? "Tới hạn bảo trì" : jobState(j.assetIssue).short}: ${j.equipment}`).join(". ")}.{" "}
         <Link href="/bao-tri" className="underline underline-offset-4">
           Xem
         </Link>

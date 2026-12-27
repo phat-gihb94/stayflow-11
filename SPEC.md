@@ -160,7 +160,8 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - **`User`**: `username`, `passwordHash`, `fullName`, `role` (`ADMIN | VIEWER`), `isActive`.
 - **`RoleGrant`**: ủy quyền tạm thời. `userId`, `startsAt`, `endsAt`, `grantedById`, `revokedAt`.
 - **`Session`**: phiên đăng nhập. `tokenHash`, `userId`, `expiresAt`.
-- **`Setting`**: tài khoản ngân hàng, tên và địa chỉ cơ sở, giờ nhận/trả, bảng tỷ lệ tháng lẻ, đơn giá điện nước, ngày cuối tuần, thời hạn giữ ảnh giấy tờ, ngưỡng doanh thu để cảnh báo thuế, mẫu phiếu xác nhận, ảnh bìa, logo, Gmail gửi thư (`mailPassword` đã mã hóa), `codePrefixes` (ký tự đầu của mã booking theo nguồn), `permitRemindDays` (3 mốc nhắc gia hạn tạm trú), thông tin bên cho thuê (`ownerName`, `ownerIdNumber`, `ownerAddress`, `contactPhone`, `taxCode`), hướng dẫn đến nhà và điều khoản hợp đồng riêng (mỗi loại có bản Việt và Anh).
+- **`Setting`**: tài khoản ngân hàng, tên và địa chỉ cơ sở, giờ nhận/trả, bảng tỷ lệ tháng lẻ, đơn giá điện nước, ngày cuối tuần, thời hạn giữ ảnh giấy tờ, ngưỡng doanh thu để cảnh báo thuế, mẫu phiếu xác nhận, ảnh bìa, logo, Gmail gửi thư (`mailPassword` đã mã hóa), `codePrefixes` (ký tự đầu của mã booking theo nguồn), `permitRemindDays` (3 mốc nhắc gia hạn tạm trú), thông tin bên cho thuê (`ownerName`, `ownerIdNumber`, `ownerAddress`, `contactPhone`, `taxCode`), hướng dẫn đến nhà và điều khoản hợp đồng riêng (mỗi loại có bản Việt và Anh), `taxProfile` (tên, địa chỉ, mã cơ quan thuế, mã phường xã, địa điểm kinh doanh, ngày bắt đầu kinh doanh, cách khai tiền thuê theo tháng).
+- **`TaxForm`**: phần quản lý nhập tay cho một tờ khai (năm, kỳ): số sửa lại, thuế sàn đã trừ, lần bổ sung, ghi chú. Doanh thu không lưu mà luôn tính lại từ booking.
 - **`Note`**: ghi chú chung ở Tổng quan. `content`, `createdById`, `doneAt`, `doneById`.
 - **`AuditLog`**: `userId`, `action`, `entity`, `entityId`, `before`, `after`.
 
@@ -194,6 +195,9 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - **`Maintenance`**: `roomId` (trống là khu vực chung), `equipment`, `description`, `reportedAt`, `performedDate`, `intervalDays`, `nextDueDate`, `status` (`PENDING | DONE`). Chi phí chỉ lưu ở `Expense` để không tính hai lần.
 - **`LostItem`**: `roomId`, `bookingId`, `description`, `foundAt`, `returnedAt`.
 - **`CleaningLog`**: `roomId`, `userId`, `cleanedAt`.
+- **`RoomAsset`**: đồ đạc hiện có trong phòng. `roomId`, `name`, `nameEn`, `quantity`, `condition` (`NEW | GOOD | WORN | FAULTY`), `price` (giá đền một cái, 0 là chưa đặt), `note`.
+- **`BookingAsset`**: đồ đã giao cho khách, chép từ `RoomAsset` lúc nhận phòng hoặc chuyển phòng nên sửa danh sách phòng không đổi biên bản đã ký. `bookingId`, `roomId`, `assetId`, và các cột như trên.
+- **`AssetIssue`**: món khách làm hỏng hoặc mất. `bookingAssetId`, `kind` (`DAMAGED | LOST`), `quantity`, `note`, `extraId` (tiền đền ở `BookingExtra`, trống khi không thu), `maintenanceId` (việc sửa hoặc mua bù). `Booking.assetsCheckedAt`, `assetsCheckedBy` ghi lần kiểm tra gần nhất.
 
 ---
 
@@ -214,14 +218,16 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Máy tính hiện dạng bảng có giá, tổng tiền, đã trả, còn phải trả và nút việc tiếp theo; điện thoại hiện thẻ gọn. Dài hạn chỉ tính phiếu đã lập. Người chỉ xem không có cột tiền và nút. Lọc theo khoảng ngày, tải Excel.
 - **Mã booking:** ký tự đầu theo nguồn khách + năm tháng + số thứ tự, VD `AG2612-001`. Ký tự đầu sửa ở Cấu hình, 2 đến 4 chữ cái, chỉ áp dụng cho booking mới. Mã của OTA lưu riêng, tìm được nhưng người chỉ xem không thấy.
 - Tạo nhanh: chọn phòng, ngày, loại, khách cũ hoặc mới. Xem ngay giá từng đêm và sửa được.
-- **Check-in** đi từng bước trên một màn hình: người ở và giấy tờ, tiền, điện nước kèm ảnh đồng hồ (chỉ dài hạn, bắt buộc nhập số), mã cửa và ghi chú, xác nhận. Thiếu giấy tờ hoặc tiền thì báo đỏ, không chặn. Kết thúc bằng màn hình khai báo lưu trú.
+- **Check-in** đi từng bước trên một màn hình: người ở và giấy tờ, tiền, điện nước kèm ảnh đồng hồ (chỉ dài hạn, bắt buộc nhập số), bàn giao tài sản, mã cửa và ghi chú, xác nhận. Thiếu giấy tờ hoặc tiền thì báo đỏ, không chặn. Kết thúc bằng màn hình khai báo lưu trú.
 - **Check-out:** kiểm tra công nợ, nhắc đổi mã cửa, chuyển phòng sang `DIRTY`. Dài hạn thêm chỉ số cuối và quyết toán cọc. Còn nợ thì cảnh báo, vẫn cho trả phòng nếu xác nhận.
+- **Kiểm tra tài sản khi trả phòng:** đối chiếu từng món đã giao, chọn Đủ, Hỏng hoặc Mất. App điền tiền đền theo giá đền nhân số lượng, quản lý giảm được theo hao mòn, 0 là không thu. Mỗi món thành một khoản bồi thường và một việc bảo trì. Chưa kiểm tra trong 2 ngày gần nhất thì trả phòng phải tick ô bỏ qua. Ghi nhầm thì bỏ được khi tiền chưa vào phiếu. Trả phòng rồi vẫn ghi thêm được.
 - Gia hạn, trả sớm, chuyển phòng, hủy, khách không đến.
 - **Soạn hợp đồng thuê** Việt – Anh cho booking dài hạn: điền sẵn từ booking và Cấu hình, tải file Word hoặc in. Ngày cấp, nơi cấp, ngày hết hạn và địa chỉ thường trú lấy từ hồ sơ khách. Thiếu thông tin thì chừa dòng chấm và nêu rõ thiếu gì. Chọn được ngày ký, số ngày báo trước (từ 30), số ngày trả cọc. Mẫu nằm ở `src/lib/contract.ts`. App không lưu bản nháp.
 - Đính kèm file hợp đồng PDF đã ký.
 - **Tin nhắn cho khách:** app soạn sẵn hướng dẫn nhận phòng, nhắc tiền (dài hạn mỗi phiếu một tin) và nhắc trả phòng. Khách Việt nhận tiếng Việt; khách nước ngoài nhận tiếng Anh rồi tiếng Việt. Quản lý chép sang Zalo, WhatsApp hoặc mở email; app không tự gửi. Không đưa mã cửa vào tin nhắn.
 - **Phiếu xác nhận đặt phòng** gửi trước khi khách đến: ảnh bìa, lời chào, phòng, dịch vụ, đã trả trước, còn phải trả, chính sách hủy, nội quy. Không có số giấy tờ. Khách nước ngoài nhận tiếng Anh rồi tiếng Việt. Lưu ảnh, in PDF, hoặc gửi email.
 - **Phiếu nhận phòng** in để ký: có số giấy tờ, người ở cùng, giờ nhận, tiền, nội quy, hai ô ký; dài hạn thêm tiền cọc và số điện nước lúc nhận. Không thay hợp đồng.
+- **Biên bản bàn giao** Việt – Anh cho cả hai loại thuê: danh sách tài sản, tình trạng, giá đền, số điện nước (dài hạn), cột đối chiếu khi trả phòng, chỗ ký lúc nhận và lúc trả. Trước khi nhận phòng là bản xem trước. Khách nhận phòng trước khi có danh sách thì lấy danh sách sau.
 - **Email hai cách:** gửi thẳng bằng Gmail (mật khẩu ứng dụng nhập ở Cài đặt, mã hóa bằng khóa suy ra từ `data/backup.key`), hoặc mở thư để tự gửi rồi đánh dấu. App chỉ gửi khi có người bấm. Gửi hỏng thì báo lý do và không ghi là đã gửi. Khôi phục bằng khóa khác thì phải nhập lại mật khẩu.
 - Mẫu phiếu, ảnh bìa, logo sửa ở Cài đặt, mục Phiếu và email. Mẫu nằm ở `src/lib/slip.ts`.
 
@@ -251,15 +257,23 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Danh sách phòng chờ dọn tối ưu cho điện thoại, một nút "Đã dọn xong".
 - Báo hỏng, đồ thất lạc, lịch bảo trì định kỳ. Cùng một mục menu với dọn phòng.
 - **Phòng và giá:** ngôi nhà 6 tầng bên phải hiện giá đêm nay, giá tháng và giá khách đang trả; bên trái là thông tin, form sửa và khóa phòng.
+- **Tài sản** (Phòng và giá, mục Tài sản): bảng nhập cho từng phòng, chèn sẵn các món thường có, chép sang phòng khác (chỉ thêm món chưa có, chỉ đổi số lượng và giá khi được chọn, không xóa).
+- Món khách làm hỏng hoặc mất tự thành việc bảo trì. Khi việc chưa xong, danh sách phòng báo đang hỏng hoặc đang thiếu, và biên bản của khách sau tự trừ món thiếu, ghi rõ món hỏng. Làm xong thì tự hết.
 
 ### 6.6. Báo cáo
 - Theo tháng và năm: thực thu (ngắn hạn, dài hạn), chi phí theo danh mục, lợi nhuận, công nợ, tiền cọc đang giữ.
 - Thực thu = khoản thu − hoàn tiền + phần cọc cấn trừ hoặc giữ lại. Tiền cọc nhận vào không phải doanh thu.
 - Tỷ lệ lấp đầy = số đêm có khách / số đêm có thể bán, trừ ngày khóa phòng.
 - Dịch vụ đã bán: số lượng và tiền theo ngày ghi, gồm cả khoản chưa thu, không tính booking đã hủy.
-- Doanh thu lũy kế năm theo từng loại thuê. Cộng cả hai loại, cảnh báo từ 80% ngưỡng thuế và khi vượt ngưỡng. App không tính số thuế phải nộp.
+- Doanh thu tính thuế lũy kế năm theo từng loại thuê. Cộng cả hai loại, cảnh báo từ 80% ngưỡng thuế và khi vượt ngưỡng.
+- **Doanh thu tính thuế** (dùng chung cho cảnh báo ngưỡng, sổ S1a và tờ khai; khác với thực thu): ngắn hạn ghi vào ngày khách trả phòng, gồm phụ thu, dịch vụ, bồi thường, đã trừ giảm giá; dài hạn theo từng tháng của phiếu đã lập; booking hủy chỉ tính tiền giữ lại; tiền cọc chỉ tính khi giữ lại. Đã thu tiền hay chưa không ảnh hưởng.
+- **Tờ khai thuế** (tab trong Báo cáo, chỉ quản lý): lập mẫu 01/TKN-CNKD theo năm hoặc 6 tháng.
+  - Tách doanh thu: tại nhà, hàng hóa (dịch vụ có đơn vị lon, chai), qua sàn khách trả tại nhà, sàn thu hộ (thanh toán kiểu OTA), cho thuê theo tháng. Quản lý sửa được từng số nhưng phải ghi lý do.
+  - Báo các khoản có thể còn thiếu: quá ngày mà chưa bấm Trả phòng, tháng thuê chưa lập phiếu.
+  - Xem trước, in khổ A4 ngang, tải file XML. App không tự nộp.
+  - Vượt ngưỡng: khóa mẫu này, hiện số thuế ước tính và các quý phải khai 01/CNKD. App chưa lập mẫu 01/CNKD và 01/BĐS.
 - Xuất Excel.
-- **Sổ doanh thu mẫu S1a-HKD** theo tháng hoặc năm, chỉ quản lý tải được: mỗi khoản một dòng theo ngày nhận tiền, hoàn tiền ghi số âm, không gồm tiền cọc đang giữ. Tổng bằng thực thu. Vượt ngưỡng thuế thì app nhắc hỏi về mẫu S2a-HKD.
+- **Sổ doanh thu mẫu S1a-HKD** theo tháng hoặc năm, chỉ quản lý tải được: mỗi khoản một dòng theo doanh thu tính thuế, không gồm tiền cọc đang giữ. Tổng cùng kỳ bằng doanh thu trên tờ khai cộng phần cho thuê khai riêng, khi chưa sửa tay. Vượt ngưỡng thuế thì app nhắc hỏi về mẫu S2a-HKD.
 
 ### 6.7. Sao lưu mã hóa lên Google Drive
 
@@ -326,14 +340,21 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 - Nguồn: [Báo Văn Hóa](https://baovanhoa.vn/gia-dien-giam-nguoi-thue-tro-co-duoc-giam-tien-dien.html).
 
 **Thuế**
-- Ngưỡng miễn thuế là 1 tỷ đồng/năm. Lưu trú theo đêm và cho thuê theo tháng có cách tính khác nhau.
-- Chưa rõ hai loại có cộng gộp để xét ngưỡng hay không. Nên hỏi cơ quan thuế bằng văn bản.
+Tra ngày 27/12/2026. Căn cứ chính: Nghị định 68/2026/NĐ-CP, sửa bởi Nghị định 141/2026/NĐ-CP; mẫu theo Thông tư 89/2026/TT-BTC.
+
+- Doanh thu cả năm từ 1 tỷ đồng trở xuống: không phải nộp GTGT và TNCN, nhưng phải thông báo doanh thu. Hộ cũ nộp một tờ, hạn 31/01 năm sau. Hộ mở trong 6 tháng đầu năm nộp hai tờ (31/07 và 31/01); mở trong 6 tháng cuối năm nộp một tờ (31/01). Hạn trùng cuối tuần thì lùi sang thứ Hai; app chưa tính ngày lễ.
+- Vượt 1 tỷ: GTGT tính trên toàn bộ doanh thu, TNCN tính trên phần vượt hoặc trên lãi; khai 01/CNKD theo quý kể từ quý vượt, dùng hóa đơn điện tử.
+- Thuế suất GTGT và TNCN: lưu trú 5% và 2%; hàng hóa 1% và 0,5%; cho thuê bất động sản 5% và 5%. Tính trên lãi: 15%, 17%, 20% theo mức doanh thu. TNCN giảm 30% cho kỳ 2026 và 2027 khi doanh thu tới 10 tỷ. Từ kỳ 2027, mức được chọn cách tính lên 10 tỷ.
+- Doanh thu ghi khi hoàn thành dịch vụ, không phụ thuộc đã thu tiền (Điều 5 Nghị định 68).
+- Sàn có chức năng thanh toán khấu trừ và nộp thay thuế. Cả năm không quá ngưỡng thì phần đã trừ là nộp thừa.
+- **Phải hỏi cơ quan thuế bằng văn bản:** lưu trú và cho thuê theo tháng có cộng chung để xét ngưỡng không; phòng thuê theo tháng là lưu trú hay cho thuê bất động sản; khai cho thuê ở 01/BĐS hay mục II của 01/TKN-CNKD; điện nước thu hộ có tính vào doanh thu không; hồ sơ hoàn phần thuế sàn đã trừ.
+- File XML chép cấu trúc từ một file mẫu (1270, phiên bản 2.9.8), **chưa thử trên cổng thuế**. File mẫu không có mục II và dòng chi tiết của doanh thu qua sàn. Khi cần khai mục II thì app không cho tải XML. Kỳ cả năm và 6 tháng đầu năm suy ra từ kỳ 6 tháng cuối năm.
 - Vượt ngưỡng thì phải dùng hóa đơn điện tử.
 - Nguồn: [ehotel](https://ehotel.vn/thue-homestay-airbnb-2026), [ehkd](https://ehkd.xyz/bai-viet/vua-cho-thue-nha-vua-kinh-doanh-luu-tru-tinh-thue-2026).
 
 **Sổ doanh thu** (Thông tư 152/2025/TT-BTC, áp dụng từ 01/01/2026)
 - Hộ chưa phải nộp thuế GTGT và TNCN dùng mẫu S1a-HKD; vượt ngưỡng thì dùng S2a-HKD.
-- Bố cục mẫu chép từ nguồn thứ cấp, **chưa đối chiếu phụ lục gốc**. Chưa rõ ghi doanh thu theo ngày nhận tiền hay theo kỳ thuê; app đang theo ngày nhận tiền. Hỏi cơ quan thuế.
+- Bố cục mẫu chép từ nguồn thứ cấp, **chưa đối chiếu phụ lục gốc**. App ghi theo doanh thu tính thuế để khớp với tờ khai.
 - Nguồn: [LuatVietnam](https://luatvietnam.vn/bieu-mau/mau-so-doanh-thu-ban-hang-hoa-dich-vu-cua-ho-kinh-doanh-571-106407-article.html).
 
 **Hợp đồng thuê**

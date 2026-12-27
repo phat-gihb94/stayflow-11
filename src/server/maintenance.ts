@@ -61,7 +61,7 @@ const room = { select: { roomNumber: true } } as const;
 export async function listMaintenance(actor: Actor) {
   assertCan(actor, "operate");
   const [pending, done] = await Promise.all([
-    db.maintenance.findMany({ where: { status: "PENDING" }, orderBy: [{ nextDueDate: { sort: "asc", nulls: "first" } }, { id: "asc" }], include: { room } }),
+    db.maintenance.findMany({ where: { status: "PENDING" }, orderBy: [{ nextDueDate: { sort: "asc", nulls: "first" } }, { id: "asc" }], include: { room, assetIssue: { select: { kind: true, bookingAsset: { select: { bookingId: true } } } } } }),
     db.maintenance.findMany({ where: { status: "DONE" }, orderBy: [{ performedDate: "desc" }, { id: "desc" }], take: 50, include: { room, expenses: { select: { amount: true } } } }),
   ]);
   return { pending, done: done.map(({ expenses, ...m }) => ({ ...m, cost: expenses.reduce((sum, e) => sum + e.amount, 0) })) };
@@ -83,7 +83,7 @@ export async function dueMaintenance(actor: Actor, day = today()) {
   return db.maintenance.findMany({
     where: { status: "PENDING", OR: [{ nextDueDate: null }, { nextDueDate: { lte: addDays(day, SOON_DAYS) } }] },
     orderBy: [{ nextDueDate: { sort: "asc", nulls: "first" } }],
-    select: { id: true, equipment: true, nextDueDate: true, room },
+    select: { id: true, equipment: true, nextDueDate: true, room, assetIssue: { select: { kind: true } } },
   });
 }
 

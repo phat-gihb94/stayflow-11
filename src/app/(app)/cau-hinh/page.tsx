@@ -44,7 +44,7 @@ export default async function SettingsPage() {
             <TextField name="ownerIdIssueDate" label="Ngày cấp CCCD" type="date" max={t} defaultValue={s.ownerIdIssueDate} />
             <TextField name="ownerIdIssuePlace" label="Nơi cấp CCCD" list="noi-cap" maxLength={150} autoComplete="off" defaultValue={s.ownerIdIssuePlace} />
             <IssuePlaces />
-            <TextField name="taxCode" label="Mã số thuế" hint="In trên sổ doanh thu." autoComplete="off" defaultValue={s.taxCode} />
+            <TextField name="taxCode" label="Mã số thuế" hint="In trên sổ doanh thu và tờ khai thuế." autoComplete="off" defaultValue={s.taxCode} />
             <TextField name="ownerAddress" label="Địa chỉ của chủ cơ sở" autoComplete="off" defaultValue={s.ownerAddress} className="sm:col-span-2" />
           </div>
         </Section>
@@ -117,7 +117,7 @@ export default async function SettingsPage() {
           </div>
         </Section>
 
-        <Section title="Cảnh báo ngưỡng thuế" description="App cảnh báo khi doanh thu trong năm gần tới ngưỡng này. App không tính số thuế phải nộp.">
+        <Section title="Cảnh báo ngưỡng thuế" description="Doanh thu cả năm từ mức này trở xuống thì không phải nộp thuế GTGT và TNCN. App cảnh báo khi gần tới, và dùng mức này ở Báo cáo, mục Tờ khai thuế. Chỉ đổi khi luật đổi.">
           <MoneyField name="taxThreshold" label="Ngưỡng doanh thu cả năm (₫)" defaultValue={price(s.taxThreshold)} className="max-w-xs" required />
         </Section>
 

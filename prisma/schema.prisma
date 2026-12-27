@@ -130,8 +130,25 @@ model Setting {
   /// Gmail để gửi thư xác nhận. Mật khẩu ứng dụng được mã hóa bằng khóa nằm ngoài database.
   mailUser               String   @default("")
   mailPassword           String   @default("")
+  /// JSON: thông tin trên tờ khai thuế, xem TaxProfile trong lib/tax.ts.
+  taxProfile             String   @default("{}")
   version                Int      @default(1)
   updatedAt              DateTime @updatedAt
+}
+
+/// Phần quản lý tự nhập cho một tờ khai 01/TKN-CNKD. Số liệu còn lại luôn tính lại từ booking.
+model TaxForm {
+  id        Int      @id @default(autoincrement())
+  year      Int
+  /// Y = cả năm, H1 = 6 tháng đầu, H2 = 6 tháng cuối.
+  period    String
+  /// JSON: xem TaxInput trong lib/tax.ts.
+  data      String   @default("{}")
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([year, period])
 }
 
 model AuditLog {
@@ -184,6 +201,80 @@ model Room {
   maintenances Maintenance[]
   lostItems    LostItem[]
   cleaningLogs CleaningLog[]
+  assets       RoomAsset[]
+  handovers    BookingAsset[]
+}
+
+/// Đồ đạc hiện có trong phòng.
+model RoomAsset {
+  id        Int            @id @default(autoincrement())
+  roomId    Int
+  room      Room           @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  name      String
+  nameEn    String         @default("")
+  quantity  Int            @default(1)
+  condition AssetCondition @default(GOOD)
+  /// Giá đền cho một cái; 0 = chưa đặt.
+  price     Int            @default(0)
+  note      String         @default("")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  handovers BookingAsset[]
+
+  @@index([roomId])
+}
+
+enum AssetCondition {
+  NEW
+  GOOD
+  WORN
+  FAULTY
+}
+
+/// Đồ đã bàn giao cho khách, chép từ RoomAsset lúc nhận phòng để biên bản đã ký không đổi khi sửa danh sách.
+model BookingAsset {
+  id        Int            @id @default(autoincrement())
+  bookingId Int
+  booking   Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  roomId    Int
+  room      Room           @relation(fields: [roomId], references: [id])
+  assetId   Int?
+  asset     RoomAsset?     @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  name      String
+  nameEn    String         @default("")
+  quantity  Int
+  condition AssetCondition
+  price     Int
+  note      String         @default("")
+  createdAt DateTime       @default(now())
+
+  issues AssetIssue[]
+
+  @@index([bookingId])
+  @@index([assetId])
+}
+
+enum AssetIssueKind {
+  DAMAGED
+  LOST
+}
+
+/// Món khách làm hỏng hoặc mất. Tiền đền nằm ở BookingExtra, việc sửa nằm ở Maintenance.
+model AssetIssue {
+  id             Int            @id @default(autoincrement())
+  bookingAssetId Int
+  bookingAsset   BookingAsset   @relation(fields: [bookingAssetId], references: [id], onDelete: Cascade)
+  kind           AssetIssueKind
+  quantity       Int
+  note           String         @default("")
+  extraId        Int?           @unique
+  extra          BookingExtra?  @relation(fields: [extraId], references: [id], onDelete: SetNull)
+  maintenanceId  Int?           @unique
+  maintenance    Maintenance?   @relation(fields: [maintenanceId], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+
+  @@index([bookingAssetId])
 }
 
 model RoomRate {
@@ -305,6 +396,9 @@ model Booking {
   confirmSentAt    DateTime?
   confirmSentTo    String        @default("")
   confirmSentBy    String        @default("")
+  /// Lần kiểm tra tài sản gần nhất. Chuyển phòng hoặc lấy lại danh sách thì xóa để kiểm tra lại.
+  assetsCheckedAt  DateTime?
+  assetsCheckedBy  String        @default("")
   notes            String        @default("")
   version          Int           @default(1)
   createdAt        DateTime      @default(now())
@@ -322,6 +416,7 @@ model Booking {
   payments       Payment[]
   depositEntries DepositEntry[]
   lostItems      LostItem[]
+  assets         BookingAsset[]
 
   @@unique([source, externalId])
   @@index([roomId, checkInDate])
@@ -443,6 +538,8 @@ model BookingExtra {
   invoiceId     Int?
   invoice       Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   createdAt     DateTime        @default(now())
+
+  assetIssue AssetIssue?
 
   @@index([bookingId])
   @@index([invoiceId])
@@ -684,6 +781,7 @@ model Maintenance {
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
+  assetIssue AssetIssue?
   expenses Expense[]
 
   @@index([status, nextDueDate])

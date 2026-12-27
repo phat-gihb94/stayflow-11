@@ -56,6 +56,17 @@ export const MoneyTabs = ({ active }: Props<"thu-tien" | "chi-phi">) =>
     active,
   );
 
+export const ReportTabs = ({ actor, active, month, year }: Props<"thang" | "nam" | "thue"> & { actor: Actor; month: string; year: number }) =>
+  show(
+    "Báo cáo",
+    [
+      ["thang", "Theo tháng", `/bao-cao?thang=${month}`],
+      ["nam", "Theo năm", `/bao-cao?nam=${year}`],
+      ...(can(actor, "operate") ? ([["thue", "Tờ khai thuế", "/bao-cao/to-khai-thue"]] as const) : []),
+    ],
+    active,
+  );
+
 export function SettingsTabs({ actor, active }: Props<"cau-hinh" | "phieu" | "tai-khoan" | "sao-luu" | "nhat-ky"> & { actor: Actor }) {
   const tabs = [
     ["cau-hinh", "Cấu hình", "/cau-hinh", "settings"],

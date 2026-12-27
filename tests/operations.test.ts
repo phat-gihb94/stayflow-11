@@ -64,13 +64,17 @@ describe("báo cáo", () => {
     expect(months[5].rate).toBeNull();
   });
 
-  it("cảnh báo khi doanh thu gần và vượt ngưỡng thuế", async () => {
+  it("cảnh báo khi doanh thu gần và vượt ngưỡng thuế, tính lúc khách trả phòng", async () => {
     const id = await stay();
-    await db.setting.update({ where: { id: 1 }, data: { taxThreshold: 1_250_000 } });
+    await pay(id, 1_500_000);
+    const limit = (taxThreshold: number) => db.setting.update({ where: { id: 1 }, data: { taxThreshold } });
+    expect((await getTaxState(viewer)).income.total).toBe(0);
+    await db.booking.update({ where: { id }, data: { status: "CHECKED_OUT", actualCheckOutAt: new Date() } });
+    await limit(2_000_000);
     expect((await getTaxState(viewer)).level).toBe("ok");
-    await pay(id, 1_000_000);
+    await limit(1_800_000);
     expect((await getTaxState(viewer)).level).toBe("near");
-    await pay(id, 500_000);
+    await limit(1_250_000);
     expect(await getTaxState(viewer)).toMatchObject({ level: "over", ratio: 1.2 });
     expect((await getTaxState(viewer, 2026)).income.total).toBe(0);
   });
