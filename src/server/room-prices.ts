@@ -1,8 +1,9 @@
 import { addDays } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { nightlyPrices } from "@/lib/pricing";
+import { monthOf, rentAt, type PriceStep } from "@/lib/rent";
 
-type Stay = { type: "SHORT_TERM" | "LONG_TERM"; monthlyPrice: number | null; nights: { date: string; price: number }[] };
+type Stay = { type: "SHORT_TERM" | "LONG_TERM"; monthlyPrice: number | null; nights: { date: string; price: number }[]; renewals: PriceStep[] };
 
 /** Giá niêm yết đêm nay của một phòng, có tính giá lễ và cuối tuần. */
 export async function tonightPricer(day: string) {
@@ -13,7 +14,7 @@ export async function tonightPricer(day: string) {
 
 /** Giá khách đang trả: theo tháng, hoặc giá của đêm nay (ở quá ngày thì lấy đêm cuối). `nights` xếp theo ngày. */
 export function payingPrice(stay: Stay, day: string) {
-  if (stay.type === "LONG_TERM") return { price: stay.monthlyPrice ?? 0, unit: "tháng" };
+  if (stay.type === "LONG_TERM") return { price: rentAt(stay, monthOf(day)), unit: "tháng" };
   const night = stay.nights.find((n) => n.date === day) ?? stay.nights.at(-1);
   return night ? { price: night.price, unit: "đêm" } : null;
 }

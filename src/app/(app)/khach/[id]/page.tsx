@@ -24,6 +24,12 @@ export default async function GuestPage({ params }: { params: Promise<{ id: stri
       <div className="space-y-5">
         <GuestFile guest={g} />
 
+        <p className="text-sm">
+          <Link href={`/khach/du-lieu?khach=${g.id}`} className="font-medium text-primary underline-offset-4 hover:underline">
+            Khách yêu cầu xem, sửa hoặc xóa dữ liệu
+          </Link>
+        </p>
+
         <Section title="Lịch sử ở">
           {g.stays.length === 0 ? (
             <p className="text-sm text-muted-foreground">Chưa có booking.</p>

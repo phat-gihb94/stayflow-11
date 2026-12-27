@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/permissions";
 import { uploadPapers } from "@/lib/upload";
 import * as assets from "@/server/assets";
+import * as requests from "@/server/data-requests";
 import * as expenses from "@/server/expenses";
 import * as maintenance from "@/server/maintenance";
 import * as notes from "@/server/notes";
@@ -35,6 +36,19 @@ function rowsOf(data: FormData, name: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+export async function addDataRequestAction(_: ActionState, data: FormData) {
+  return run("Đã ghi vào sổ.", (a) => requests.addDataRequest(a, all(data)));
+}
+export async function acknowledgeRequestAction(_: ActionState, data: FormData) {
+  return run("Đã ghi là đã báo khách.", (a) => requests.acknowledgeRequest(a, all(data)));
+}
+export async function extendRequestAction(_: ActionState, data: FormData) {
+  return run("Đã gia hạn.", (a) => requests.extendRequest(a, all(data)));
+}
+export async function finishRequestAction(_: ActionState, data: FormData) {
+  return run("Đã xong yêu cầu này.", (a) => requests.finishRequest(a, all(data)));
 }
 
 export async function saveRoomAssetsAction(_: ActionState, data: FormData) {

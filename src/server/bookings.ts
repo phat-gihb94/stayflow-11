@@ -10,6 +10,7 @@ import { BOOKING_SOURCE, BOOKING_STATUS, BOOKING_TYPE } from "@/lib/labels";
 import { formatVnd } from "@/lib/money";
 import { assertCan, can, type Actor } from "@/lib/permissions";
 import { nightlyPrices } from "@/lib/pricing";
+import { formatMonth, LIVE_RENEWALS, monthOf, rentAt } from "@/lib/rent";
 import { toWorkbook, type Cell } from "@/lib/sheet";
 import { fold } from "@/lib/text";
 import { parse, STALE, zCheck, zDay, zId, zMoney, zText, zVersion } from "@/lib/validate";
@@ -33,7 +34,7 @@ const zPrices = z.record(z.string(), zMoney).default({});
 
 // ───────────── Hàm dùng chung ─────────────
 
-function assertRange(type: "SHORT_TERM" | "LONG_TERM", from: string, to: string) {
+export function assertRange(type: "SHORT_TERM" | "LONG_TERM", from: string, to: string) {
   const nights = daysBetween(from, to);
   const fail = (m: string) => new AppError(m, { checkOutDate: m });
   if (nights < 1) throw fail("Ngày trả phải sau ngày nhận.");
@@ -67,10 +68,10 @@ async function assertExternalId(tx: Tx, source: z.infer<typeof zSource>, externa
   return externalId;
 }
 
-const ref = { id: zId, version: zVersion };
+export const ref = { id: zId, version: zVersion };
 
 /** Giành quyền sửa booking: sai phiên bản hoặc sai trạng thái thì cả giao dịch bị hủy. */
-async function claim(tx: Tx, { id, version }: { id: number; version: number }, statuses: BookingStatus[]) {
+export async function claim(tx: Tx, { id, version }: { id: number; version: number }, statuses: BookingStatus[]) {
   const { count } = await tx.booking.updateMany({ where: { id, version }, data: { version: { increment: 1 } } });
   if (count === 0) throw new AppError(STALE);
   const booking = await tx.booking.findUniqueOrThrow({
@@ -80,14 +81,15 @@ async function claim(tx: Tx, { id, version }: { id: number; version: number }, s
       primaryGuest: { select: { fullName: true } },
       stays: { orderBy: { fromDate: "asc" } },
       nights: { orderBy: { date: "asc" } },
+      renewals: LIVE_RENEWALS,
     },
   });
   if (!statuses.includes(booking.status))
     throw new AppError(`Không làm được vì booking đang ở trạng thái "${BOOKING_STATUS[booking.status]}".`);
   return booking;
 }
-type Claimed = Awaited<ReturnType<typeof claim>>;
-const nameOf = (b: Claimed) => `${b.code} (${b.primaryGuest.fullName}, ${b.room.roomNumber})`;
+export type Claimed = Awaited<ReturnType<typeof claim>>;
+export const nameOf = (b: Claimed) => `${b.code} (${b.primaryGuest.fullName}, ${b.room.roomNumber})`;
 
 // ───────────── Tạo booking ─────────────
 
@@ -167,16 +169,22 @@ export async function createBooking(actor: Actor, raw: unknown) {
   });
 }
 
-const longSchema = z.object({
+export const longSchema = z.object({
   monthlyPrice: zMoney.refine((v) => v > 0, "Giá phải lớn hơn 0."),
   depositRequired: zMoney,
   acceptLowDeposit: zCheck,
 });
-function assertDeposit(v: z.infer<typeof longSchema>) {
+export function assertDeposit(v: z.infer<typeof longSchema>) {
   if (v.depositRequired < v.monthlyPrice && !v.acceptLowDeposit)
     throw new AppError("Tiền cọc thấp hơn 1 tháng tiền phòng. Tick vào ô đồng ý nếu bạn muốn giữ mức này.", {
       depositRequired: `Mức 1 tháng là ${formatVnd(v.monthlyPrice)}.`,
     });
+}
+
+/** Giá mới trong phụ lục chưa tới tháng áp dụng: booking đang giữ hai mức giá nên không sửa tay được. */
+function assertNoPendingRent(b: Claimed) {
+  const next = b.renewals.find((r) => r.newPrice !== r.oldPrice && r.priceFrom > monthOf(today()));
+  if (next) throw new AppError(`Phụ lục số ${next.number} đã hẹn giá mới từ tháng ${formatMonth(next.priceFrom)}. Hãy hủy phụ lục đó trước rồi đổi giá.`);
 }
 
 // ───────────── Sửa booking ─────────────
@@ -209,6 +217,7 @@ export async function changePrices(actor: Actor, raw: unknown) {
     if (b.type === "LONG_TERM") {
       const long = parse(longSchema, input);
       assertDeposit(long);
+      if (long.monthlyPrice !== b.monthlyPrice) assertNoPendingRent(b);
       const show = (price: number, deposit: number) => `${formatVnd(price)}/tháng, cọc ${formatVnd(deposit)}`;
       oldValue = show(b.monthlyPrice ?? 0, b.depositRequired);
       newValue = show(long.monthlyPrice, long.depositRequired);
@@ -234,7 +243,7 @@ export async function changePrices(actor: Actor, raw: unknown) {
 }
 
 /** Đặt lại khoảng ngày; đêm đã có giữ giá cũ, đêm thêm mới lấy giá hiện hành của phòng. */
-async function applyDates(tx: Tx, b: Claimed, from: string, to: string) {
+export async function applyDates(tx: Tx, b: Claimed, from: string, to: string, notes = "") {
   const last = b.stays.at(-1)!;
   await tx.bookingRoom.update({ where: { id: last.id }, data: { toDate: to, ...(b.stays.length === 1 && { fromDate: from }) } });
   await tx.booking.update({ where: { id: b.id }, data: { checkInDate: from, checkOutDate: to } });
@@ -252,12 +261,12 @@ async function applyDates(tx: Tx, b: Claimed, from: string, to: string) {
     oldValue: range(b.checkInDate, b.checkOutDate),
     newValue: range(from, to),
   };
-  await tx.bookingChange.create({ data: { bookingId: b.id, ...change } });
+  await tx.bookingChange.create({ data: { bookingId: b.id, ...change, notes } });
   return change;
 }
 
 /** Ngày trả sớm nhất có thể đặt: ít nhất 1 đêm ở phòng hiện tại. */
-const earliestOut = (b: Claimed) => addDays(b.stays.at(-1)!.fromDate, 1);
+export const earliestOut = (b: Claimed) => addDays(b.stays.at(-1)!.fromDate, 1);
 
 export async function changeDates(actor: Actor, raw: unknown) {
   assertCan(actor, "operate");
@@ -294,6 +303,7 @@ export async function moveRoom(actor: Actor, raw: unknown) {
     const b = await claim(tx, input, ["CONFIRMED", "CHECKED_IN"]);
     if (input.roomId === b.roomId) throw new AppError("Hãy chọn phòng khác.", { roomId: "Đây là phòng hiện tại." });
     const inHouse = b.status === "CHECKED_IN";
+    if (input.useNewPrice) assertNoPendingRent(b);
     const from = inHouse ? today() : b.checkInDate;
     if (inHouse && from >= b.checkOutDate) throw new AppError("Booking đến ngày trả rồi. Hãy gia hạn trước khi chuyển phòng.");
     await assertRoomFree(tx, { roomId: input.roomId, from, to: b.checkOutDate, exceptBookingId: b.id });
@@ -512,18 +522,22 @@ export async function getBooking(actor: Actor, id: number) {
       stays: { orderBy: { fromDate: "asc" }, include: { room: { select: { roomNumber: true } } } },
       nights: { orderBy: { date: "asc" } },
       changes: { orderBy: { id: "desc" } },
+      renewals: LIVE_RENEWALS,
       readings: { orderBy: [{ readDate: "asc" }, { id: "asc" }], include: { room: { select: { roomNumber: true } } } },
       guests: { orderBy: { id: "asc" }, include: { guest: true } },
     },
   });
   if (!b) return null;
-  const { room, guests, contractPath, notes, externalId, changes, readings, confirmSentTo: _, ...rest } = b;
+  const { room, guests, contractPath, notes, externalId, changes, readings, confirmSentTo: _, renewals, ...rest } = b;
   return {
     ...rest,
     full,
     notes: full ? notes : "",
     externalId: full ? externalId : null,
     hasContract: full && !!contractPath,
+    /** Giá đang áp dụng và giá đã hẹn trong phụ lục, nếu có. */
+    rent: { now: rentAt(b, monthOf(today())), next: renewals.find((r) => r.newPrice !== r.oldPrice && r.priceFrom > monthOf(today())) ?? null },
+    renewed: renewals.length,
     changes: changes.map((c) => ({ ...c, notes: full ? c.notes : "" })),
     readings: full ? readings.map(({ photoPath, waterPhotoPath, ...r }) => ({ ...r, hasElectricPhoto: !!photoPath, hasWaterPhoto: !!waterPhotoPath })) : [],
     total: b.nights.reduce((sum, n) => sum + n.price, 0),

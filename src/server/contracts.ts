@@ -7,6 +7,8 @@ import { contractDocx } from "@/lib/docx";
 import { AppError } from "@/lib/errors";
 import { ID_LABEL } from "@/lib/labels";
 import { assertCan, type Actor } from "@/lib/permissions";
+import { LIVE_RENEWALS } from "@/lib/rent";
+import type { Guest } from "@/generated/prisma/client";
 import { audit } from "./audit";
 import { bankOf, getSettingRow, tiersOf } from "./settings";
 
@@ -19,7 +21,49 @@ const optionsSchema = z.object({
 });
 export type ContractOptions = z.output<typeof optionsSchema>;
 
-export type ContractDraft = { bookingId: number; code: string; options: ContractOptions; contract: Contract; missing: { text: string; href: string }[] };
+export type ContractDraft = { bookingId: number; code: string; options: ContractOptions; contract: Contract; missing: Missing };
+
+type Settings = Awaited<ReturnType<typeof getSettingRow>>;
+
+export const personOf = (g: Guest) => ({
+  fullName: g.fullName,
+  dateOfBirth: g.dateOfBirth,
+  nationality: { vi: countryName(g.nationality), en: countryNameEn(g.nationality) },
+  idLabel: ID_LABEL[g.idType],
+  idNumber: g.idNumber,
+  idIssueDate: g.idIssueDate,
+  idIssuePlace: bothNames(g.idIssuePlace),
+  idExpiry: g.idExpiry,
+  address: g.permanentAddress,
+  phone: g.phone,
+  email: g.email,
+});
+export const ownerOf = (s: Settings) => ({ name: s.ownerName, idNumber: s.ownerIdNumber, idIssueDate: s.ownerIdIssueDate, idIssuePlace: s.ownerIdIssuePlace, address: s.ownerAddress, phone: s.contactPhone, property: s.propertyName, propertyAddress: s.propertyAddress });
+
+export type Missing = { text: string; href: string }[];
+/** Các ô còn trống sẽ in thành dòng chấm. `others` chỉ in tên, quốc tịch và số giấy tờ. */
+export function missingParts(s: Settings, tenant: Guest, others: Guest[], prices: boolean): Missing {
+  const settings = [
+    [!s.ownerName, "họ tên chủ cơ sở"],
+    [!s.ownerIdNumber, "số CCCD của chủ cơ sở"],
+    [!s.ownerIdIssueDate, "ngày cấp CCCD của chủ cơ sở"],
+    [!s.ownerIdIssuePlace, "nơi cấp CCCD của chủ cơ sở"],
+    [!s.ownerAddress, "địa chỉ của chủ cơ sở"],
+    [!s.contactPhone, "số điện thoại liên hệ"],
+    [!s.propertyAddress, "địa chỉ cơ sở"],
+    [prices && s.electricUnitPrice === null, "giá điện"],
+    [prices && s.waterUnitPrice === null, "giá nước"],
+  ].filter(([empty]) => empty);
+  return [
+    ...(settings.length ? [{ text: `Cấu hình chưa có ${settings.map(([, name]) => name).join(", ")}`, href: "/cau-hinh" }] : []),
+    ...[tenant, ...others].flatMap((g) => {
+      const full = g === tenant && [!g.dateOfBirth && "ngày sinh", !g.idIssueDate && "ngày cấp", !g.idIssuePlace && "nơi cấp", !g.permanentAddress && "địa chỉ thường trú"];
+      const lacks = [!g.idNumber && "số giấy tờ", ...(full || [])].filter(Boolean);
+      const photo = lacks.length > 0 && (g.idFrontPath || g.idBackPath) ? ". Đã có ảnh giấy tờ, mở hồ sơ rồi bấm Đọc lại từ ảnh để điền nhanh" : "";
+      return lacks.length ? [{ text: `${g.fullName} chưa có ${lacks.join(", ")}${photo}`, href: `/khach/${g.id}` }] : [];
+    }),
+  ];
+}
 
 /** Bản nháp hợp đồng thuê của booking dài hạn, điền sẵn từ dữ liệu đang có. */
 export async function draftContract(actor: Actor, bookingId: number, raw: unknown = {}): Promise<ContractDraft | null> {
@@ -29,7 +73,7 @@ export async function draftContract(actor: Actor, bookingId: number, raw: unknow
   const [b, s] = await Promise.all([
     db.booking.findUnique({
       where: { id: bookingId },
-      include: { room: true, primaryGuest: true, guests: { where: { leftAt: null }, orderBy: { id: "asc" }, include: { guest: true } }, fees: { where: { isActive: true }, orderBy: { id: "asc" } } },
+      include: { room: true, primaryGuest: true, guests: { where: { leftAt: null }, orderBy: { id: "asc" }, include: { guest: true } }, fees: { where: { isActive: true }, orderBy: { id: "asc" } }, renewals: LIVE_RENEWALS },
     }),
     getSettingRow(),
   ]);
@@ -37,33 +81,22 @@ export async function draftContract(actor: Actor, bookingId: number, raw: unknow
   if (b.type !== "LONG_TERM") throw new AppError("Chỉ soạn hợp đồng cho booking dài hạn.");
   if (b.status === "CANCELLED" || b.status === "NO_SHOW") throw new AppError("Booking đã hủy nên không soạn hợp đồng.");
   const options = parseOptions(raw);
-  const person = (g: typeof b.primaryGuest) => ({
-    fullName: g.fullName,
-    dateOfBirth: g.dateOfBirth,
-    nationality: { vi: countryName(g.nationality), en: countryNameEn(g.nationality) },
-    idLabel: ID_LABEL[g.idType],
-    idNumber: g.idNumber,
-    idIssueDate: g.idIssueDate,
-    idIssuePlace: bothNames(g.idIssuePlace),
-    idExpiry: g.idExpiry,
-    address: g.permanentAddress,
-    phone: g.phone,
-    email: g.email,
-  });
   const others = b.guests.map((x) => x.guest).filter((g) => g.id !== b.primaryGuestId);
+  // Đã gia hạn thì hợp đồng gốc vẫn in theo thỏa thuận ban đầu; phần thay đổi nằm trong phụ lục.
+  const original = b.renewals.at(0);
   const contract = buildContract({
     code: b.code,
     ...options,
-    owner: { name: s.ownerName, idNumber: s.ownerIdNumber, idIssueDate: s.ownerIdIssueDate, idIssuePlace: s.ownerIdIssuePlace, address: s.ownerAddress, phone: s.contactPhone, property: s.propertyName, propertyAddress: s.propertyAddress },
-    tenant: person(b.primaryGuest),
-    others: others.map(person),
+    owner: ownerOf(s),
+    tenant: personOf(b.primaryGuest),
+    others: others.map(personOf),
     room: { number: b.room.roomNumber, floor: b.room.floor, type: b.room.roomType, maxGuests: b.room.maxGuests },
     from: b.checkInDate,
-    to: b.checkOutDate,
+    to: original?.oldCheckOut ?? b.checkOutDate,
     checkInTime: s.checkInTime,
     checkOutTime: s.checkOutTime,
-    monthlyPrice: b.monthlyPrice ?? 0,
-    deposit: b.depositRequired,
+    monthlyPrice: original?.oldPrice ?? b.monthlyPrice ?? 0,
+    deposit: original?.oldDeposit ?? b.depositRequired,
     tiers: tiersOf(s),
     electricUnitPrice: s.electricUnitPrice,
     waterUnitPrice: s.waterUnitPrice,
@@ -71,27 +104,7 @@ export async function draftContract(actor: Actor, bookingId: number, raw: unknow
     bank: bankOf(s),
     terms: { vi: s.contractTermsVi, en: s.contractTermsEn },
   });
-  const settings = [
-    [!s.ownerName, "họ tên chủ cơ sở"],
-    [!s.ownerIdNumber, "số CCCD của chủ cơ sở"],
-    [!s.ownerIdIssueDate, "ngày cấp CCCD của chủ cơ sở"],
-    [!s.ownerIdIssuePlace, "nơi cấp CCCD của chủ cơ sở"],
-    [!s.ownerAddress, "địa chỉ của chủ cơ sở"],
-    [!s.contactPhone, "số điện thoại liên hệ"],
-    [!s.propertyAddress, "địa chỉ cơ sở"],
-    [s.electricUnitPrice === null, "giá điện"],
-    [s.waterUnitPrice === null, "giá nước"],
-  ].filter(([empty]) => empty);
-  const missing = [
-    ...(settings.length ? [{ text: `Cấu hình chưa có ${settings.map(([, name]) => name).join(", ")}`, href: "/cau-hinh" }] : []),
-    ...[b.primaryGuest, ...others].flatMap((g) => {
-      // Người ở cùng chỉ in tên, quốc tịch và số giấy tờ.
-      const tenant = g.id === b.primaryGuestId && [!g.dateOfBirth && "ngày sinh", !g.idIssueDate && "ngày cấp", !g.idIssuePlace && "nơi cấp", !g.permanentAddress && "địa chỉ thường trú"];
-      const lacks = [!g.idNumber && "số giấy tờ", ...(tenant || [])].filter(Boolean);
-      const photo = lacks.length > 0 && (g.idFrontPath || g.idBackPath) ? ". Đã có ảnh giấy tờ, mở hồ sơ rồi bấm Đọc lại từ ảnh để điền nhanh" : "";
-      return lacks.length ? [{ text: `${g.fullName} chưa có ${lacks.join(", ")}${photo}`, href: `/khach/${g.id}` }] : [];
-    }),
-  ];
+  const missing = missingParts(s, b.primaryGuest, others, true);
   return { bookingId: b.id, code: b.code, options, contract, missing };
 }
 

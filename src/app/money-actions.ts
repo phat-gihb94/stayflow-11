@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { formatVnd } from "@/lib/money";
 import type { Actor } from "@/lib/permissions";
+import { applySuggestedPrice } from "@/server/electricity";
 import * as invoices from "@/server/invoices";
 import * as money from "@/server/money";
 import { replaceMeter } from "@/server/readings";
@@ -74,6 +75,9 @@ export async function changeItemAction(_: ActionState, data: FormData) {
 }
 export async function voidInvoiceAction(_: ActionState, data: FormData) {
   return run("Đã hủy phiếu.", (a) => invoices.voidInvoice(a, all(data)));
+}
+export async function applyElectricPriceAction(_: ActionState, data: FormData) {
+  return run("Đã đổi giá điện.", (a) => applySuggestedPrice(a, all(data)));
 }
 export async function utilityBillAction(_: ActionState, data: FormData) {
   return run("Đã lưu hóa đơn.", (a) => invoices.saveUtilityBill(a, all(data)));

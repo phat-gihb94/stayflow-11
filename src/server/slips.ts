@@ -6,7 +6,8 @@ import { readStored, removeStored, withPhotos } from "@/lib/files";
 import { ID_LABEL } from "@/lib/labels";
 import { formatReading } from "@/lib/money";
 import { assertCan, type Actor } from "@/lib/permissions";
-import { buildSlip, slipHtml, slipText, say, unknownTokens, type Slip, type SlipKind, type SlipTemplate } from "@/lib/slip";
+import { buildSlip, PRIVACY_TOKENS, slipHtml, slipText, say, unknownTokens, type Slip, type SlipKind, type SlipTemplate } from "@/lib/slip";
+import { LIVE_RENEWALS, monthOf, rentAt } from "@/lib/rent";
 import { parse, STALE, zId, zVersion } from "@/lib/validate";
 import { audit } from "./audit";
 import { signedExtra } from "./invoices";
@@ -30,15 +31,17 @@ const templateOf = (s: Row): SlipTemplate => ({
   cancelPolicyEn: s.cancelPolicyEn,
   houseRulesVi: s.houseRulesVi,
   houseRulesEn: s.houseRulesEn,
+  privacyVi: s.privacyNoticeVi,
+  privacyEn: s.privacyNoticeEn,
 });
 
 // ───────────── Mẫu phiếu ─────────────
 
 const plain = (max: number) => z.string().trim().max(max, `Tối đa ${max} ký tự.`).transform((v) => v.replace(/\r\n/g, "\n"));
-const withTokens = (max: number) =>
+const withTokens = (max: number, known?: readonly string[]) =>
   plain(max).superRefine((v, ctx) => {
-    const wrong = unknownTokens(v);
-    if (wrong.length) ctx.addIssue({ code: "custom", message: `App không có mục {${wrong[0]}}. Hãy dùng các nút chèn bên trên.` });
+    const wrong = unknownTokens(v, known);
+    if (wrong.length) ctx.addIssue({ code: "custom", message: `App không có mục {${wrong[0]}}. ${known ? `Ô này dùng được: ${known.map((t) => `{${t}}`).join(", ")}.` : "Hãy dùng các nút chèn bên trên."}` });
   });
 const templateSchema = z.object({
   confirmTitleVi: withTokens(100),
@@ -51,6 +54,8 @@ const templateSchema = z.object({
   cancelPolicyEn: plain(2000),
   houseRulesVi: plain(3000),
   houseRulesEn: plain(3000),
+  privacyNoticeVi: withTokens(3000, PRIVACY_TOKENS),
+  privacyNoticeEn: withTokens(3000, PRIVACY_TOKENS),
 });
 
 export async function getSlipSettings(actor: Actor) {
@@ -132,6 +137,7 @@ export async function getSlip(actor: Actor, bookingId: number, kind: SlipKind): 
         guests: { orderBy: { id: "asc" }, include: { guest: { select: { id: true, fullName: true } } } },
         nights: { orderBy: { date: "asc" } },
         readings: { where: { kind: "MOVE_IN" }, orderBy: { id: "asc" }, take: 1 },
+        renewals: LIVE_RENEWALS,
       },
     }),
     getMoney(actor, bookingId),
@@ -159,7 +165,7 @@ export async function getSlip(actor: Actor, bookingId: number, kind: SlipKind): 
     long:
       b.type === "LONG_TERM"
         ? {
-            monthlyPrice: b.monthlyPrice ?? 0,
+            monthlyPrice: rentAt(b, monthOf(b.checkInDate)),
             deposit: b.depositRequired,
             depositHeld: money.held,
             fees: money.fees,
@@ -172,6 +178,7 @@ export async function getSlip(actor: Actor, bookingId: number, kind: SlipKind): 
     total: money.total,
     paid: money.paid,
     due: money.due,
+    keepMonths: s.idPhotoRetentionMonths,
     exportedAt: new Date(),
     exportedBy: actor.fullName,
   });

@@ -1,9 +1,10 @@
+import { RENEW_ASK_DAYS } from "@/lib/contract";
 import { addDays, startOfDay, toDay, today } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { assertCan, can, type Actor } from "@/lib/permissions";
 import { stayProgress } from "@/lib/stays";
 import { leavesInTime, needsReminder, parseRemindDays, permitLeft } from "@/lib/stay-permit";
-import { monthEnd, monthOf, monthStart } from "@/lib/rent";
+import { LIVE_RENEWALS, monthEnd, monthOf, monthStart } from "@/lib/rent";
 import { dueMaintenance } from "./maintenance";
 import { getDebts, totalDepositHeld, unsettledBookings } from "./money";
 import { getTaxState } from "./reports";
@@ -38,6 +39,7 @@ export async function getOverview(actor: Actor, day = today()) {
           checkInDate: true,
           checkOutDate: true,
           monthlyPrice: true,
+          renewals: LIVE_RENEWALS,
           nights: { orderBy: { date: "asc" }, select: { date: true, price: true } },
           primaryGuest: { select: { fullName: true, nationality: true } },
           guests: { where: { leftAt: null }, select: { declaredAt: true } },
@@ -93,8 +95,6 @@ export async function getOverview(actor: Actor, day = today()) {
   };
 }
 
-const CONTRACT_WARNING_DAYS = 30;
-
 /** Việc cần làm hôm nay. Không trả về số giấy tờ nên người chỉ xem cũng dùng được. */
 export async function getTodayTasks(actor: Actor, day = today()) {
   assertCan(actor, "view");
@@ -113,7 +113,7 @@ export async function getTodayTasks(actor: Actor, day = today()) {
     db.booking.findMany({ where: { status: "CONFIRMED", checkInDate: { lte: day } }, orderBy: { checkInDate: "asc" }, ...booking }),
     db.booking.findMany({ where: { status: "CHECKED_IN", checkOutDate: { lte: day } }, orderBy: { checkOutDate: "asc" }, ...booking }),
     db.booking.findMany({
-      where: { status: "CHECKED_IN", type: "LONG_TERM", checkOutDate: { gt: day, lte: addDays(day, CONTRACT_WARNING_DAYS) } },
+      where: { status: "CHECKED_IN", type: "LONG_TERM", checkOutDate: { gt: day, lte: addDays(day, RENEW_ASK_DAYS) } },
       orderBy: { checkOutDate: "asc" },
       ...booking,
     }),

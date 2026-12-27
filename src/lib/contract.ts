@@ -5,6 +5,7 @@ import type { OddMonthTier } from "./rent";
 /** Mỗi câu có bản tiếng Việt và bản tiếng Anh; khi hai bản khác nhau thì bản tiếng Việt có giá trị (Điều cuối). */
 export type Bi = { vi: string; en: string };
 export type Contract = {
+  title: Bi;
   number: string;
   signDate: string;
   place: Bi;
@@ -37,11 +38,43 @@ export type ContractInput = {
   terms: { vi: string; en: string };
 };
 
+export const CONTRACT_TITLE: Bi = { vi: "HỢP ĐỒNG THUÊ PHÒNG Ở", en: "RESIDENTIAL LEASE CONTRACT" };
 export const DOTS = "…………………………………";
 const or = (v: string | null) => v || DOTS;
 const SHORT = "…………";
 /** "số, ngày cấp, nơi cấp" trên một dòng; ô nào chưa có thì chừa chỗ viết tay. */
 const paper = (p: { idNumber: string; idIssueDate: string | null; idIssuePlace: string }) => `${or(p.idNumber)}, ${p.idIssueDate ? formatDay(p.idIssueDate) : SHORT}, ${p.idIssuePlace || SHORT}`;
+
+/** Hai bên và chỗ ký, dùng chung cho hợp đồng và phụ lục. */
+export const contractParties = (owner: ContractInput["owner"], tenant: Person): Pick<Contract, "parties" | "signatures"> => ({
+  parties: [
+    {
+      title: { vi: "BÊN CHO THUÊ (Bên A)", en: "LANDLORD (Party A)" },
+      rows: [
+        { label: { vi: "Họ tên", en: "Full name" }, value: or(owner.name) },
+        { label: { vi: "Số CCCD, ngày cấp, nơi cấp", en: "ID number, date and place of issue" }, value: paper(owner) },
+        { label: { vi: "Địa chỉ", en: "Address" }, value: or(owner.address) },
+        { label: { vi: "Điện thoại", en: "Phone" }, value: or(owner.phone) },
+      ],
+    },
+    {
+      title: { vi: "BÊN THUÊ (Bên B)", en: "TENANT (Party B)" },
+      rows: [
+        { label: { vi: "Họ tên", en: "Full name" }, value: tenant.fullName },
+        { label: { vi: "Ngày sinh", en: "Date of birth" }, value: tenant.dateOfBirth ? formatDay(tenant.dateOfBirth) : DOTS },
+        { label: { vi: "Quốc tịch", en: "Nationality" }, value: tenant.nationality.vi === tenant.nationality.en ? tenant.nationality.vi : `${tenant.nationality.vi} / ${tenant.nationality.en}` },
+        { label: { vi: `${tenant.idLabel.vi}, ngày cấp, nơi cấp`, en: `${tenant.idLabel.en}, date and place of issue` }, value: paper(tenant) },
+        ...(tenant.idExpiry ? [{ label: { vi: "Giấy tờ có giá trị đến", en: "Document valid until" }, value: formatDay(tenant.idExpiry) }] : []),
+        { label: { vi: "Địa chỉ thường trú", en: "Permanent address" }, value: or(tenant.address) },
+        { label: { vi: "Điện thoại, email", en: "Phone, email" }, value: [tenant.phone, tenant.email].filter(Boolean).join(", ") || DOTS },
+      ],
+    },
+  ],
+  signatures: [
+    { title: { vi: "BÊN CHO THUÊ (Bên A)", en: "Landlord" }, name: owner.name },
+    { title: { vi: "BÊN THUÊ (Bên B)", en: "Tenant" }, name: tenant.fullName },
+  ],
+});
 
 /** Hạn trả tiền hằng tháng (SPEC 4.4). */
 const DUE_DAY = 5;
@@ -67,32 +100,11 @@ export function buildContract(c: ContractInput): Contract {
   const own = Array.from({ length: Math.max(vi.length, en.length) }, (_, i) => ({ vi: vi[i] ?? "", en: en[i] ?? "" }));
 
   return {
+    title: CONTRACT_TITLE,
     number: c.code,
     signDate: c.signDate,
     place: { vi: `Hôm nay, ngày ${formatDay(c.signDate)}, tại ${or(c.owner.propertyAddress)}, chúng tôi gồm:`, en: `Today, ${formatDayEn(c.signDate)}, at ${or(c.owner.propertyAddress)}, we are:` },
-    parties: [
-      {
-        title: { vi: "BÊN CHO THUÊ (Bên A)", en: "LANDLORD (Party A)" },
-        rows: [
-          { label: { vi: "Họ tên", en: "Full name" }, value: or(c.owner.name) },
-          { label: { vi: "Số CCCD, ngày cấp, nơi cấp", en: "ID number, date and place of issue" }, value: paper(c.owner) },
-          { label: { vi: "Địa chỉ", en: "Address" }, value: or(c.owner.address) },
-          { label: { vi: "Điện thoại", en: "Phone" }, value: or(c.owner.phone) },
-        ],
-      },
-      {
-        title: { vi: "BÊN THUÊ (Bên B)", en: "TENANT (Party B)" },
-        rows: [
-          { label: { vi: "Họ tên", en: "Full name" }, value: c.tenant.fullName },
-          { label: { vi: "Ngày sinh", en: "Date of birth" }, value: c.tenant.dateOfBirth ? formatDay(c.tenant.dateOfBirth) : DOTS },
-          { label: { vi: "Quốc tịch", en: "Nationality" }, value: c.tenant.nationality.vi === c.tenant.nationality.en ? c.tenant.nationality.vi : `${c.tenant.nationality.vi} / ${c.tenant.nationality.en}` },
-          { label: { vi: `${c.tenant.idLabel.vi}, ngày cấp, nơi cấp`, en: `${c.tenant.idLabel.en}, date and place of issue` }, value: paper(c.tenant) },
-          ...(c.tenant.idExpiry ? [{ label: { vi: "Giấy tờ có giá trị đến", en: "Document valid until" }, value: formatDay(c.tenant.idExpiry) }] : []),
-          { label: { vi: "Địa chỉ thường trú", en: "Permanent address" }, value: or(c.tenant.address) },
-          { label: { vi: "Điện thoại, email", en: "Phone, email" }, value: [c.tenant.phone, c.tenant.email].filter(Boolean).join(", ") || DOTS },
-        ],
-      },
-    ],
+    ...contractParties(c.owner, c.tenant),
     clauses: [
       {
         title: { vi: "Phòng cho thuê", en: "The premises" },
@@ -184,16 +196,14 @@ export function buildContract(c: ContractInput): Contract {
         ],
       },
     ],
-    signatures: [
-      { title: { vi: "BÊN CHO THUÊ (Bên A)", en: "Landlord" }, name: c.owner.name },
-      { title: { vi: "BÊN THUÊ (Bên B)", en: "Tenant" }, name: c.tenant.fullName },
-    ],
   };
 }
 
-export const CONTRACT_TITLE: Bi = { vi: "HỢP ĐỒNG THUÊ PHÒNG Ở", en: "RESIDENTIAL LEASE CONTRACT" };
 export const NATION: Bi[] = [
   { vi: "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", en: "SOCIALIST REPUBLIC OF VIETNAM" },
   { vi: "Độc lập - Tự do - Hạnh phúc", en: "Independence - Freedom - Happiness" },
 ];
 export const SIGN_NOTE: Bi = { vi: "Ký, ghi rõ họ tên", en: "Signature and full name" };
+
+/** Hỏi khách có ở tiếp không trước hạn báo trước 30 ngày trong hợp đồng. */
+export const RENEW_ASK_DAYS = 45;

@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { DEPOSIT_ENTRY, EXTRA_TYPES, ITEM_TYPE, MANUAL_METHODS, PAYMENT_METHOD } from "@/lib/labels";
 import { formatVnd } from "@/lib/money";
 import { assertCan, can, type Actor } from "@/lib/permissions";
+import { LIVE_RENEWALS, monthOf, rentAt } from "@/lib/rent";
 import { parse, zDay, zId, zMoney, zText } from "@/lib/validate";
 import type { DepositEntryType } from "@/generated/prisma/client";
 import { audit } from "./audit";
@@ -26,6 +27,7 @@ const forBalance = {
   room: { select: { roomNumber: true } },
   primaryGuest: { select: { fullName: true } },
   nights: true,
+  renewals: LIVE_RENEWALS,
   extras: { orderBy: { id: "asc" } },
   payments: { orderBy: { id: "asc" }, include: { receivedBy: { select: { fullName: true } } } },
   depositEntries: { orderBy: { id: "asc" } },
@@ -65,7 +67,7 @@ export async function moneyOf(actor: Actor, ids: number[]) {
   return new Map(
     rows.map((b) => {
       const { total, paid, due } = balanceOf(b);
-      const prices = b.type === "LONG_TERM" ? [b.monthlyPrice ?? 0] : b.nights.map((n) => n.price);
+      const prices = b.type === "LONG_TERM" ? [rentAt(b, monthOf(today()))] : b.nights.map((n) => n.price);
       return [b.id, { total, paid, due, low: Math.min(...prices), high: Math.max(...prices) }] as const;
     }),
   );

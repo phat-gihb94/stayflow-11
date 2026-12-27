@@ -10,6 +10,7 @@ import * as bookings from "@/server/bookings";
 import * as declarations from "@/server/declarations";
 import * as guests from "@/server/guests";
 import * as permits from "@/server/permits";
+import * as renewals from "@/server/renewals";
 import * as rooms from "@/server/rooms";
 import { getActor, runAction, toFailure, type ActionState } from "@/server/session";
 
@@ -107,6 +108,23 @@ export async function checkInAction(_: ActionState, data: FormData) {
   });
 }
 
+export async function createRenewalAction(_: ActionState, data: FormData) {
+  return runAction(async (actor) => {
+    const { bookingId, number } = await renewals.createRenewal(actor, Object.fromEntries(data));
+    refresh();
+    redirect(`/dat-phong/${bookingId}/gia-han/${number}`);
+  });
+}
+export async function cancelRenewalAction(_: ActionState, data: FormData) {
+  return run("Đã hủy phụ lục.", (a) => renewals.cancelRenewal(a, Object.fromEntries(data)));
+}
+export async function saveSignedAddendumAction(_: ActionState, data: FormData) {
+  return run("Đã lưu bản đã ký.", async (a) => {
+    const file = await upload(data, "signed");
+    if (!file) throw new AppError("Hãy chọn file.", { signed: "Chưa chọn file PDF." });
+    await renewals.saveSignedAddendum(a, Number(data.get("renewalId")), file);
+  });
+}
 export async function saveContractAction(_: ActionState, data: FormData) {
   return run("Đã lưu hợp đồng.", async (a) => {
     const file = await upload(data, "contract");

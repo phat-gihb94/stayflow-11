@@ -34,3 +34,14 @@ export function rentPercent(month: string, from: string, to: string, tiers: OddM
   if (nights === daysBetween(monthStart(month), monthEnd(month))) return 100;
   return tiers.find((t) => nights <= t.maxNights)?.percent ?? 100;
 }
+
+export type PriceStep = { priceFrom: string; oldPrice: number; newPrice: number };
+/** Các phụ lục gia hạn còn hiệu lực, dùng trong `include` và `select` của Prisma. */
+export const LIVE_RENEWALS = { where: { cancelledAt: null }, orderBy: { number: "asc" } } as const;
+
+/**
+ * Tiền thuê một tháng đầy đủ. Booking giữ giá mới nhất, nên tháng trước khi giá mới có hiệu lực
+ * lấy giá cũ ghi trong phụ lục đầu tiên áp dụng sau tháng đó. `renewals` xếp theo số phụ lục.
+ */
+export const rentAt = (b: { monthlyPrice: number | null; renewals: PriceStep[] }, month: string) =>
+  b.renewals.find((r) => r.newPrice !== r.oldPrice && month < r.priceFrom)?.oldPrice ?? b.monthlyPrice ?? 0;

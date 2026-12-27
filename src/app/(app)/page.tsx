@@ -6,27 +6,33 @@ import { NotesBoard } from "@/components/notes-board";
 import { PageHeader } from "@/components/page-header";
 import { RESERVED, ROOM_STATE } from "@/components/room-state";
 import { TaxNotice } from "@/components/tax-notice";
+import { Warn } from "@/components/warn";
 import { jobState } from "@/lib/assets";
 import { countryName } from "@/lib/countries";
+import { DATA_REQUEST_KIND } from "@/lib/data-request";
 import { formatDateTime, formatDay, today } from "@/lib/dates";
 import { formatAmount, formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { formatMonth } from "@/lib/rent";
 import { cn } from "@/lib/utils";
 import { pendingCounts } from "@/server/declarations";
+import { openDataRequests } from "@/server/data-requests";
+import { electricAlert } from "@/server/electricity";
 import { listNotes } from "@/server/notes";
 import { getMoneyTasks, getOverview, getStayingVisitors, getTodayTasks } from "@/server/overview";
 import { requirePage } from "@/server/session";
 
 export default async function OverviewPage() {
   const actor = await requirePage("view");
-  const [{ rooms, stats }, tasks, pending, money, visitors, notes] = await Promise.all([
+  const [{ rooms, stats }, tasks, pending, money, visitors, notes, requests, electric] = await Promise.all([
     getOverview(actor),
     getTodayTasks(actor),
     pendingCounts(actor),
     getMoneyTasks(actor),
     getStayingVisitors(actor),
     listNotes(actor),
+    openDataRequests(actor),
+    can(actor, "operate") ? electricAlert(actor) : null,
   ]);
   const operate = can(actor, "operate");
   const cards = [
@@ -70,7 +76,17 @@ export default async function OverviewPage() {
           </dl>
           <Undeclared {...pending} linked={operate} />
           <TaxNotice tax={money.tax} />
-          <Tasks tasks={tasks} money={money} visitors={visitors} operate={operate} />
+          {electric && (
+            <div className="mt-4">
+              <Warn>
+                Giá điện đang thu {formatVnd(electric.price)}/kWh, cao hơn hóa đơn điện tháng {formatMonth(electric.average.month)} ({formatVnd(electric.average.price)}/kWh).{" "}
+                <Link href="/thu-tien/chot" className="font-semibold underline underline-offset-4">
+                  Xem lại
+                </Link>
+              </Warn>
+            </div>
+          )}
+          <Tasks tasks={tasks} money={money} visitors={visitors} requests={requests} operate={operate} />
           <NotesBoard notes={notes} editable={operate} />
         </div>
         <div className="min-w-0">
@@ -231,10 +247,11 @@ type TasksProps = {
   tasks: Awaited<ReturnType<typeof getTodayTasks>>;
   money: Awaited<ReturnType<typeof getMoneyTasks>>;
   visitors: Awaited<ReturnType<typeof getStayingVisitors>>;
+  requests: Awaited<ReturnType<typeof openDataRequests>>;
   operate: boolean;
 };
 
-function Tasks({ tasks, money, visitors, operate }: TasksProps) {
+function Tasks({ tasks, money, visitors, requests, operate }: TasksProps) {
   const t = today();
   const items: Task[] = [
     ...tasks.arrivals.map((b) => ({
@@ -275,9 +292,19 @@ function Tasks({ tasks, money, visitors, operate }: TasksProps) {
       name: v.fullName,
       urgent: true,
     })),
+    ...requests.map((r) => ({
+      key: `q${r.id}`,
+      id: null,
+      href: "/khach/du-lieu",
+      room: "Chung",
+      label: `Yêu cầu "${DATA_REQUEST_KIND[r.kind]}", ${r.ackedAt ? "làm xong" : "báo đã nhận"} ${r.step.late ? `trễ từ ${formatDay(r.step.due)}` : `trước ${formatDay(r.step.due)}`}`,
+      name: r.personName,
+      urgent: r.step.urgent,
+    })),
     ...tasks.ending.map((b) => ({
       key: `e${b.id}`,
       id: b.id,
+      href: operate ? `/dat-phong/${b.id}/gia-han` : undefined,
       room: b.room.roomNumber,
       label: `Hợp đồng hết hạn ${formatDay(b.checkOutDate)}`,
       name: b.primaryGuest.fullName,

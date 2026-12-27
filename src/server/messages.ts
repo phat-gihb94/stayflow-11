@@ -1,6 +1,7 @@
+import { RENEW_ASK_DAYS } from "@/lib/contract";
 import { daysBetween, today } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { arrivalMessage, checkoutMessage, paymentMessage } from "@/lib/messages";
+import { arrivalMessage, checkoutMessage, paymentMessage, renewalMessage } from "@/lib/messages";
 import { assertCan, type Actor } from "@/lib/permissions";
 import { formatMonth } from "@/lib/rent";
 import { getMoney } from "./money";
@@ -84,10 +85,16 @@ export async function guestMessages(actor: Actor, bookingId: number, day = today
         ]
       : [];
 
+  const left = daysBetween(day, b.checkOutDate);
+  const renew: GuestMessage[] =
+    long && b.status === "CHECKED_IN" && left >= 0 && left <= RENEW_ASK_DAYS
+      ? [{ key: "gia-han", label: "Hỏi khách có ở tiếp không", subject: `Lease ${b.code}`, text: renewalMessage(who, { to: b.checkOutDate, day }) }]
+      : [];
+
   const checkout: GuestMessage[] =
     b.status === "CHECKED_IN"
       ? [{ key: "tra-phong", label: "Nhắc trả phòng", subject: `Check-out ${b.code}`, text: checkoutMessage(who, { to: b.checkOutDate, day, checkOutTime: s.checkOutTime, long, deposit: money.held, due }) }]
       : [];
-  const leavingSoon = daysBetween(day, b.checkOutDate) <= 3;
-  return { email: b.primaryGuest.email, messages: [...arrival, ...(leavingSoon ? [...checkout, ...payments] : [...payments, ...checkout])] };
+  const leavingSoon = left <= 3;
+  return { email: b.primaryGuest.email, messages: [...arrival, ...(leavingSoon ? [...checkout, ...payments, ...renew] : [...renew, ...payments, ...checkout])] };
 }

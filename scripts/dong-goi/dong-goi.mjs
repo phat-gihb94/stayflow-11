@@ -11,7 +11,7 @@ const NAME = "StayFlow11-dung-thu";
 const RUNTIME = [
   "next", "react", "react-dom", "better-sqlite3", "@prisma/adapter-better-sqlite3", "@prisma/client",
   "sharp", "dotenv", "zod", "fflate", "qrcode-generator", "server-only", "prisma", "tsx",
-  "tesseract.js", "zxing-wasm",
+  "tesseract.js", "zxing-wasm", "nodemailer",
 ];
 const read = (f) => fs.readFileSync(f, "utf8");
 const here = import.meta.dirname;
@@ -74,7 +74,7 @@ const BUILD_ONLY = /^node_modules\/(@next\/swc-|caniuse-lite$|@electric-sql\/|el
 for (const key of wanted) if (!BUILD_ONLY.test(key)) putPackage(key, `app/${key}`);
 
 // Bản build. Turbopack để liên kết trỏ thẳng vào thư mục dự án, sang máy khác sẽ hỏng, nên thay bằng bản chép thật.
-putDir(".next", "app/.next", (rel) => !/^(cache|types|diagnostics|turbopack|node_modules)\/|^trace(-build)?$|\.map$/.test(rel));
+putDir(".next", "app/.next", (rel) => !/^(cache|dev|types|diagnostics|turbopack|node_modules)\/|^trace(-build)?$|\.map$/.test(rel));
 const project = path.resolve(".");
 for (const e of fs.readdirSync(".next/node_modules", { recursive: true, withFileTypes: true })) {
   if (!e.isSymbolicLink()) continue;
@@ -85,7 +85,7 @@ for (const e of fs.readdirSync(".next/node_modules", { recursive: true, withFile
 // Next ghi lại từng file mà app cần lúc chạy. Thiếu file nào thì dừng, không tạo gói hỏng.
 const missing = new Set();
 for (const e of fs.readdirSync(".next", { recursive: true, withFileTypes: true })) {
-  if (!e.isFile() || !e.name.endsWith(".nft.json") || e.parentPath.includes("cache")) continue;
+  if (!e.isFile() || !e.name.endsWith(".nft.json") || /[\\/]\.?(cache|dev)([\\/]|$)/.test(e.parentPath)) continue;
   for (const f of JSON.parse(read(path.join(e.parentPath, e.name))).files) {
     const rel = path.relative(project, path.resolve(e.parentPath, f)).replaceAll("\\", "/");
     if (rel.startsWith("node_modules/") && !UNUSED.test(rel.slice(13)) && !OCR_UNUSED.test(rel) && fs.statSync(rel, { throwIfNoEntry: false })?.isFile() && !files.has(`app/${rel}`)) missing.add(rel);

@@ -125,6 +125,9 @@ model Setting {
   cancelPolicyEn         String   @default("")
   houseRulesVi           String   @default("")
   houseRulesEn           String   @default("")
+  /// Thông báo về dữ liệu cá nhân, in trên phiếu nhận phòng. Trống thì dùng câu có sẵn.
+  privacyNoticeVi        String   @default("")
+  privacyNoticeEn        String   @default("")
   coverPath              String?
   logoPath               String?
   /// Gmail để gửi thư xác nhận. Mật khẩu ứng dụng được mã hóa bằng khóa nằm ngoài database.
@@ -344,6 +347,7 @@ model Guest {
 
   primaryBookings Booking[]
   stays           BookingGuest[]
+  dataRequests    DataRequest[]
 
   @@index([fullName])
   @@index([idNumber])
@@ -417,6 +421,7 @@ model Booking {
   depositEntries DepositEntry[]
   lostItems      LostItem[]
   assets         BookingAsset[]
+  renewals       LeaseRenewal[]
 
   @@unique([source, externalId])
   @@index([roomId, checkInDate])
@@ -843,4 +848,58 @@ model Visitor {
 
   @@index([bookingId])
   @@index([arrivedAt])
+}
+
+enum DataRequestKind {
+  VIEW
+  CORRECT
+  WITHDRAW
+  DELETE
+}
+
+/// Khách yêu cầu xem, sửa, ngừng dùng hoặc xóa dữ liệu cá nhân. Hạn trả lời tính từ receivedDate, xem lib/data-request.ts.
+model DataRequest {
+  id           Int             @id @default(autoincrement())
+  guestId      Int?
+  guest        Guest?          @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  personName   String
+  contact      String          @default("")
+  kind         DataRequestKind
+  receivedDate String
+  note         String          @default("")
+  /// Đã báo cho khách biết là đã nhận yêu cầu.
+  ackedAt      DateTime?
+  extended     Boolean         @default(false)
+  doneAt       DateTime?
+  doneBy       String          @default("")
+  result       String          @default("")
+  version      Int             @default(1)
+  createdAt    DateTime        @default(now())
+
+  @@index([doneAt])
+}
+
+/// Phụ lục gia hạn hợp đồng dài hạn. Booking luôn giữ ngày trả, giá và cọc MỚI NHẤT; các tháng trước priceFrom tính theo oldPrice.
+model LeaseRenewal {
+  id          Int       @id @default(autoincrement())
+  bookingId   Int
+  booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  /// Số thứ tự trong hợp đồng. Phụ lục đã hủy vẫn giữ số.
+  number      Int
+  signDate    String
+  roomNumber  String
+  oldCheckOut String
+  newCheckOut String
+  oldPrice    Int
+  newPrice    Int
+  /// Tháng đầu tiên tính giá mới, "YYYY-MM".
+  priceFrom   String
+  oldDeposit  Int
+  newDeposit  Int
+  signedPath  String?
+  createdBy   String    @default("")
+  createdAt   DateTime  @default(now())
+  cancelledAt DateTime?
+
+  @@unique([bookingId, number])
 }

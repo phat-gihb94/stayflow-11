@@ -32,6 +32,7 @@ import { daysBetween, formatDateTime, formatDay, formatLongDay, today } from "@/
 import { BOOKING_SOURCE, BOOKING_TYPE, CHANGE_TYPE, READING_KIND } from "@/lib/labels";
 import { formatAmount, formatReading, formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
+import { formatMonth } from "@/lib/rent";
 import { permitConflict, permitLeft } from "@/lib/stay-permit";
 import { cn } from "@/lib/utils";
 import { bookingAssets } from "@/server/assets";
@@ -284,7 +285,8 @@ function PriceCard({ booking, editable }: { booking: Booking; editable: boolean 
     <Section title="Giá">
       {long ? (
         <p className="text-sm">
-          <strong className="text-lg tabular-nums">{formatVnd(booking.monthlyPrice ?? 0)}</strong>/tháng · Cọc {formatVnd(booking.depositRequired)}
+          <strong className="text-lg tabular-nums">{formatVnd(booking.rent.now)}</strong>/tháng · Cọc {formatVnd(booking.depositRequired)}
+          {booking.rent.next && ` · Từ tháng ${formatMonth(booking.rent.next.priceFrom)}: ${formatVnd(booking.rent.next.newPrice)}/tháng, theo phụ lục số ${booking.rent.next.number}`}
         </p>
       ) : (
         <>
@@ -343,6 +345,15 @@ function ChangesCard({ booking, rooms, money }: { booking: Booking; rooms: Await
               {!inHouse && <TextField name="checkInDate" label="Ngày nhận" type="date" defaultValue={booking.checkInDate} required />}
               <TextField name="checkOutDate" label="Ngày trả mới" type="date" min={inHouse ? t : undefined} defaultValue={booking.checkOutDate} required />
             </div>
+            {inHouse && booking.type === "LONG_TERM" && (
+              <p className="text-sm text-muted-foreground">
+                Khách thuê tháng ở tiếp thì nên{" "}
+                <Link href={`/dat-phong/${booking.id}/gia-han`} className={linkClass}>
+                  lập phụ lục gia hạn
+                </Link>{" "}
+                để có giấy tờ cho hai bên ký. Mục này chỉ đổi ngày.
+              </p>
+            )}
             {booking.type === "SHORT_TERM" && <p className="text-xs text-muted-foreground">Đêm đã có giữ giá cũ. Đêm thêm lấy giá hiện tại của phòng, sửa được ở mục Giá.</p>}
             <SubmitButton>Lưu ngày</SubmitButton>
           </ActionForm>
@@ -425,10 +436,15 @@ function InfoCard({ booking }: { booking: Booking }) {
         <SubmitButton variant="outline">Lưu thông tin</SubmitButton>
       </ActionForm>
       {booking.type === "LONG_TERM" && booking.status !== "CANCELLED" && booking.status !== "NO_SHOW" && (
-        <p className="mt-4 border-t pt-4">
+        <p className="mt-4 flex flex-wrap gap-2 border-t pt-4">
           <Link href={`/dat-phong/${booking.id}/hop-dong`} className={buttonVariants()}>
             Soạn hợp đồng Việt – Anh
           </Link>
+          {(booking.status === "CHECKED_IN" || booking.renewed > 0) && (
+            <Link href={`/dat-phong/${booking.id}/gia-han`} className={buttonVariants({ variant: "outline" })}>
+              {booking.status === "CHECKED_IN" ? "Gia hạn hợp đồng" : "Phụ lục gia hạn"}
+            </Link>
+          )}
         </p>
       )}
       <ActionForm action={saveContractAction} resetOnSuccess className="mt-4 space-y-2 border-t pt-4">

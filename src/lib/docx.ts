@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from "fflate";
-import { CONTRACT_TITLE, NATION, SIGN_NOTE, type Contract } from "./contract";
+import { NATION, SIGN_NOTE, type Contract } from "./contract";
 
 const xml = (s: string) =>
   s
@@ -22,8 +22,8 @@ export function contractDocx(c: Contract) {
   const body = [
     ...NATION.map((n, i) => para(run(n.vi, { bold: true }), { center: true, after: i ? 0 : 20 })),
     para(run(NATION.map((n) => n.en).join(". "), { italic: true, size: 10 }), { center: true, after: 240 }),
-    para(run(CONTRACT_TITLE.vi, { bold: true, size: 16 }), { center: true, after: 0 }),
-    para(run(CONTRACT_TITLE.en, { italic: true, size: 12 }), { center: true, after: 60 }),
+    para(run(c.title.vi, { bold: true, size: 16 }), { center: true, after: 0 }),
+    para(run(c.title.en, { italic: true, size: 12 }), { center: true, after: 60 }),
     para(run(`Số / No.: ${c.number}`), { center: true, after: 200 }),
     para(run(c.place.vi), { after: 0 }),
     para(run(c.place.en, { italic: true, size: 11 }), { after: 120 }),

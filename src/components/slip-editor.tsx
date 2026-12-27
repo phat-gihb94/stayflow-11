@@ -40,6 +40,7 @@ const sample = (p: Props, template: SlipTemplate) =>
     total: 1_000_000,
     paid: 300_000,
     due: 700_000,
+    keepMonths: 36,
     exportedAt: new Date(0),
     exportedBy: "",
   });
@@ -53,6 +54,8 @@ export function SlipEditor(p: Props) {
     greetingEn: p.template.greetingEn || DEFAULT_TEMPLATE.greetingEn,
     closingVi: p.template.closingVi || DEFAULT_TEMPLATE.closingVi,
     closingEn: p.template.closingEn || DEFAULT_TEMPLATE.closingEn,
+    privacyVi: p.template.privacyVi || DEFAULT_TEMPLATE.privacyVi,
+    privacyEn: p.template.privacyEn || DEFAULT_TEMPLATE.privacyEn,
   };
   const [t, setT] = useState(start);
   const last = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
@@ -119,6 +122,13 @@ export function SlipEditor(p: Props) {
         )}
         <TextareaField label="Nội quy" hint="Mỗi dòng một ý. Để trống thì không in. Dòng 1 tiếng Việt đi cùng dòng 1 tiếng Anh." rows={7} {...field("houseRulesVi", "houseRulesVi")} />
         <TextareaField label="Nội quy tiếng Anh" rows={7} {...field("houseRulesEn", "houseRulesEn")} />
+        <TextareaField
+          label="Thông báo về dữ liệu cá nhân"
+          hint="Chỉ in trên phiếu nhận phòng. Mỗi dòng một ý. Số tháng giữ ảnh lấy từ trang Cấu hình. Xóa trống thì dùng lại câu có sẵn."
+          rows={9}
+          {...field("privacyVi", "privacyNoticeVi")}
+        />
+        <TextareaField label="Thông báo về dữ liệu cá nhân, tiếng Anh" rows={9} {...field("privacyEn", "privacyNoticeEn")} />
         <SubmitButton>Lưu mẫu phiếu</SubmitButton>
       </ActionForm>
       <div className="min-w-0 lg:sticky lg:top-4">

@@ -10,13 +10,14 @@ const show = (label: string, tabs: readonly Tab[], active: string) => (
   <Tabs label={label} items={tabs.map(([key, name, href, count]) => ({ href, label: name, active: key === active, count }))} />
 );
 
-export const GuestTabs = ({ active }: Props<"dang-o" | "tham" | "lich-su">) =>
+export const GuestTabs = ({ active }: Props<"dang-o" | "tham" | "lich-su" | "du-lieu">) =>
   show(
     "Khách",
     [
       ["dang-o", "Khách đang ở", "/khach"],
       ["tham", "Người đến thăm", "/khach/tham"],
       ["lich-su", "Lịch sử khách", "/khach/lich-su"],
+      ["du-lieu", "Yêu cầu dữ liệu", "/khach/du-lieu"],
     ],
     active,
   );

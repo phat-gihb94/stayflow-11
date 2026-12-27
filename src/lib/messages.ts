@@ -88,3 +88,23 @@ export function checkoutMessage(who: Common, b: { to: string; day: string; check
     ],
   });
 }
+
+export function renewalMessage(who: Common, b: { to: string; day: string }) {
+  const left = daysBetween(b.day, b.to);
+  return compose(who, {
+    vi: [
+      `Hợp đồng thuê phòng của bạn hết hạn ngày ${formatDay(b.to)}${left > 0 ? `, còn ${left} ngày` : " (hôm nay)"}. Bạn có muốn ở tiếp không?`,
+      "- Nếu ở tiếp: cho chúng tôi biết bạn muốn ở đến ngày nào. Chúng tôi sẽ gửi phụ lục gia hạn để hai bên ký.",
+      who.foreign ? "- Bạn gửi giúp thị thực hoặc giấy tờ cư trú còn hạn trong thời gian ở tiếp." : "",
+      "- Nếu trả phòng: chúng tôi sẽ hẹn giờ ghi điện nước và quyết toán tiền cọc.",
+      "Bạn trả lời sớm giúp để chúng tôi giữ phòng nhé. Cảm ơn bạn.",
+    ],
+    en: [
+      `Your lease ends on ${formatDayEn(b.to)}${left > 0 ? `, in ${left} ${left === 1 ? "day" : "days"}` : " (today)"}. Would you like to stay longer?`,
+      "- If you want to stay: tell us your new end date. We will prepare an extension addendum for both of us to sign.",
+      "- Please also send us a visa or residence document that is valid for the longer stay.",
+      "- If you want to leave: we will arrange a time to read the meters and settle your deposit.",
+      "Please reply soon so we can keep the room for you. Thank you.",
+    ],
+  });
+}

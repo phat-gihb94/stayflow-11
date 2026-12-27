@@ -125,6 +125,7 @@ Hai loại này tách riêng hoàn toàn:
 - Phiếu tháng đầu tự lập khi nhận phòng, hoặc lập trước để khách trả trước. Mỗi booking mỗi tháng chỉ có một phiếu còn hiệu lực.
 - Tháng bị bỏ sót được thu bù ở phiếu kế tiếp. Gia hạn hoặc trả sớm sau khi đã lập phiếu thì phiếu sau có dòng điều chỉnh.
 - Đổi giá thuê hoặc chuyển phòng: giá mới áp dụng từ tháng **chưa** lập phiếu.
+- Đổi giá bằng phụ lục gia hạn: giá mới tính từ đúng tháng ghi trong phụ lục, các tháng trước vẫn giá cũ, kể cả khi thu bù. Trong lúc chờ tới tháng đó thì không sửa giá bằng tay được.
 - Phí cố định hằng tháng tính cùng tỷ lệ với tiền phòng trong tháng lẻ **[Giả định]**.
 - Hạn trả: ngày 5 của tháng **[Giả định]**, sửa được khi chốt. Phiếu đầu và phiếu cuối trả ngay.
 
@@ -134,7 +135,10 @@ Hai loại này tách riêng hoàn toàn:
 - Số mới nhỏ hơn số cũ thì chặn, trừ khi đánh dấu thay đồng hồ và nhập đủ chỉ số của hai đồng hồ.
 - Mức dùng mỗi ngày gấp hơn 2 lần kỳ trước, và trên 50 kWh hoặc 5 m³, thì phải xác nhận mới lập được phiếu.
 - Không điền sẵn đơn giá điện. ADMIN nhập trước lần chốt đầu tiên.
-- Hằng tháng nhập tổng kWh và tổng tiền trên hóa đơn EVN. App cảnh báo khi đơn giá thu của khách cao hơn giá bình quân trên hóa đơn (mục 9).
+- **So với hóa đơn điện lực:** hằng tháng nhập tổng kWh và tổng tiền (đã gồm thuế). Giá bình quân là tổng tiền chia tổng kWh.
+  - Trước khi lập phiếu: giá đang thu cao hơn giá bình quân của hóa đơn mới nhất thì phải tick xác nhận. Trang Tổng quan cũng cảnh báo, vì phiếu cuối lúc trả phòng cũng dùng giá này.
+  - Nút "Dùng giá" chỉ để đặt giá lần đầu hoặc hạ giá. Tăng giá thì sửa ở Cấu hình, sau khi báo khách.
+  - Sau khi lập phiếu: tiền điện đã tính cho khách không được quá số kWh của khách nhân giá bình quân. Dư thì báo số tiền cần giảm hoặc hoàn. Mỗi lần ghi số tính vào tháng chứa ngày giữa của kỳ ghi, nên kỳ ghi số nên trùng kỳ hóa đơn.
 
 ### 4.6. Tình trạng phòng
 Tách thành hai thông tin độc lập:
@@ -177,6 +181,8 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - **`BookingRoom`**: booking giữ phòng nào trong đoạn ngày nào. `bookingId`, `roomId`, `fromDate`, `toDate`. Chuyển phòng giữa kỳ thì có nhiều đoạn. Kiểm tra trùng lịch, vẽ lịch và tính tỷ lệ lấp đầy đều dựa vào bảng này.
 - **`BookingNight`**: `bookingId`, `date`, `price`. Dùng cho ngắn hạn.
 - **`BookingChange`**: lịch sử gia hạn, chuyển phòng, đổi giá. Gồm ngày hiệu lực, giá trị cũ và mới.
+- **`LeaseRenewal`**: phụ lục gia hạn. `bookingId`, `number` (không dùng lại số đã hủy), `signDate`, `roomNumber`, `oldCheckOut`, `newCheckOut`, `oldPrice`, `newPrice`, `priceFrom` (tháng bắt đầu giá mới), `oldDeposit`, `newDeposit`, `signedPath`, `createdBy`, `cancelledAt`. `Booking` luôn giữ số liệu mới nhất.
+- **`DataRequest`**: khách yêu cầu về dữ liệu cá nhân. `guestId`, `personName`, `contact`, `kind` (`VIEW | CORRECT | WITHDRAW | DELETE`), `receivedDate`, `note`, `ackedAt`, `extended`, `doneAt`, `doneBy`, `result`.
 - **`BookingFee`**: phí dịch vụ cố định hằng tháng của booking dài hạn. `bookingId`, `name`, `amount`, `isActive`.
 - **`Service`**: bảng giá dịch vụ. `name`, `nameEn`, `unit`, `price`, `isActive`.
 - **`BookingExtra`**: dịch vụ, phụ thu, bồi thường, giảm giá. `bookingId`, `type`, `description`, `descriptionEn`, `serviceId`, `quantity`, `unitPrice` (chốt lúc ghi), `amount`, `date`, `invoiceId` (trống khi chưa vào phiếu).
@@ -207,7 +213,7 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Chia đôi màn hình: bên trái là số liệu, cảnh báo, việc cần làm và ghi chú chung; bên phải là ngôi nhà 6 tầng. Trên điện thoại, ngôi nhà nằm dưới.
 - Số phòng đang ở (tách ngắn và dài hạn), trống sạch, chờ dọn, đang khóa, công nợ, tiền cọc đang giữ.
 - **Ghi chú chung:** quản lý viết, sửa, xóa, đánh dấu xong. Người chỉ xem đọc được.
-- Việc hôm nay: khách đến, khách đi, **khách chưa khai báo**, hóa đơn quá hạn, hợp đồng hết hạn trong 30 ngày, bảo trì đến hạn, hạn tạm trú của khách nước ngoài theo các mốc nhắc, người đến thăm chưa ghi giờ ra khi đã khuya.
+- Việc hôm nay: khách đến, khách đi, **khách chưa khai báo**, hóa đơn quá hạn, hợp đồng hết hạn trong 45 ngày (bấm vào là tới trang gia hạn), yêu cầu dữ liệu của khách sắp tới hạn, bảo trì đến hạn, hạn tạm trú của khách nước ngoài theo các mốc nhắc, người đến thăm chưa ghi giờ ra khi đã khuya.
 - Ngôi nhà: tầng 6 ở trên, tầng 1 ở dưới. Mỗi phòng có số phòng, màu trạng thái, tên khách, số người, loại thuê, đã ở tới đâu ("2/3 đêm", "tháng 1/6"), ngày trả, giá (đang ở: giá khách đang trả; còn lại: giá đêm nay và giá tháng), khách đặt trước gần nhất (phòng trống đã có người đặt thì màu tím), biểu tượng cảnh báo.
 - Lịch timeline: 11 phòng theo ngày trong tháng, có cả khoảng bảo trì. Bấm ô trống để tạo booking.
 - Chú thích dưới ngôi nhà kèm số phòng; bấm một mục thì các phòng khác mờ đi.
@@ -224,9 +230,11 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Gia hạn, trả sớm, chuyển phòng, hủy, khách không đến.
 - **Soạn hợp đồng thuê** Việt – Anh cho booking dài hạn: điền sẵn từ booking và Cấu hình, tải file Word hoặc in. Ngày cấp, nơi cấp, ngày hết hạn và địa chỉ thường trú lấy từ hồ sơ khách. Thiếu thông tin thì chừa dòng chấm và nêu rõ thiếu gì. Chọn được ngày ký, số ngày báo trước (từ 30), số ngày trả cọc. Mẫu nằm ở `src/lib/contract.ts`. App không lưu bản nháp.
 - Đính kèm file hợp đồng PDF đã ký.
-- **Tin nhắn cho khách:** app soạn sẵn hướng dẫn nhận phòng, nhắc tiền (dài hạn mỗi phiếu một tin) và nhắc trả phòng. Khách Việt nhận tiếng Việt; khách nước ngoài nhận tiếng Anh rồi tiếng Việt. Quản lý chép sang Zalo, WhatsApp hoặc mở email; app không tự gửi. Không đưa mã cửa vào tin nhắn.
+- **Gia hạn hợp đồng dài hạn** (khách đang ở): nhập ngày trả mới, giá, tháng bắt đầu giá mới, tiền cọc (giữ nguyên hoặc tăng). App kiểm tra phòng trống, đổi ngày trả và soạn **phụ lục Việt – Anh** để in hoặc tải Word, rồi tải bản đã ký lên. Hợp đồng gốc in lại vẫn theo thỏa thuận ban đầu. Hủy được phụ lục mới nhất khi chưa qua ngày trả cũ và chưa lập phiếu theo giá mới; booking trở về như trước. Mẫu nằm ở `src/lib/addendum.ts`.
+- **Tin nhắn cho khách:** app soạn sẵn hướng dẫn nhận phòng, nhắc tiền (dài hạn mỗi phiếu một tin), nhắc trả phòng, và hỏi khách dài hạn có ở tiếp không (từ 45 ngày trước khi hết hạn). Khách Việt nhận tiếng Việt; khách nước ngoài nhận tiếng Anh rồi tiếng Việt. Quản lý chép sang Zalo, WhatsApp hoặc mở email; app không tự gửi. Không đưa mã cửa vào tin nhắn.
 - **Phiếu xác nhận đặt phòng** gửi trước khi khách đến: ảnh bìa, lời chào, phòng, dịch vụ, đã trả trước, còn phải trả, chính sách hủy, nội quy. Không có số giấy tờ. Khách nước ngoài nhận tiếng Anh rồi tiếng Việt. Lưu ảnh, in PDF, hoặc gửi email.
 - **Phiếu nhận phòng** in để ký: có số giấy tờ, người ở cùng, giờ nhận, tiền, nội quy, hai ô ký; dài hạn thêm tiền cọc và số điện nước lúc nhận. Không thay hợp đồng.
+- **Thông báo về dữ liệu cá nhân** Việt – Anh in trên phiếu nhận phòng, và có bản để in dán ở quầy. Sửa nội dung ở mục Phiếu và email.
 - **Biên bản bàn giao** Việt – Anh cho cả hai loại thuê: danh sách tài sản, tình trạng, giá đền, số điện nước (dài hạn), cột đối chiếu khi trả phòng, chỗ ký lúc nhận và lúc trả. Trước khi nhận phòng là bản xem trước. Khách nhận phòng trước khi có danh sách thì lấy danh sách sau.
 - **Email hai cách:** gửi thẳng bằng Gmail (mật khẩu ứng dụng nhập ở Cài đặt, mã hóa bằng khóa suy ra từ `data/backup.key`), hoặc mở thư để tự gửi rồi đánh dấu. App chỉ gửi khi có người bấm. Gửi hỏng thì báo lý do và không ghi là đã gửi. Khôi phục bằng khóa khác thì phải nhập lại mật khẩu.
 - Mẫu phiếu, ảnh bìa, logo sửa ở Cài đặt, mục Phiếu và email. Mẫu nằm ở `src/lib/slip.ts`.
@@ -243,6 +251,7 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - **Hạn tạm trú:** danh sách khách nước ngoài đang ở và sắp đến, kèm số ngày còn lại. Cảnh báo khi ngày trả phòng sau hạn, ở lúc đặt phòng cho khách cũ và ở trang booking. Chỉ cảnh báo, không chặn. Gợi ý ngày hết hạn từ ngày nhập cảnh và diện miễn thị thực; dấu nhập cảnh là căn cứ đúng. Loại tạm trú chọn từ danh sách (`src/lib/permit-types.ts`), loại khác thì tự nhập.
 - **Nhắc gia hạn:** ba mốc sửa được, mặc định 14, 7 và 3 ngày; quá hạn thì nhắc mỗi ngày. App soạn sẵn lời nhắc Anh – Việt để quản lý tự gửi, và lưu ngày đã nhắc. Khách rời đi trước hạn thì không nhắc.
 - **Người đến thăm:** ghi giờ vào, giờ ra, giấy tờ, thăm phòng nào. Chụp CCCD hoặc hộ chiếu thì app đọc, điền sẵn và lưu ảnh; người từng đến thì dùng lại ảnh cũ. Ảnh giữ theo thời hạn ở Cấu hình, quá hạn thì nhắc xóa. Tìm và xuất Excel.
+- **Yêu cầu dữ liệu:** sổ ghi khi khách muốn xem, sửa, ngừng dùng hoặc xóa dữ liệu. App tính hạn báo đã nhận và hạn làm xong (mục 9), nhắc ở Tổng quan, và lưu đã làm gì. App **không** tự xóa: quản lý mở hồ sơ khách để xóa. Chỉ quản lý thấy sổ này. Ngày làm việc chưa trừ ngày lễ.
 
 ### 6.4. Hóa đơn
 - Chốt điện nước: danh sách phòng dài hạn, nhập số mới, xem trước, rồi tạo phiếu hàng loạt. Mỗi kỳ một phòng chỉ tạo một lần.
@@ -337,7 +346,16 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 
 **Tiền điện**
 - Không được thu cao hơn tiền trên hóa đơn điện. Vi phạm bị phạt 20–30 triệu và phải trả lại phần thu dư.
-- Nguồn: [Báo Văn Hóa](https://baovanhoa.vn/gia-dien-giam-nguoi-thue-tro-co-duoc-giam-tien-dien.html).
+- Tra ngày 27/12/2026: mức phạt theo Nghị định 133/2026/NĐ-CP, từ 25/05/2026. Giá điện mới từ 01/11/2026 (Quyết định 2892/QĐ-BCT), 5 bậc trước thuế: 1.901, 2.289, 2.894, 3.456, 3.844 đ/kWh. Cứ 4 người thuê tính 1 định mức (Thông tư 60/2025/TT-BCT).
+- **Hỏi điện lực:** tòa nhà vừa cho khách ngắn hạn vừa cho thuê tháng thì áp giá sinh hoạt hay kinh doanh, và cách đăng ký định mức cho người thuê.
+- Nguồn: [Báo Văn Hóa](https://baovanhoa.vn/gia-dien-giam-nguoi-thue-tro-co-duoc-giam-tien-dien.html), [CafeF](https://cafef.vn/nguoi-thue-tro-duoc-tinh-gia-dien-the-nao-188260515163742814.chn), [VnBusiness](https://vnbusiness.vn/nguoi-thue-tro-chu-y-gia-dien-vuot-3460-dong-la-sai-quy-dinh.html).
+
+**Dữ liệu cá nhân** (Luật 91/2025/QH15 từ 01/01/2026, Nghị định 356/2025/NĐ-CP, mức phạt ở Nghị định 330/2026/NĐ-CP từ 19/08/2026)
+- Ảnh giấy tờ là dữ liệu nhạy cảm: lưu lại thì phải nói cho khách biết.
+- Khách yêu cầu thì báo đã nhận trong 2 ngày làm việc; xem hoặc sửa trong 10 ngày, ngừng dùng 15 ngày, xóa 20 ngày. Mỗi hạn kéo dài được một lần, thêm bằng đúng số ngày đó.
+- Lộ dữ liệu thì báo cơ quan chức năng trong 72 giờ.
+- Xóa trong app không xóa được khỏi nhật ký và các bản sao lưu cũ (đã mã hóa). Yêu cầu xóa không áp dụng cho phần luật buộc phải lưu, như 36 tháng thông tin lưu trú. **Nhờ người rành luật xem đoạn thông báo mẫu.**
+- Nguồn thứ cấp: [StayUp](https://stayup.vn/luat-bao-ve-du-lieu-ca-nhan-khach-san).
 
 **Thuế**
 Tra ngày 27/12/2026. Căn cứ chính: Nghị định 68/2026/NĐ-CP, sửa bởi Nghị định 141/2026/NĐ-CP; mẫu theo Thông tư 89/2026/TT-BTC.
@@ -359,7 +377,7 @@ Tra ngày 27/12/2026. Căn cứ chính: Nghị định 68/2026/NĐ-CP, sửa b�
 
 **Hợp đồng thuê**
 - Luật Nhà ở 2023 (27/2023/QH15): Điều 163 về nội dung bắt buộc, Điều 164 không bắt buộc công chứng hợp đồng thuê, Điều 172 về các trường hợp chấm dứt trước hạn và báo trước ít nhất 30 ngày.
-- [Luật Nhà ở 2026](https://luatvietnam.vn/dat-dai/luat-nha-o-2026-so-56-2026-qh16-459284-d1.html) (56/2026/QH16) thay thế từ **01/07/2027**. Chính phủ sẽ quy định loại hợp đồng phải công chứng (Điều 120). Hợp đồng kéo qua ngày này cần xem lại; mẫu của app không ghi số điều luật.
+- [Luật Nhà ở 2026](https://luatvietnam.vn/dat-dai/luat-nha-o-2026-so-56-2026-qh16-459284-d1.html) (56/2026/QH16) thay thế từ **01/07/2027**. Chính phủ sẽ quy định loại hợp đồng phải công chứng (Điều 120). Hợp đồng và phụ lục kéo qua ngày này cần xem lại; mẫu của app không ghi số điều luật.
 - Phần phạt cọc và trả bằng đồng Việt Nam trong mẫu chưa đối chiếu văn bản gốc. **Nhờ người rành luật xem mẫu trước khi dùng.**
 
 **Lưu thông tin và an ninh trật tự** (Nghị định 96/2016, sửa bởi Nghị định 58/2026 và 392/2026, áp dụng từ 15/11/2026)
@@ -386,6 +404,8 @@ Tra ngày 27/12/2026. Căn cứ chính: Nghị định 68/2026/NĐ-CP, sửa b�
 | 6 | Phí cố định (Wi-Fi, gửi xe) trong tháng lẻ | Cùng tỷ lệ với tiền phòng |
 | 7 | Hợp đồng: báo trước khi chấm dứt, trả cọc sau khi trả phòng | 30 ngày, 7 ngày; sửa được khi soạn |
 | 8 | Hợp đồng: chấm dứt trước hạn không có lý do hợp lệ | Khách mất cọc; chủ nhà trả cọc và thêm một khoản bằng cọc |
+| 9 | Nhắc hợp đồng dài hạn sắp hết hạn | 45 ngày trước |
+| 10 | Gia hạn có đổi giá | Tính từ tháng sau khi hết hạn cũ; chọn được chính tháng hết hạn |
 
 **Đã chốt:** giữ thông tin và ảnh giấy tờ 36 tháng.
 

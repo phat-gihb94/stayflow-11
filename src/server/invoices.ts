@@ -2,9 +2,10 @@ import { z } from "zod";
 import { addDays, formatDay, today } from "@/lib/dates";
 import { db, type Tx } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { isOverPrice } from "@/lib/electric";
 import { formatVnd } from "@/lib/money";
 import { assertCan, type Actor } from "@/lib/permissions";
-import { formatMonth, formatPeriod, isMonth, monthEnd, monthOf, monthsOfStay, monthStart, nightsInMonth, rentPercent, shiftMonth } from "@/lib/rent";
+import { formatMonth, formatPeriod, isMonth, LIVE_RENEWALS, monthEnd, monthOf, monthsOfStay, monthStart, nightsInMonth, rentAt, rentPercent, shiftMonth } from "@/lib/rent";
 import { parse, STALE, zCheck, zDay, zId, zMoney, zReading, zText, zVersion } from "@/lib/validate";
 import type { InvoiceItemType, InvoiceStatus } from "@/generated/prisma/client";
 import { audit } from "./audit";
@@ -36,6 +37,7 @@ const forBilling = {
   fees: { where: { isActive: true }, orderBy: { id: "asc" } },
   extras: { where: { invoiceId: null }, orderBy: { id: "asc" } },
   readings: true,
+  renewals: LIVE_RENEWALS,
   invoices: { where: LIVE, include: { items: { where: { type: "ROOM" } } }, orderBy: { id: "asc" } },
 } as const;
 
@@ -63,7 +65,7 @@ function rentLines(b: Billing, through: string, setting: Prices): Line[] {
     const before = billed.get(month);
     const percent = expected - (before?.percent ?? 0);
     if (percent === 0) continue;
-    const unitPrice = before?.unitPrice ?? b.monthlyPrice ?? 0;
+    const unitPrice = before?.unitPrice ?? rentAt(b, month);
     const nights = nightsInMonth(month, b.checkInDate, b.checkOutDate);
     const detail = before ? ` (điều chỉnh từ ${before.percent}% thành ${expected}%, ở ${nights} đêm)` : expected < 100 ? ` (${nights} đêm, tính ${expected}%)` : "";
     lines.push({ type: "ROOM", description: `Tiền phòng tháng ${formatMonth(month)}${detail}`, month, quantity: percent / 100, unitPrice, amount: Math.round((unitPrice * percent) / 100) });
@@ -252,6 +254,7 @@ export async function getCloseSheet(actor: Actor, month: string) {
 
 const closeSchema = z.object({
   month: z.string(),
+  acceptOverPrice: zCheck,
   readDate: zDay.refine((v) => v <= today(), "Không chọn ngày trong tương lai."),
   dueDate: zDay,
   rows: z.record(z.string(), z.unknown()),
@@ -280,6 +283,9 @@ export async function createMonthlyInvoices(actor: Actor, raw: unknown) {
   });
   if (Object.keys(fieldErrors).length) throw new AppError("Hãy nhập đủ chỉ số của các phòng đã chọn.", fieldErrors);
   return db.$transaction(async (tx) => {
+    const [setting, bill] = await Promise.all([settingOf(tx), latestAverage("ELECTRIC", tx)]);
+    if (isOverPrice(setting.electricUnitPrice, bill) && !input.acceptOverPrice)
+      throw new AppError(`Giá điện đang thu cao hơn giá trên hóa đơn điện (${formatVnd(bill!.price)}/kWh). Hãy hạ giá, hoặc tick vào ô vẫn lập phiếu.`, { acceptOverPrice: "Cần xác nhận." });
     const created: number[] = [];
     for (const r of rows) {
       const b = await tx.booking.findUnique({ where: { id: r.bookingId }, include: { room: true } });
@@ -368,8 +374,8 @@ export async function listInvoices(actor: Actor, month: string) {
 
 // ───────────── Hóa đơn điện nước của cả tòa ─────────────
 
-export async function latestAverage(type: "ELECTRIC" | "WATER") {
-  const bill = await db.utilityBill.findFirst({ where: { type }, orderBy: [{ year: "desc" }, { month: "desc" }] });
+export async function latestAverage(type: "ELECTRIC" | "WATER", tx: Pick<Tx, "utilityBill"> = db) {
+  const bill = await tx.utilityBill.findFirst({ where: { type }, orderBy: [{ year: "desc" }, { month: "desc" }] });
   return bill && { month: `${bill.year}-${String(bill.month).padStart(2, "0")}`, price: Math.floor(bill.totalAmount / bill.totalUsage) };
 }
 

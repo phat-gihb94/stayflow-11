@@ -24,6 +24,10 @@ THỬ GÌ
   bạn xem lại rồi bấm Lưu. Ảnh được đọc ngay trên máy này, không gửi đi đâu.
 - Muốn phiếu có mã QR và lập được phiếu tháng: đăng nhập quanly1, vào
   Cài đặt, nhập tài khoản ngân hàng và giá điện nước.
+- Khách thuê tháng: soạn hợp đồng và phụ lục gia hạn Việt - Anh, nhập hóa
+  đơn điện để app so với tiền thu của khách.
+- Phiếu xác nhận, phiếu nhận phòng, biên bản bàn giao tài sản, tờ khai thuế.
+  Mẫu giấy tờ chỉ để tham khảo, nên nhờ người rành luật xem trước khi dùng.
 - Mã QR là mã chuyển tiền thật tới tài khoản đã nhập.
 - Đây là bản thử. Đừng nhập giấy tờ của khách thật. Muốn thử đọc ảnh thì
   dùng giấy tờ của chính bạn, xong thì xóa ảnh.
@@ -32,6 +36,13 @@ VÀO BẰNG ĐIỆN THOẠI
 Đóng app, bấm đúp "Chay-cho-dien-thoai.bat". Chỉ làm ở Wi-Fi nhà.
 Windows hỏi thì chọn Allow cho Private networks. Mở trên điện thoại địa chỉ
 hiện trong cửa sổ đen.
+
+ĐANG DÙNG BẢN CŨ, MUỐN GIỮ DỮ LIỆU
+1. Tắt app cũ. Giải nén bản mới ra thư mục khác, chưa mở vội.
+2. Chép hai thư mục "du-lieu" và "sao-luu" từ bản cũ sang bản mới, đặt cạnh
+   file "Chay-StayFlow.bat".
+3. Mở bản mới. App tự cập nhật dữ liệu, mật khẩu giữ như cũ. Giữ lại thư mục
+   cũ đến khi thấy bản mới chạy tốt.
 
 TẮT, LÀM LẠI, GỠ BỎ
 - Tắt app: đóng cửa sổ đen.

@@ -31,7 +31,7 @@ beforeAll(async () => {
   viewer = (await createActor("xem", "VIEWER")).actor;
   await db.setting.create({ data: { id: 1 } });
 });
-const blank = { confirmTitleVi: "", confirmTitleEn: "", confirmGreetingVi: "", confirmGreetingEn: "", confirmClosingVi: "", confirmClosingEn: "", cancelPolicyVi: "", cancelPolicyEn: "", houseRulesVi: "", houseRulesEn: "" };
+const blank = { confirmTitleVi: "", confirmTitleEn: "", confirmGreetingVi: "", confirmGreetingEn: "", confirmClosingVi: "", confirmClosingEn: "", cancelPolicyVi: "", cancelPolicyEn: "", houseRulesVi: "", houseRulesEn: "", privacyNoticeVi: "", privacyNoticeEn: "" };
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   at(MON);

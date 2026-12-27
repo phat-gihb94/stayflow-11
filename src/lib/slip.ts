@@ -17,6 +17,8 @@ export type SlipTemplate = {
   cancelPolicyEn: string;
   houseRulesVi: string;
   houseRulesEn: string;
+  privacyVi: string;
+  privacyEn: string;
 };
 
 /** Câu dùng khi quản lý chưa soạn riêng. */
@@ -27,6 +29,18 @@ export const DEFAULT_TEMPLATE = {
   greetingEn: "Dear {Tên khách},\n\nThank you for choosing {Tên cơ sở}. Your room is reserved, booking code {Mã đặt phòng}.",
   closingVi: "Bạn nhắn giúp chúng tôi giờ đến dự kiến nhé. Hẹn gặp bạn!",
   closingEn: "Please let us know your expected arrival time. See you soon!",
+  privacyVi: [
+    "{Tên cơ sở} lưu họ tên, ngày sinh, quốc tịch, số và ảnh giấy tờ, cách liên hệ của bạn để khai báo lưu trú với công an, lập hợp đồng và thu tiền.",
+    "Chúng tôi chỉ cung cấp dữ liệu này cho cơ quan nhà nước khi pháp luật yêu cầu. Không bán, không dùng để quảng cáo.",
+    "Ảnh giấy tờ được xóa sau {Số tháng giữ ảnh} tháng kể từ khi bạn trả phòng. Sổ lưu trú và chứng từ thu tiền giữ theo thời hạn luật định.",
+    "Bạn có quyền xem, sửa, ngừng cho dùng hoặc yêu cầu xóa dữ liệu của mình. Hãy báo với quản lý.",
+  ].join("\n"),
+  privacyEn: [
+    "{Tên cơ sở} keeps your name, date of birth, nationality, ID number and photos of your ID, and contact details to register your stay with the police, prepare the contract and collect payment.",
+    "We share this data only with state authorities when the law requires it. We do not sell it or use it for advertising.",
+    "ID photos are deleted {Số tháng giữ ảnh} months after you check out. Residence and payment records are kept for the period set by law.",
+    "You may ask to see, correct, stop the use of or delete your data. Please tell the manager.",
+  ].join("\n"),
 };
 
 /** Mẫu nội quy để quản lý sửa lại cho đúng nhà mình. Chỉ in sau khi đã lưu. */
@@ -52,8 +66,16 @@ export const SAMPLE_RULES = {
 /** Các mục tự điền trong lời chào và lời kết. Tên mục giống nhau ở cả hai ngôn ngữ, giá trị theo ngôn ngữ của ô. */
 export const TOKENS = ["Tên khách", "Mã đặt phòng", "Số phòng", "Ngày nhận", "Ngày trả", "Tên cơ sở", "Điện thoại"] as const;
 type Token = (typeof TOKENS)[number];
-export const unknownTokens = (text: string) => [...text.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).filter((t) => !TOKENS.includes(t as Token));
-const fillTokens = (text: string, values: Record<Token, string>) => text.replace(/\{([^{}]*)\}/g, (all, t: string) => values[t as Token] ?? all);
+export const unknownTokens = (text: string, known: readonly string[] = TOKENS) => [...text.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).filter((t) => !known.includes(t));
+const fillTokens = (text: string, values: Partial<Record<string, string>>) => text.replace(/\{([^{}]*)\}/g, (all, t: string) => values[t] ?? all);
+
+/** Thông báo về dữ liệu cá nhân có mục tự điền riêng, vì in được cả khi không gắn với booking nào. */
+export const PRIVACY_TOKENS = ["Tên cơ sở", "Điện thoại", "Số tháng giữ ảnh"] as const;
+export const PRIVACY_TITLE: Bi = { vi: "Thông báo về dữ liệu cá nhân", en: "Personal data notice" };
+export function privacyNotice(text: Bi, p: { property: string; phone: string; keepMonths: number }): Slip["blocks"][number] {
+  const values: Record<(typeof PRIVACY_TOKENS)[number], string> = { "Tên cơ sở": p.property, "Điện thoại": p.phone, "Số tháng giữ ảnh": String(p.keepMonths) };
+  return block(PRIVACY_TITLE, fillTokens(text.vi || DEFAULT_TEMPLATE.privacyVi, values), fillTokens(text.en || DEFAULT_TEMPLATE.privacyEn, values))[0];
+}
 
 export type SlipInput = {
   kind: SlipKind;
@@ -76,6 +98,8 @@ export type SlipInput = {
   total: number;
   paid: number;
   due: number;
+  /** Số tháng giữ ảnh giấy tờ, để in trong thông báo về dữ liệu cá nhân. */
+  keepMonths: number;
   exportedAt: Date;
   exportedBy: string;
 };
@@ -200,7 +224,7 @@ export function buildSlip(c: SlipInput): Slip {
     lines: rows,
     sums,
     notes: c.long ? [{ vi: checkin ? "Phiếu này không thay hợp đồng thuê." : "Điện, nước tính theo đồng hồ riêng của phòng. Điều khoản đầy đủ nằm trong hợp đồng thuê.", en: checkin ? "This form does not replace the lease contract." : "Electricity and water are charged by the room's own meters. Full terms are in the lease contract." }] : [],
-    blocks: [...block({ vi: "Chính sách hủy", en: "Cancellation policy" }, t.cancelPolicyVi, t.cancelPolicyEn), ...block({ vi: "Nội quy", en: "House rules" }, t.houseRulesVi, t.houseRulesEn)],
+    blocks: [...block({ vi: "Chính sách hủy", en: "Cancellation policy" }, t.cancelPolicyVi, t.cancelPolicyEn), ...block({ vi: "Nội quy", en: "House rules" }, t.houseRulesVi, t.houseRulesEn), ...(checkin ? [privacyNotice({ vi: t.privacyVi, en: t.privacyEn }, { property: c.property.name, phone: c.property.phone, keepMonths: c.keepMonths })] : [])],
     signatures: checkin
       ? [
           { title: { vi: "Khách", en: "Guest" }, name: c.guest.name },

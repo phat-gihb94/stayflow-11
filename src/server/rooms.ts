@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors";
 import { formatVnd } from "@/lib/money";
 import { assertCan, type Actor } from "@/lib/permissions";
 import { groupRates } from "@/lib/pricing";
+import { LIVE_RENEWALS } from "@/lib/rent";
 import { parse, STALE, zDay, zId, zMoney, zText, zVersion } from "@/lib/validate";
 import { audit } from "./audit";
 import { assertRoomFree } from "./occupancy";
@@ -26,7 +27,7 @@ export async function getRoomBoard(actor: Actor, day = today()) {
     tonightPricer(day),
     db.booking.findMany({
       where: { status: "CHECKED_IN" },
-      select: { id: true, roomId: true, type: true, monthlyPrice: true, checkOutDate: true, primaryGuest: { select: { fullName: true } }, nights: { orderBy: { date: "asc" }, select: { date: true, price: true } } },
+      select: { id: true, roomId: true, type: true, monthlyPrice: true, renewals: LIVE_RENEWALS, checkOutDate: true, primaryGuest: { select: { fullName: true } }, nights: { orderBy: { date: "asc" }, select: { date: true, price: true } } },
     }),
   ]);
   return rooms.map((room) => {
