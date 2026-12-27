@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { saveSettingsAction } from "@/app/actions";
 import { ActionForm, MoneyField, SelectField, SubmitButton, TextField } from "@/components/action-form";
+import { CodePrefixFields } from "@/components/code-prefix-fields";
 import { PageHeader } from "@/components/page-header";
+import { SettingsTabs } from "@/components/section-tabs";
 import { Section } from "@/components/section";
 import { BANKS } from "@/lib/banks";
+import { today } from "@/lib/dates";
 import { requirePage } from "@/server/session";
 import { getSettings } from "@/server/settings";
 
@@ -13,10 +16,13 @@ const NIGHTS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Nă
 const price = (n: number | null) => n?.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") ?? "";
 
 export default async function SettingsPage() {
-  const s = await getSettings(await requirePage("settings"));
+  const actor = await requirePage("settings");
+  const s = await getSettings(actor);
+  const t = today();
   return (
     <>
-      <PageHeader title="Cấu hình">Áp dụng cho phần tạo mới từ bây giờ. Hóa đơn đã lập không đổi.</PageHeader>
+      <PageHeader title="Cài đặt">Áp dụng cho phần tạo mới từ bây giờ. Hóa đơn đã lập không đổi.</PageHeader>
+      <SettingsTabs actor={actor} active="cau-hinh" />
       {/* key: sau khi lưu, các ô hiển thị lại đúng giá trị đã lưu. */}
       <ActionForm key={s.version} action={saveSettingsAction} className="space-y-5">
         <input type="hidden" name="version" value={s.version} />
@@ -27,6 +33,10 @@ export default async function SettingsPage() {
             <TextField name="checkInTime" label="Giờ nhận phòng" hint="Kiểu 24 giờ, VD: 14:00." maxLength={5} defaultValue={s.checkInTime} required />
             <TextField name="checkOutTime" label="Giờ trả phòng" hint="Kiểu 24 giờ, VD: 12:00." maxLength={5} defaultValue={s.checkOutTime} required />
           </div>
+        </Section>
+
+        <Section title="Ký tự đầu của mã đặt phòng" description="Từ 2 đến 4 chữ cái không dấu cho mỗi nguồn khách, nhiều nguồn dùng chung một mã cũng được. Chỉ áp dụng cho booking tạo từ bây giờ, mã cũ giữ nguyên.">
+          <CodePrefixFields values={s.codePrefixes} stamp={`${t.slice(2, 4)}${t.slice(5, 7)}`} />
         </Section>
 
         <Section title="Giá cuối tuần" description="Những đêm tính theo giá cuối tuần của phòng.">
@@ -83,10 +93,18 @@ export default async function SettingsPage() {
           <MoneyField name="taxThreshold" label="Ngưỡng doanh thu cả năm (₫)" defaultValue={price(s.taxThreshold)} className="max-w-xs" required />
         </Section>
 
-        <Section title="Ảnh giấy tờ của khách" description="Thông tin khách lưu trú phải giữ ít nhất 36 tháng. Hỏi công an phường trước khi đặt thấp hơn.">
+        <Section title="Nhắc khách gia hạn tạm trú" description="Số ngày trước khi hết hạn. Khách nước ngoài gia hạn thường mất khoảng 5 ngày làm việc. Quá hạn thì app nhắc mỗi ngày.">
+          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
+            {["Lần 1: đưa vào việc cần làm", "Lần 2: màu cam, lên cao hơn", "Lần 3: màu đỏ, lên đầu"].map((label, i) => (
+              <TextField key={i} name={`permitRemindDays.${i}`} label={label} type="number" min={1} max={90} inputMode="numeric" defaultValue={s.permitRemindDays[i]} required />
+            ))}
+          </div>
+        </Section>
+
+        <Section title="Ảnh giấy tờ của khách và người đến thăm" description="Thông tin khách lưu trú phải giữ ít nhất 36 tháng. Hỏi công an phường trước khi đặt thấp hơn.">
           <TextField
             name="idPhotoRetentionMonths"
-            label="Nhắc xóa sau khi trả phòng (tháng)"
+            label="Nhắc xóa sau khi khách đi (tháng)"
             type="number"
             inputMode="numeric"
             defaultValue={s.idPhotoRetentionMonths}

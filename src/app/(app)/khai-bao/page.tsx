@@ -5,9 +5,12 @@ import { markDeclaredAction, unmarkDeclaredAction } from "@/app/stay-actions";
 import { ActionForm, SubmitButton, TextField } from "@/components/action-form";
 import { CopyButton } from "@/components/copy-button";
 import { PageHeader } from "@/components/page-header";
-import { Tabs } from "@/components/tabs";
+import { EXPORT_FORM, PortalExport } from "@/components/portal-export";
+import { DeclareTabs } from "@/components/section-tabs";
+import { Chips } from "@/components/tabs";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
+import { REASON_CHOICES } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { declarationFields, listDeclarations, pendingCounts } from "@/server/declarations";
 import { requirePage } from "@/server/session";
@@ -29,8 +32,9 @@ export default async function DeclarationsPage({ searchParams }: { searchParams:
   const query = `loai=${kind}${done ? "&xong=1" : ""}`;
   return (
     <>
-      <PageHeader title="Khai báo lưu trú">{RULE[kind]} App không tự gửi lên cổng của công an: hãy chép từng ô sang đó, rồi đánh dấu ở đây. File Excel ở đây chưa theo mẫu của cổng, chỉ dùng để đối chiếu.</PageHeader>
-      <Tabs
+      <PageHeader title="Khai báo & tạm trú">{RULE[kind]} App không tự gửi lên cổng của công an: hãy tải file ở đây rồi đưa lên cổng, hoặc chép từng ô.</PageHeader>
+      <DeclareTabs actor={actor} active="khai-bao" />
+      <Chips
         items={[
           { href: "/khai-bao?loai=nuoc-ngoai", label: "Khách nước ngoài", active: kind === "nuoc-ngoai", count: counts.foreign },
           { href: "/khai-bao?loai=viet-nam", label: "Khách Việt Nam", active: kind === "viet-nam", count: counts.vietnamese },
@@ -43,20 +47,30 @@ export default async function DeclarationsPage({ searchParams }: { searchParams:
         {rows.length > 0 && (
           <>
             <a href={`/api/khai-bao?${query}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Xuất Excel
+              Excel đối chiếu
             </a>
             <a href={`/api/khai-bao?${query}&dang=csv`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Xuất CSV
+              CSV đối chiếu
             </a>
           </>
         )}
       </div>
+      {!done && rows.length > 0 && <PortalExport kind={kind} />}
       {rows.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{done ? "Chưa có khách nào được khai báo." : "Không còn khách nào cần khai báo."}</p>}
       <div className="space-y-4">
         {rows.map((d) => (
           <article key={d.id} className={cn("rounded-xl border bg-card p-4", d.late && "border-red-300")}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 className="font-semibold">{d.guest.fullName}</h2>
+              <h2 className="font-semibold">
+                {done ? (
+                  d.guest.fullName
+                ) : (
+                  <label className={cn("flex min-h-8 items-center gap-2.5", d.missing.length > 0 && "text-muted-foreground")}>
+                    <input type="checkbox" name="id" value={d.id} form={EXPORT_FORM} defaultChecked={d.missing.length === 0} disabled={d.missing.length > 0} aria-label={`Chọn ${d.guest.fullName}`} className="size-5 shrink-0 accent-primary" />
+                    {d.guest.fullName}
+                  </label>
+                )}
+              </h2>
               <Link href={`/dat-phong/${d.booking.id}`} className="text-sm text-primary underline-offset-4 hover:underline">
                 {d.booking.room.roomNumber} · {d.booking.code}
               </Link>
@@ -75,11 +89,27 @@ export default async function DeclarationsPage({ searchParams }: { searchParams:
             )}
             {d.missing.length > 0 && !d.declaredAt && (
               <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                Còn thiếu {d.missing.join(", ")}.{" "}
+                Chưa đưa vào file được. Cần bổ sung {d.missing.join(", ")}.{" "}
                 <Link href={`/khach/${d.guestId}`} className="font-semibold underline underline-offset-4">
                   Bổ sung
                 </Link>
               </p>
+            )}
+            {!done && kind === "viet-nam" && (
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <label className="flex items-center gap-2">
+                  Lý do cư trú
+                  <select name={`ly-do-${d.id}`} form={EXPORT_FORM} defaultValue={d.booking.type === "SHORT_TERM" ? REASON_CHOICES[0] : ""} className="h-10 rounded-lg border bg-background px-2 text-base focus:border-primary focus:ring-3 focus:ring-primary/40 focus:outline-none sm:text-sm">
+                    <option value="">Chọn lý do</option>
+                    {REASON_CHOICES.map((r) => (
+                      <option key={r} value={r}>
+                        {r.slice(r.indexOf("- ") + 2)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {d.nights > 30 && <span className="text-amber-900">Khách ở trên 30 ngày. Hãy hỏi công an phường, vì mỗi lần thông báo lưu trú có thể chỉ được tối đa 30 ngày.</span>}
+              </div>
             )}
             <dl className="mt-3 grid gap-x-6 sm:grid-cols-2">
               {declarationFields(d).map(([label, value]) => (

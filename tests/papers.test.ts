@@ -140,7 +140,7 @@ describe("đọc từ ảnh đã lưu", () => {
 
 describe("hạn tạm trú", () => {
   it("đếm ngày và phát hiện ở quá hạn", () => {
-    expect(permitLeft("2027-01-10", "2027-01-05")).toEqual({ days: 5, label: "còn 5 ngày", level: "soon" });
+    expect(permitLeft("2027-01-10", "2027-01-05")).toEqual({ days: 5, label: "còn 5 ngày", level: "high" });
     expect(permitLeft("2027-01-05", "2027-01-05").label).toBe("hết hạn hôm nay");
     expect(permitLeft("2027-01-04", "2027-01-05")).toMatchObject({ label: "quá hạn 1 ngày", level: "late" });
     expect(permitLeft("2027-03-01", "2027-01-05").level).toBe("ok");

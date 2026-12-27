@@ -13,6 +13,9 @@ export const isCountry = (code: string) => CODES.includes(code);
 /** "KOR" → "KR". Người không quốc tịch và mã lạ thì trả về null. */
 export const countryFromPassport = (code: string): string | null => PASSPORT_CODES[code] ?? CODES[CODES3.indexOf(code)] ?? null;
 
+/** "KR" → "KOR". */
+export const passportCode = (code: string): string | null => CODES3[CODES.indexOf(code)] ?? null;
+
 /** Nước hay gặp đứng trước, còn lại theo bảng chữ cái tiếng Việt. */
 export const COUNTRY_GROUPS = [
   { label: "Thường gặp", codes: COMMON },

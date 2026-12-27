@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MonthNav } from "@/components/month-nav";
 import { PageHeader } from "@/components/page-header";
-import { Tabs } from "@/components/tabs";
+import { MoneyTabs } from "@/components/section-tabs";
+import { Chips } from "@/components/tabs";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDay, today } from "@/lib/dates";
@@ -25,13 +26,14 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const debts = await getDebts(actor);
   return (
     <>
-      <PageHeader title="Thu tiền" />
+      <PageHeader title="Thu chi" />
+      <MoneyTabs active="thu-tien" />
       <div className="mb-4">
         <Link href="/thu-tien/chot" className={buttonVariants()}>
           Chốt điện nước và lập phiếu tháng
         </Link>
       </div>
-      <Tabs
+      <Chips
         items={[
           { href: "/thu-tien", label: "Cần thu", active: view === "can-thu", count: debts.filter((d) => d.overdue).length },
           { href: `/thu-tien?xem=phieu&thang=${month}`, label: "Phiếu dài hạn", active: view === "phieu" },

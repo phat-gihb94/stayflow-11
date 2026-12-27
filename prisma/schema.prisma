@@ -43,6 +43,8 @@ model User {
   payments     Payment[]
   cleaningLogs CleaningLog[]
   visitors     Visitor[]
+  notesWritten Note[]         @relation("NoteCreatedBy")
+  notesDone    Note[]         @relation("NoteDoneBy")
 }
 
 model Session {
@@ -94,6 +96,10 @@ model Setting {
   taxThreshold           Int      @default(1000000000)
   /// Thư mục Google Drive trên máy đang chạy app.
   backupRemoteDir        String   @default("")
+  /// JSON: {"AGODA":"AG"}; nguồn không có trong đây dùng "SF".
+  codePrefixes           String   @default("{}")
+  /// Các mốc nhắc gia hạn tạm trú, số ngày còn lại, giảm dần.
+  permitRemindDays       String   @default("14,7,3")
   version                Int      @default(1)
   updatedAt              DateTime @updatedAt
 }
@@ -285,17 +291,21 @@ model Booking {
 
 /// Mỗi người ở trong phòng một dòng; khai báo lưu trú theo từng người.
 model BookingGuest {
-  id             Int       @id @default(autoincrement())
-  bookingId      Int
-  booking        Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  guestId        Int
-  guest          Guest     @relation(fields: [guestId], references: [id])
-  arrivedAt      DateTime?
-  leftAt         DateTime?
-  declaredAt     DateTime?
-  declaredById   Int?
-  declaredBy     User?     @relation(fields: [declaredById], references: [id])
-  declarationRef String    @default("")
+  id                Int       @id @default(autoincrement())
+  bookingId         Int
+  booking           Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  guestId           Int
+  guest             Guest     @relation(fields: [guestId], references: [id])
+  arrivedAt         DateTime?
+  leftAt            DateTime?
+  declaredAt        DateTime?
+  declaredById      Int?
+  declaredBy        User?     @relation(fields: [declaredById], references: [id])
+  declarationRef    String    @default("")
+  /// Lần nhắc gia hạn tạm trú gần nhất. permitRemindedFor là hạn lúc nhắc: hạn mới thì nhắc lại từ đầu.
+  permitRemindedAt  DateTime?
+  permitRemindedFor String?
+  permitRemindedBy  String    @default("")
 
   @@unique([bookingId, guestId])
 }
@@ -386,21 +396,23 @@ enum ReadingKind {
 }
 
 model UtilityReading {
-  id        Int         @id @default(autoincrement())
-  roomId    Int
-  room      Room        @relation(fields: [roomId], references: [id])
-  bookingId Int?
-  booking   Booking?    @relation(fields: [bookingId], references: [id])
-  readDate  String
-  kind      ReadingKind
+  id             Int         @id @default(autoincrement())
+  roomId         Int
+  room           Room        @relation(fields: [roomId], references: [id])
+  bookingId      Int?
+  booking        Booking?    @relation(fields: [bookingId], references: [id])
+  readDate       String
+  kind           ReadingKind
   /// null khi chỉ thay một trong hai đồng hồ.
-  electric  Float?
-  water     Float?
-  photoPath String?
+  electric       Float?
+  water          Float?
+  /// Ảnh đồng hồ điện và đồng hồ nước.
+  photoPath      String?
+  waterPhotoPath String?
   /// Phiếu đã tính tiền tới chỉ số này; null = chưa tính.
-  invoiceId Int?
-  invoice   Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  createdAt DateTime    @default(now())
+  invoiceId      Int?
+  invoice        Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdAt      DateTime    @default(now())
 
   @@index([roomId, readDate])
   @@index([bookingId, readDate])
@@ -625,6 +637,22 @@ model LostItem {
   returnedAt  DateTime?
 }
 
+/// Bảng ghi chú chung ở trang Tổng quan. doneAt: đã làm xong.
+model Note {
+  id          Int       @id @default(autoincrement())
+  content     String
+  doneAt      DateTime?
+  doneById    Int?
+  doneBy      User?     @relation("NoteDoneBy", fields: [doneById], references: [id])
+  createdById Int
+  createdBy   User      @relation("NoteCreatedBy", fields: [createdById], references: [id])
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([doneAt])
+}
+
 model CleaningLog {
   id        Int      @id @default(autoincrement())
   roomId    Int
@@ -647,6 +675,8 @@ model Visitor {
   notes        String    @default("")
   arrivedAt    DateTime  @default(now())
   leftAt       DateTime?
+  idFrontPath  String?
+  idBackPath   String?
   recordedById Int?
   recordedBy   User?     @relation(fields: [recordedById], references: [id])
 

@@ -14,6 +14,7 @@ export function ActionForm({
   className,
   confirmText,
   resetOnSuccess = false,
+  id,
 }: {
   action: (state: ActionState, data: FormData) => Promise<ActionState>;
   children: React.ReactNode;
@@ -21,6 +22,8 @@ export function ActionForm({
   /** Hỏi lại trước khi gửi. */
   confirmText?: string;
   resetOnSuccess?: boolean;
+  /** Để ô nhập nằm ngoài form vẫn gửi cùng, qua thuộc tính `form`. */
+  id?: string;
 }) {
   const ref = useRef<HTMLFormElement>(null);
   const [state, dispatch, pending] = useActionState(async (prev: ActionState, data: FormData) => {
@@ -33,6 +36,7 @@ export function ActionForm({
       {/* method="post": nếu bấm gửi trước khi trang sẵn sàng, dữ liệu không lộ lên thanh địa chỉ. */}
       <form
         ref={ref}
+        id={id}
         method="post"
         className={className}
         onSubmit={(e) => {

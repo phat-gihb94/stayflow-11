@@ -3,7 +3,7 @@
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 
-async function copy(value: string) {
+export async function copy(value: string) {
   // Qua http://192.168... trình duyệt không cho dùng navigator.clipboard.
   if (window.isSecureContext && navigator.clipboard) return navigator.clipboard.writeText(value);
   const area = document.createElement("textarea");

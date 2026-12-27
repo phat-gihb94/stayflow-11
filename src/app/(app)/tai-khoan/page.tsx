@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { createUserAction, grantAction, resetPasswordAction, revokeGrantAction, updateUserAction } from "@/app/actions";
 import { ActionForm, SelectField, SubmitButton, TextField } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
+import { SettingsTabs } from "@/components/section-tabs";
 import { Section } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { addDays, formatDateTime, formatDay, today, toDay } from "@/lib/dates";
@@ -18,9 +19,10 @@ export default async function UsersPage() {
   const users = await listUsers(actor);
   return (
     <>
-      <PageHeader title="Tài khoản">
+      <PageHeader title="Cài đặt">
         Quản lý được sửa mọi thứ. Người chỉ xem thấy phòng, người thuê và thống kê, không thấy giấy tờ, SĐT hay mã cửa.
       </PageHeader>
+      <SettingsTabs actor={actor} active="tai-khoan" />
       <div className="space-y-5">
         {users.map((u) => (
           <UserCard key={u.id} user={u} isSelf={u.id === actor.id} />

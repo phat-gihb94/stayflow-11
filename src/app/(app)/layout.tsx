@@ -11,7 +11,7 @@ import { getSettingRow } from "@/server/settings";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const actor = await requirePage("view");
   const { propertyName } = await getSettingRow();
-  const allowed = (["view", "operate", "settings", "users", "backup", "audit"] as NavPermission[]).filter((p) => can(actor, p));
+  const allowed = (["view", "operate", "settings"] as NavPermission[]).filter((p) => can(actor, p));
   return (
     <div className="print:block! md:grid md:min-h-dvh md:grid-cols-[14rem_minmax(0,1fr)]">
       <aside className="hidden border-r bg-card p-4 md:block print:hidden!">
@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             Bạn đang được ủy quyền vận hành đến hết ngày {formatDay(addDays(toDay(actor.grantEndsAt), -1))}. Mọi thao tác đều được ghi lại.
           </p>
         )}
-        <main className="mx-auto max-w-5xl px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-12">{children}</main>
+        <main className="mx-auto max-w-5xl has-[[data-wide]]:max-w-7xl px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-12">{children}</main>
       </div>
       <Nav allowed={allowed} variant="bottom" />
     </div>

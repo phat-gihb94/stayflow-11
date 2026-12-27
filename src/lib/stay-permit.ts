@@ -1,17 +1,36 @@
 import { addDays, daysBetween, formatDay } from "./dates";
 
-/** Báo trước từng này ngày ở trang Tổng quan. */
-export const PERMIT_WARNING_DAYS = 14;
+/** Các mốc nhắc gia hạn khi chưa chỉnh trong Cấu hình: việc cần làm, gấp, rất gấp. */
+export const PERMIT_REMIND_DAYS = [14, 7, 3];
+export const parseRemindDays = (text: string) => text.split(",").map(Number);
+
+export type PermitLevel = "ok" | "soon" | "high" | "urgent" | "late";
+const levelOf = (days: number, points: number[]): PermitLevel => (days < 0 ? "late" : days <= points[2] ? "urgent" : days <= points[1] ? "high" : days <= points[0] ? "soon" : "ok");
 
 /** Ngày hết hạn là ngày cuối cùng còn được ở lại. */
-export function permitLeft(expiry: string, day: string) {
+export function permitLeft(expiry: string, day: string, points = PERMIT_REMIND_DAYS) {
   const days = daysBetween(day, expiry);
   return {
     days,
     label: days < 0 ? `quá hạn ${-days} ngày` : days === 0 ? "hết hạn hôm nay" : `còn ${days} ngày`,
-    level: days < 0 ? ("late" as const) : days <= PERMIT_WARNING_DAYS ? ("soon" as const) : ("ok" as const),
+    level: levelOf(days, points),
   };
 }
+
+/**
+ * Có cần nhắc khách lúc này không. Đã nhắc ở mốc nào thì đợi tới mốc kế tiếp mới nhắc lại;
+ * quá hạn thì nhắc mỗi ngày. Khách được gia hạn (hạn mới) thì lần nhắc cũ không còn tính.
+ */
+export function needsReminder(input: { expiry: string; checkOut: string; day: string; remindedDay: string | null; remindedFor: string | null; points?: number[] }) {
+  const { expiry, checkOut, day, remindedDay, remindedFor, points } = input;
+  const now = permitLeft(expiry, day, points).level;
+  if (now === "ok" || leavesInTime(expiry, checkOut, day)) return false;
+  if (!remindedDay || remindedFor !== expiry) return true;
+  return now === "late" ? remindedDay < day : permitLeft(expiry, remindedDay, points).level !== now;
+}
+
+/** Khách trả phòng trước khi hết hạn nên không cần gia hạn. Đã quá hạn thì không còn tính là kịp. */
+export const leavesInTime = (expiry: string, checkOut: string, day: string) => checkOut <= expiry && day <= expiry;
 
 /** Lịch ở có vượt hạn tạm trú không. Trả phòng đúng ngày hết hạn thì không vượt. */
 export function permitConflict(expiry: string | null, checkIn: string, checkOut: string): string | null {

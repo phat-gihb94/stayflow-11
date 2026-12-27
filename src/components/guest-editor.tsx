@@ -6,9 +6,11 @@ import { readPapersAction, savePhotosAction, updateGuestAction } from "@/app/sta
 import { ActionForm, FileField, SelectField, SubmitButton, TextareaField, TextField } from "@/components/action-form";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
-import { formatDay, isDay } from "@/lib/dates";
+import { useUnsavedGuard } from "@/components/unsaved-guard";
+import { addDays, formatDay, isDay } from "@/lib/dates";
 import type { PaperReading } from "@/lib/id-papers";
 import { GENDER, ID_TYPE } from "@/lib/labels";
+import { findPermitType, PERMIT_GROUPS, VISA_FREE_LABEL } from "@/lib/permit-types";
 import { lastAllowedDay, visaFreeDays } from "@/lib/stay-permit";
 import { cn } from "@/lib/utils";
 
@@ -45,8 +47,11 @@ export function GuestEditor({
   /** Các ô người dùng đã sửa mà chưa lưu, để không bị mất khi form vẽ lại. */
   const unsaved = () => {
     const data = new FormData(form.current?.closest("form") ?? undefined);
-    return Object.fromEntries(KEYS.filter((k) => data.has(k) && data.get(k) !== guest[k]).map((k) => [k, String(data.get(k))])) as Partial<Values>;
+    // FormData đổi xuống dòng thành \r\n, nên phải đưa về cùng kiểu mới so được.
+    const plain = (v: unknown) => String(v).replace(/\r\n/g, "\n");
+    return Object.fromEntries(KEYS.filter((k) => data.has(k) && plain(data.get(k)) !== plain(guest[k])).map((k) => [k, plain(data.get(k))])) as Partial<Values>;
   };
+  useUnsavedGuard(() => Object.keys(unsaved()).length > 0, `Thông tin của ${guest.fullName} vừa nhập chưa được lưu. Bỏ phần chưa lưu và đi tiếp?`);
   const fill = (values: Partial<Values>, marks: Filled["marks"], typed: Partial<Values>) => {
     const old = { ...guest, ...typed };
     const before = Object.fromEntries(Object.keys(values).filter((k) => old[k as Key] && old[k as Key] !== values[k as Key]).map((k) => [k, old[k as Key]]));
@@ -142,7 +147,7 @@ export function GuestEditor({
                 filled={filled}
                 countryOptions={countryOptions}
                 today={today}
-                onPermit={(type, expiry) => fill({ residencePermitType: type, residencePermitExpiry: expiry }, { residencePermitExpiry: "check" }, unsaved())}
+                onPermit={(type, expiry) => fill({ ...(type && { residencePermitType: type }), residencePermitExpiry: expiry }, { residencePermitExpiry: "check" }, unsaved())}
               />
             </fieldset>
           </div>
@@ -164,7 +169,7 @@ function Fields({
   filled: Filled;
   countryOptions: React.ReactNode;
   today: string;
-  onPermit: (type: string, expiry: string) => void;
+  onPermit: (type: string | null, expiry: string) => void;
 }) {
   const [country, setCountry] = useState(values.nationality);
   const labels: Partial<Record<Key, Record<string, string>>> = { gender: GENDER, idType: ID_TYPE };
@@ -205,8 +210,7 @@ function Fields({
           ))}
         </SelectField>
         <TextField name="idNumber" label="Số giấy tờ" defaultValue={values.idNumber} autoComplete="off" autoCapitalize="characters" {...mark("idNumber")} />
-        <TextField name="residencePermitType" label="Loại tạm trú" hint="Khách nước ngoài. VD: thị thực, miễn thị thực." defaultValue={values.residencePermitType} />
-        <TextField name="residencePermitExpiry" label="Được tạm trú đến" type="date" defaultValue={values.residencePermitExpiry} {...mark("residencePermitExpiry", "Khách nước ngoài. Xem dấu nhập cảnh.")} />
+        <PermitFields type={values.residencePermitType} expiry={values.residencePermitExpiry} today={today} mark={mark} />
         <TextField name="phone" label="Số điện thoại" type="tel" defaultValue={values.phone} autoComplete="off" />
         <TextField name="email" label="Email" type="email" defaultValue={values.email} autoComplete="off" />
         <TextField name="licensePlate" label="Biển số xe" defaultValue={values.licensePlate} autoComplete="off" />
@@ -217,8 +221,50 @@ function Fields({
   );
 }
 
+const OTHER = "_khac";
+
+/** Loại tạm trú chọn từ danh sách; loại lạ hoặc đã gõ tay từ trước thì nằm ở "Khác". */
+function PermitFields({ type, expiry, today, mark }: { type: string; expiry: string; today: string; mark: (key: Key, hint?: string) => { hint?: string; className?: string } }) {
+  const [kind, setKind] = useState(type && !findPermitType(type) ? OTHER : type);
+  const [until, setUntil] = useState(expiry);
+  const known = findPermitType(kind);
+  const tooFar = known?.maxDays && isDay(until) && until > addDays(today, known.maxDays) ? `Xa hơn thời hạn ${known.max} của loại này. Kiểm tra lại dấu nhập cảnh hoặc thẻ.` : null;
+  return (
+    <>
+      <div>
+        <SelectField name="_permitKind" label="Loại tạm trú" value={kind} onChange={(e) => setKind(e.target.value)} hint={known?.max ? `Thời hạn: ${known.max}.` : "Khách nước ngoài. Theo visa, thẻ hoặc dấu nhập cảnh."}>
+          <option value="">Chưa chọn</option>
+          {PERMIT_GROUPS.map((g) => (
+            <optgroup key={g.group} label={g.group}>
+              {g.types.map((t) => (
+                <option key={t.label} value={t.label}>
+                  {t.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          <option value={OTHER}>Khác, tự nhập</option>
+        </SelectField>
+        {kind === OTHER ? (
+          <TextField name="residencePermitType" label="Ghi loại tạm trú" defaultValue={findPermitType(type) ? "" : type} maxLength={60} autoComplete="off" required />
+        ) : (
+          <input type="hidden" name="residencePermitType" value={kind} />
+        )}
+      </div>
+      <div>
+        <TextField name="residencePermitExpiry" label="Được tạm trú đến" type="date" value={until} onChange={(e) => setUntil(e.target.value)} {...mark("residencePermitExpiry", "Khách nước ngoài. Xem dấu nhập cảnh.")} />
+        {tooFar && (
+          <p role="status" className="mb-2 text-xs font-semibold text-amber-900">
+            {tooFar}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** Gợi ý ngày hết hạn tạm trú từ ngày nhập cảnh. Dấu nhập cảnh mới là căn cứ đúng. */
-function PermitHelper({ country, today, onPermit }: { country: string; today: string; onPermit: (type: string, expiry: string) => void }) {
+function PermitHelper({ country, today, onPermit }: { country: string; today: string; onPermit: (type: string | null, expiry: string) => void }) {
   const [entry, setEntry] = useState("");
   const [typed, setTyped] = useState<string | null>(null);
   const free = visaFreeDays(country, isDay(entry) ? entry : today);
@@ -240,7 +286,7 @@ function PermitHelper({ country, today, onPermit }: { country: string; today: st
           hint={free ? `Quốc tịch này được miễn thị thực ${free} ngày. Khách có visa thì sửa lại.` : "Không thấy trong danh sách miễn thị thực. Nhập theo visa."}
         />
         <div className="pb-3 sm:pt-6.5">
-          <Button type="button" variant="outline" disabled={!expiry} onClick={() => expiry && onPermit(days === free ? "Miễn thị thực" : "Thị thực", expiry)}>
+          <Button type="button" variant="outline" disabled={!expiry} onClick={() => expiry && onPermit(days === free ? VISA_FREE_LABEL : null, expiry)}>
             {expiry ? `Điền ${formatDay(expiry)}` : "Điền"}
           </Button>
         </div>

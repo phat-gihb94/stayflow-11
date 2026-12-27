@@ -1,106 +1,194 @@
 import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { House } from "@/components/house";
+import { NotesBoard } from "@/components/notes-board";
 import { PageHeader } from "@/components/page-header";
+import { RESERVED, ROOM_STATE } from "@/components/room-state";
 import { TaxNotice } from "@/components/tax-notice";
 import { countryName } from "@/lib/countries";
-import { formatDay, today } from "@/lib/dates";
-import { formatVnd } from "@/lib/money";
+import { formatDateTime, formatDay, today } from "@/lib/dates";
+import { formatAmount, formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { formatMonth } from "@/lib/rent";
-import { permitLeft } from "@/lib/stay-permit";
 import { cn } from "@/lib/utils";
-import { getMoneyTasks, getOverview, getTodayTasks, type RoomState } from "@/server/overview";
 import { pendingCounts } from "@/server/declarations";
+import { listNotes } from "@/server/notes";
+import { getMoneyTasks, getOverview, getStayingVisitors, getTodayTasks } from "@/server/overview";
 import { requirePage } from "@/server/session";
-
-const STATE: Record<RoomState, { label: string; card: string; dot: string }> = {
-  READY: { label: "Trống, sạch", card: "border-emerald-300 bg-emerald-50", dot: "bg-emerald-600" },
-  OCCUPIED: { label: "Đang ở", card: "border-sky-300 bg-sky-50", dot: "bg-sky-600" },
-  DIRTY: { label: "Chờ dọn", card: "border-amber-300 bg-amber-50", dot: "bg-amber-500" },
-  MAINTENANCE: { label: "Bảo trì", card: "border-red-300 bg-red-50", dot: "bg-red-600" },
-};
 
 export default async function OverviewPage() {
   const actor = await requirePage("view");
-  const [{ rooms, stats }, tasks, pending, money] = await Promise.all([getOverview(actor), getTodayTasks(actor), pendingCounts(actor), getMoneyTasks(actor)]);
+  const [{ rooms, stats }, tasks, pending, money, visitors, notes] = await Promise.all([
+    getOverview(actor),
+    getTodayTasks(actor),
+    pendingCounts(actor),
+    getMoneyTasks(actor),
+    getStayingVisitors(actor),
+    listNotes(actor),
+  ]);
   const operate = can(actor, "operate");
   const cards = [
     ["Khách ngắn hạn", stats.shortTerm],
     ["Khách dài hạn", stats.longTerm],
     ["Trống, sạch", stats.ready],
+    ["Đã đặt trước", stats.reserved],
     ["Chờ dọn", stats.dirty],
-    ["Bảo trì", stats.maintenance],
+    ["Đang khóa", stats.maintenance],
   ] as const;
   return (
-    <>
-      <PageHeader title="Tổng quan">Hôm nay, {formatDay(today())}</PageHeader>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-5">
-        {cards.map(([label, value]) => (
-          <div key={label} className="bg-card p-3 last:max-sm:col-span-2">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border">
-        {[
-          ["Khách còn nợ", money.debt],
-          ["Tiền cọc đang giữ", money.deposits],
-        ].map(([label, value]) => (
-          <div key={label} className="bg-card p-3">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-0.5 text-base font-semibold tabular-nums sm:text-lg">{formatVnd(Number(value))}</dd>
-          </div>
-        ))}
-      </dl>
-      <Undeclared {...pending} linked={operate} />
-      <TaxNotice tax={money.tax} />
-      <Tasks tasks={tasks} money={money} operate={operate} />
-      <h2 className="mt-7 mb-3 font-semibold">Các phòng</h2>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {rooms.map((r) => (
-          <li key={r.id} className={cn("relative flex min-h-36 min-w-0 flex-col rounded-xl border p-3", STATE[r.state].card)}>
-            <div className="flex items-baseline justify-between gap-2">
-              {r.stay || operate ? (
-                <Link
-                  href={r.stay ? `/dat-phong/${r.stay.bookingId}` : `/dat-phong/moi?phong=${r.id}`}
-                  title={r.stay ? "Xem booking" : "Đặt phòng này"}
-                  className="text-lg font-semibold after:absolute after:inset-0 after:rounded-xl hover:underline"
-                >
-                  {r.roomNumber}
-                </Link>
-              ) : (
-                <span className="text-lg font-semibold">{r.roomNumber}</span>
-              )}
-              <span className="truncate text-xs text-muted-foreground">{r.roomType}</span>
-            </div>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium">
-              <span className={cn("size-2 rounded-full", STATE[r.state].dot)} aria-hidden />
-              {STATE[r.state].label}
-            </p>
-            {r.state === "MAINTENANCE" && r.blockReason && <p className="mt-2 text-xs">{r.blockReason}</p>}
-            {r.stay && (
-              <div className="mt-2 space-y-0.5 text-xs">
-                <p className="truncate text-sm font-medium" title={r.stay.guestName}>
-                  {r.stay.guestName}
-                </p>
-                <p className="truncate">{countryName(r.stay.nationality)}</p>
-                <p>{r.stay.type === "LONG_TERM" ? "Dài hạn" : "Ngắn hạn"}</p>
-                <p className={cn(r.stay.overdue && "font-semibold text-red-800")}>
-                  {r.stay.overdue ? "Quá ngày trả" : "Trả"} {formatDay(r.stay.checkOutDate)}
-                </p>
-                {r.stay.undeclared > 0 && (
-                  <p className="flex items-center gap-1 font-semibold text-red-800">
-                    <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-                    Chưa khai báo
-                  </p>
-                )}
+    <div data-wide className="lg:-mt-4">
+      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]">
+        <div className="min-w-0">
+          <PageHeader title="Tổng quan">Hôm nay, {formatDay(today())}</PageHeader>
+          <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
+            {cards.map(([label, value]) => (
+              <div key={label} className="bg-card p-3">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{value}</dd>
               </div>
+            ))}
+          </dl>
+          <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border">
+            {[
+              ["Khách còn nợ", money.debt],
+              ["Tiền cọc đang giữ", money.deposits],
+            ].map(([label, value]) => (
+              <div key={label} className="bg-card p-3">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="mt-0.5 text-base font-semibold tabular-nums sm:text-lg">{formatVnd(Number(value))}</dd>
+              </div>
+            ))}
+          </dl>
+          <Undeclared {...pending} linked={operate} />
+          <TaxNotice tax={money.tax} />
+          <Tasks tasks={tasks} money={money} visitors={visitors} operate={operate} />
+          <NotesBoard notes={notes} editable={operate} />
+        </div>
+        <div className="min-w-0">
+          <h2 className="sr-only">Các phòng</h2>
+          {/* Máy tính: cao vừa một màn hình, trừ thanh trên cùng, lề và dòng chú thích. Màn hình lớn thì không kéo dài thêm. */}
+          <House rooms={rooms} className="lg:min-h-[min(calc(100dvh-7rem),52rem)]">{(r) => <RoomCell room={r} operate={operate} />}</House>
+          <ul className="mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden>
+            {[ROOM_STATE.READY, RESERVED, ROOM_STATE.OCCUPIED, ROOM_STATE.DIRTY, ROOM_STATE.MAINTENANCE].map((s) => (
+              <li key={s.label} className="flex items-center gap-1.5">
+                <span className={cn("size-2 rounded-full", s.dot)} />
+                {s.label}
+              </li>
+            ))}
+            <li className="flex items-center gap-1">
+              <TriangleAlert className="size-3.5 text-red-800" />
+              Chưa khai báo
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Room = Awaited<ReturnType<typeof getOverview>>["rooms"][number];
+const numberClass = "text-base font-semibold @[17rem]:text-[17px]";
+const coverClass = "after:absolute after:inset-0 after:rounded-lg hover:underline";
+
+const TYPE = { SHORT_TERM: "Ngắn hạn", LONG_TERM: "Dài hạn" };
+
+/** Bấm vào phòng: đang có khách hoặc đã đặt trước thì mở booking đó, khách tới hôm nay thì vào bước nhận phòng, trống thì đặt phòng. */
+function RoomCell({ room: r, operate }: { room: Room; operate: boolean }) {
+  const next = r.next && { ...r.next, href: `/dat-phong/${r.next.bookingId}${operate && r.next.due ? "/nhan-phong" : ""}` };
+  const [href, title] = r.stay
+    ? [`/dat-phong/${r.stay.bookingId}`, "Xem booking"]
+    : next
+      ? [next.href, next.due ? "Nhận phòng" : "Xem booking đặt trước"]
+      : operate && r.state !== "MAINTENANCE"
+        ? [`/dat-phong/moi?phong=${r.id}`, "Đặt phòng này"]
+        : [null, ""];
+  const state = r.reserved ? RESERVED : ROOM_STATE[r.state];
+  const type = r.stay?.type ?? (r.reserved ? next?.type : undefined);
+  // Góc phải: ngày trả, ngày khách tới, hoặc ngày mở lại phòng.
+  const corner = r.stay
+    ? { text: `${r.stay.overdue ? "Quá ngày trả" : "Trả"} ${formatDay(r.stay.checkOutDate)}`, alert: r.stay.overdue }
+    : r.reserved && next
+      ? { text: next.late ? `Trễ hẹn ${formatDay(next.checkInDate)}` : next.due ? "Đến hôm nay" : `Đến ${formatDay(next.checkInDate)}`, alert: next.late }
+      : r.reopens
+        ? { text: `Mở lại ${formatDay(r.reopens)}`, alert: false }
+        : null;
+  return (
+    <div className={cn("@container relative flex min-h-18 min-w-0 flex-1 rounded-lg border px-2 py-1 has-[a:hover]:border-primary", state.card)}>
+      {/* Cỡ chữ theo bề rộng của ô: nhỏ trên điện thoại, to dần trên máy tính. */}
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-y-0.5 text-xs @[11.5rem]:text-[13px]/5 @[17rem]:gap-y-1 @[17rem]:text-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <span>
+            {href ? (
+              <Link href={href} title={title} className={cn(numberClass, coverClass)}>
+                {r.roomNumber}
+              </Link>
+            ) : (
+              <span className={numberClass}>{r.roomNumber}</span>
             )}
-          </li>
-        ))}
-      </ul>
-    </>
+            <span className="ml-1.5 text-muted-foreground">{type ? TYPE[type] : r.roomType}</span>
+          </span>
+          {corner && <span className={corner.alert ? "font-medium text-red-800" : "text-muted-foreground"}>{corner.text}</span>}
+        </div>
+        <div className="items-center justify-between gap-2 @[11.5rem]:flex">
+          {r.stay ? (
+            <p className="truncate text-sm font-semibold @[17rem]:text-[15px]" title={r.stay.guestName}>
+              {r.stay.guestName}
+            </p>
+          ) : (
+            <p className="flex min-w-0 items-center gap-1.5">
+              <span className={cn("size-2 shrink-0 rounded-full", state.dot)} aria-hidden />
+              {r.reserved && next ? (
+                <span className="truncate text-violet-950" title={`Đã có khách đặt trước: ${next.guestName}`}>
+                  Đặt trước: <strong className="font-semibold">{next.guestName}</strong>
+                </span>
+              ) : (
+                <span className="truncate" title={r.blockReason ?? undefined}>
+                  <span className="font-medium">{state.label}</span>
+                  {r.blockReason && `: ${r.blockReason}`}
+                </span>
+              )}
+            </p>
+          )}
+          {!!r.stay?.undeclared && (
+            <p title="Chưa khai báo lưu trú" className="relative flex shrink-0 items-center gap-1 font-medium text-red-800">
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+              {/* Ô hẹp vừa thì chỉ còn dấu tam giác, có giải nghĩa ở chú thích dưới ngôi nhà. */}
+              <span className="@[11.5rem]:sr-only @[17rem]:not-sr-only">Chưa khai báo</span>
+            </p>
+          )}
+          {r.reserved && r.state === "DIRTY" && <p className="shrink-0 font-medium text-amber-900">Chờ dọn</p>}
+        </div>
+        {r.stay ? (
+          <div className="items-baseline justify-between gap-2 @[11.5rem]:flex">
+            <p className="truncate text-muted-foreground">{countryName(r.stay.nationality)}</p>
+            {r.stay.paying && (
+              <p className="shrink-0 font-medium tabular-nums">
+                {formatAmount(r.stay.paying.price)}/{r.stay.paying.unit}
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="tabular-nums" title={r.tonight.label ? `Giá đêm nay: ${r.tonight.label}` : "Giá đêm nay và giá tháng"}>
+            <span className="inline-block font-medium">{formatAmount(r.tonight.price)}/đêm</span>
+            <span className="inline-block text-muted-foreground">
+              <span className="mx-1 @max-[11.5rem]:hidden">·</span>
+              {formatAmount(r.monthlyPrice)}/tháng
+            </span>
+          </p>
+        )}
+        {/* Đang có khách hoặc đang khóa: giữ màu cũ, chỉ ghi thêm ai đặt tiếp. */}
+        {next && !r.reserved && (
+          <Link
+            href={next.href}
+            title={`Đặt trước: ${next.guestName}, ${TYPE[next.type]}, đến ${formatDay(next.checkInDate)}`}
+            className="relative items-baseline justify-between gap-2 text-violet-900 underline-offset-2 hover:underline @[11.5rem]:flex"
+          >
+            <span className="block truncate font-medium">Đặt trước: {next.guestName}</span>
+            <span className={cn("block shrink-0", next.late && "font-semibold text-red-800")}>{next.late ? "trễ hẹn" : next.due ? "hôm nay" : formatDay(next.checkInDate).slice(0, 5)}</span>
+          </Link>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -122,14 +210,22 @@ function Undeclared({ foreign, vietnamese, linked }: { foreign: number; vietname
   );
 }
 
-type Task = { key: string; id: number | null; href?: string; room: string; label: string; name: string; urgent: boolean };
+type Task = { key: string; id: number | null; href?: string; room: string; label: string; name: string; urgent: boolean; warn?: boolean; top?: number };
 
-function Tasks({ tasks, money, operate }: { tasks: Awaited<ReturnType<typeof getTodayTasks>>; money: Awaited<ReturnType<typeof getMoneyTasks>>; operate: boolean }) {
+type TasksProps = {
+  tasks: Awaited<ReturnType<typeof getTodayTasks>>;
+  money: Awaited<ReturnType<typeof getMoneyTasks>>;
+  visitors: Awaited<ReturnType<typeof getStayingVisitors>>;
+  operate: boolean;
+};
+
+function Tasks({ tasks, money, visitors, operate }: TasksProps) {
   const t = today();
   const items: Task[] = [
     ...tasks.arrivals.map((b) => ({
       key: `a${b.id}`,
       id: b.id,
+      href: operate ? `/dat-phong/${b.id}/nhan-phong` : undefined,
       room: b.room.roomNumber,
       label: b.checkInDate < t ? `Khách trễ, hẹn đến ${formatDay(b.checkInDate)}` : b.room.cleanStatus === "DIRTY" ? "Khách đến, phòng chưa dọn" : "Khách đến",
       name: b.primaryGuest.fullName,
@@ -146,10 +242,23 @@ function Tasks({ tasks, money, operate }: { tasks: Awaited<ReturnType<typeof get
     ...tasks.permits.map((p) => ({
       key: `p${p.id}`,
       id: p.bookingId,
+      href: operate ? "/khach/tam-tru" : undefined,
       room: p.booking.room.roomNumber,
-      label: `Tạm trú ${permitLeft(p.guest.residencePermitExpiry!, t).label} (${formatDay(p.guest.residencePermitExpiry!)})`,
+      label: [`Tạm trú ${p.left.label} (${formatDay(p.guest.residencePermitExpiry!)})`, p.leaving && "rời đi trước hạn", p.remindedDay && `đã nhắc ${formatDay(p.remindedDay).slice(0, 5)}`].filter(Boolean).join(", "),
       name: p.guest.fullName,
-      urgent: p.guest.residencePermitExpiry! <= t,
+      urgent: !p.leaving && (p.left.level === "late" || p.left.level === "urgent"),
+      warn: !p.leaving && p.left.level === "high",
+      // Sát hạn thì lên đầu danh sách.
+      top: p.leaving ? 0 : { late: 3, urgent: 2, high: 1, soon: 0, ok: 0 }[p.left.level],
+    })),
+    ...visitors.map((v) => ({
+      key: `v${v.id}`,
+      id: null,
+      href: "/khach/tham",
+      room: v.roomNumber,
+      label: `Đến thăm từ ${formatDateTime(v.arrivedAt)}, chưa ghi giờ ra. Ở lại qua đêm thì phải khai báo.`,
+      name: v.fullName,
+      urgent: true,
     })),
     ...tasks.ending.map((b) => ({
       key: `e${b.id}`,
@@ -187,7 +296,7 @@ function Tasks({ tasks, money, operate }: { tasks: Awaited<ReturnType<typeof get
       name: m.equipment,
       urgent: !m.nextDueDate || m.nextDueDate <= t,
     })),
-  ];
+  ].sort((a: Task, b: Task) => (b.top ?? 0) - (a.top ?? 0));
   return (
     <section className="mt-7">
       <h2 className="mb-3 font-semibold">Việc cần làm</h2>
@@ -201,7 +310,7 @@ function Tasks({ tasks, money, operate }: { tasks: Awaited<ReturnType<typeof get
                 <span className="w-14 shrink-0 font-semibold">{i.room}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{i.name}</span>
-                  <span className={cn("block text-xs", i.urgent ? "font-semibold text-red-800" : "text-muted-foreground")}>{i.label}</span>
+                  <span className={cn("block text-xs", i.urgent ? "font-semibold text-red-800" : i.warn ? "font-semibold text-orange-800" : "text-muted-foreground")}>{i.label}</span>
                 </span>
               </TaskLink>
             </li>

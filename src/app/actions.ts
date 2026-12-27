@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { formatKey, ensureKey, parseKey } from "@/lib/backup/key";
 import { createBackup, restoreBackup } from "@/lib/backup/service";
 import { AppError } from "@/lib/errors";
+import { BOOKING_SOURCE } from "@/lib/labels";
 import { assertCan } from "@/lib/permissions";
 import * as auth from "@/server/auth";
 import {
@@ -99,6 +100,8 @@ export async function saveSettingsAction(_: ActionState, data: FormData) {
         maxNights: data.get(`oddMonthTiers.${i}.maxNights`),
         percent: data.get(`oddMonthTiers.${i}.percent`),
       })),
+      codePrefixes: Object.fromEntries(Object.keys(BOOKING_SOURCE).map((k) => [k, text(data, `codePrefixes.${k}`)])),
+      permitRemindDays: [0, 1, 2].map((i) => data.get(`permitRemindDays.${i}`)),
     });
     refresh();
     return { message: "Đã lưu cấu hình." };

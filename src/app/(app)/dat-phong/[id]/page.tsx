@@ -1,4 +1,3 @@
-import { TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,7 +6,6 @@ import {
   cancelBookingAction,
   changeDatesAction,
   changePricesAction,
-  checkInAction,
   checkOutAction,
   moveRoomAction,
   removeBookingGuestAction,
@@ -22,17 +20,21 @@ import { GuestPicker } from "@/components/guest-picker";
 import { Section } from "@/components/section";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
-import { VisitorForm, VisitorRow } from "@/components/visitors";
+import { buttonVariants } from "@/components/ui/button";
+import { VisitorForm } from "@/components/visitor-form";
+import { VisitorRow } from "@/components/visitors";
+import { Warn } from "@/components/warn";
 import { countryName } from "@/lib/countries";
 import { daysBetween, formatDateTime, formatDay, formatLongDay, today } from "@/lib/dates";
 import { BOOKING_SOURCE, BOOKING_TYPE, CHANGE_TYPE, READING_KIND } from "@/lib/labels";
 import { formatAmount, formatReading, formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { permitConflict, permitLeft } from "@/lib/stay-permit";
+import { cn } from "@/lib/utils";
 import { checkTimes, getBooking, roomOptions } from "@/server/bookings";
 import { getMoney } from "@/server/money";
 import { requirePage } from "@/server/session";
-import { visitorsOf } from "@/server/visitors";
+import { knownVisitors, visitorsOf } from "@/server/visitors";
 
 export const metadata: Metadata = { title: "Booking" };
 
@@ -50,6 +52,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const rooms = operate && open ? await roomOptions(actor) : [];
   const money = operate ? await getMoney(actor, booking.id) : null;
   const visitors = operate ? await visitorsOf(actor, booking.id) : [];
+  const known = operate && booking.status === "CHECKED_IN" ? await knownVisitors(actor) : [];
   const nights = daysBetween(booking.checkInDate, booking.checkOutDate);
   return (
     <>
@@ -85,7 +88,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         <GuestsCard booking={booking} editable={operate && open} />
         <PriceCard booking={booking} editable={operate && open} />
         {money && open && <ChangesCard booking={booking} rooms={rooms} money={money} />}
-        {(visitors.length > 0 || (operate && booking.status === "CHECKED_IN")) && <VisitorsCard booking={booking} visitors={visitors} />}
+        {(visitors.length > 0 || (operate && booking.status === "CHECKED_IN")) && <VisitorsCard booking={booking} visitors={visitors} known={known} />}
         {operate && <InfoCard booking={booking} />}
         <HistoryCard booking={booking} />
       </div>
@@ -143,31 +146,15 @@ function Readings({ prefix = "", title, allowReplaced }: { prefix?: string; titl
 }
 
 function CheckInCard({ booking }: { booking: Booking }) {
-  const t = today();
-  const dirty = booking.room.cleanStatus === "DIRTY";
-  if (t < booking.checkInDate)
-    return (
-      <Section title="Nhận phòng">
-        <p className="text-sm text-muted-foreground">Mở vào {formatLongDay(booking.checkInDate)}. Nếu khách đến sớm hơn, hãy đổi ngày ở mục Thay đổi bên dưới.</p>
-      </Section>
-    );
-  const noPapers = booking.guests.filter((g) => !g.hasPhoto || !g.hasIdNumber);
+  const early = today() < booking.checkInDate;
   return (
-    <Section title="Nhận phòng" description="Thêm đủ người ở và giấy tờ trước. Nhận phòng xong, app mở màn hình khai báo lưu trú.">
-      {booking.checkInDate < t && <Warn>Khách trễ {daysBetween(booking.checkInDate, t)} ngày so với ngày nhận.</Warn>}
-      {noPapers.length > 0 && <Warn>Chưa đủ giấy tờ: {noPapers.map((g) => g.fullName).join(", ")}.</Warn>}
-      {booking.guests.length > booking.room.maxGuests && (
-        <Warn>
-          Phòng tối đa {booking.room.maxGuests} người, booking có {booking.guests.length} người.
-        </Warn>
-      )}
-      <ActionForm action={checkInAction} className="space-y-2">
-        <Ref booking={booking} />
-        {booking.type === "LONG_TERM" && <Readings title="Chỉ số điện nước lúc nhận phòng" allowReplaced />}
-        <TextField name="doorCode" label="Mã cửa" hint="Đổi mã mới cho mỗi lượt khách." defaultValue={booking.room.doorCode} maxLength={20} autoComplete="off" className="max-w-52" />
-        {dirty && <CheckField name="acceptDirty" label={`Phòng ${booking.room.roomNumber} chưa dọn xong, vẫn cho khách vào`} />}
-        <SubmitButton>Nhận phòng</SubmitButton>
-      </ActionForm>
+    <Section
+      title="Nhận phòng"
+      description={early ? `Khách hẹn ${formatLongDay(booking.checkInDate)}. Thêm người ở và giấy tờ trước được ở mục bên dưới.` : "Làm từng bước: người ở và giấy tờ, tiền, điện nước, mã cửa, rồi khai báo lưu trú."}
+    >
+      <Link href={`/dat-phong/${booking.id}/nhan-phong`} className={buttonVariants({ variant: early ? "outline" : "default" })}>
+        {early ? "Khách đến sớm" : "Bắt đầu nhận phòng"}
+      </Link>
     </Section>
   );
 }
@@ -203,15 +190,6 @@ function CheckOutCard({ booking, money }: { booking: Booking; money: Money }) {
         <SubmitButton>Trả phòng</SubmitButton>
       </ActionForm>
     </Section>
-  );
-}
-
-function Warn({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mb-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span>{children}</span>
-    </p>
   );
 }
 
@@ -429,7 +407,7 @@ function InfoCard({ booking }: { booking: Booking }) {
   );
 }
 
-function VisitorsCard({ booking, visitors }: { booking: Booking; visitors: Awaited<ReturnType<typeof visitorsOf>> }) {
+function VisitorsCard({ booking, visitors, known }: { booking: Booking; visitors: Awaited<ReturnType<typeof visitorsOf>>; known: Awaited<ReturnType<typeof knownVisitors>> }) {
   return (
     <Section title={`Người đến thăm (${visitors.length})`}>
       {visitors.length > 0 && (
@@ -442,7 +420,7 @@ function VisitorsCard({ booking, visitors }: { booking: Booking; visitors: Await
       {booking.status === "CHECKED_IN" && (
         <details>
           <summary className={summaryClass}>Ghi người đến thăm</summary>
-          <VisitorForm>
+          <VisitorForm known={known}>
             <input type="hidden" name="bookingId" value={booking.id} />
           </VisitorForm>
         </details>
@@ -485,6 +463,19 @@ function HistoryCard({ booking }: { booking: Booking }) {
             {booking.readings.map((r) => (
               <li key={r.id}>
                 {formatDay(r.readDate)} · {r.room.roomNumber} · {READING_KIND[r.kind]}: điện {r.electric === null ? "không ghi" : formatReading(r.electric)}, nước {r.water === null ? "không ghi" : formatReading(r.water)}
+                {(
+                  [
+                    [r.hasElectricPhoto, "dien", "Ảnh đồng hồ điện"],
+                    [r.hasWaterPhoto, "nuoc", "Ảnh đồng hồ nước"],
+                  ] as const
+                ).map(
+                  ([has, kind, label]) =>
+                    has && (
+                      <a key={kind} href={`/api/dong-ho/${r.id}/${kind}`} target="_blank" rel="noreferrer" className={cn(linkClass, "ml-2")}>
+                        {label}
+                      </a>
+                    ),
+                )}
               </li>
             ))}
           </ul>

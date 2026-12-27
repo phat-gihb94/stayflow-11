@@ -1,36 +1,43 @@
 "use client";
 
-import { BedDouble, BrushCleaning, CalendarDays, ChartColumn, DatabaseBackup, DoorOpen, FileCheck, HandCoins, IdCard, LayoutGrid, Menu, NotebookPen, Receipt, ScrollText, Settings, UserCog, Users, Wrench } from "lucide-react";
+import { BedDouble, BrushCleaning, CalendarDays, ChartColumn, DoorOpen, FileCheck, HandCoins, LayoutGrid, Menu, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-const ITEMS = [
+type Item = {
+  href: string;
+  label: string;
+  /** Tên ngắn cho thanh dưới của điện thoại. */
+  short?: string;
+  icon: typeof LayoutGrid;
+  permission: "view" | "operate" | "settings";
+  /** Địa chỉ của các tab khác cùng nằm trong mục này. */
+  also?: string[];
+};
+
+/** Bốn mục đầu nằm sẵn ở thanh dưới của điện thoại. */
+const ITEMS: Item[] = [
   { href: "/", label: "Tổng quan", icon: LayoutGrid, permission: "view" },
   { href: "/lich", label: "Lịch phòng", icon: CalendarDays, permission: "view" },
   { href: "/dat-phong", label: "Đặt phòng", icon: BedDouble, permission: "view" },
-  { href: "/don-phong", label: "Dọn phòng", icon: BrushCleaning, permission: "operate" },
-  { href: "/thu-tien", label: "Thu tiền", icon: HandCoins, permission: "operate" },
+  { href: "/don-phong", label: "Dọn phòng & bảo trì", short: "Dọn & sửa", icon: BrushCleaning, permission: "operate", also: ["/bao-tri"] },
   { href: "/khach", label: "Khách", icon: Users, permission: "operate" },
-  { href: "/khai-bao", label: "Khai báo", icon: FileCheck, permission: "operate" },
-  { href: "/khach/tam-tru", label: "Hạn tạm trú", icon: IdCard, permission: "operate" },
-  { href: "/khach/tham", label: "Người đến thăm", icon: NotebookPen, permission: "operate" },
-  { href: "/chi-phi", label: "Chi phí", icon: Receipt, permission: "operate" },
-  { href: "/bao-tri", label: "Bảo trì", icon: Wrench, permission: "operate" },
+  { href: "/khai-bao", label: "Khai báo & tạm trú", icon: FileCheck, permission: "operate", also: ["/khach/tam-tru"] },
+  { href: "/thu-tien", label: "Thu chi", icon: HandCoins, permission: "operate", also: ["/chi-phi"] },
   { href: "/bao-cao", label: "Báo cáo", icon: ChartColumn, permission: "view" },
   { href: "/phong", label: "Phòng và giá", icon: DoorOpen, permission: "operate" },
-  { href: "/cau-hinh", label: "Cấu hình", icon: Settings, permission: "settings" },
-  { href: "/tai-khoan", label: "Tài khoản", icon: UserCog, permission: "users" },
-  { href: "/sao-luu", label: "Sao lưu", icon: DatabaseBackup, permission: "backup" },
-  { href: "/nhat-ky", label: "Nhật ký", icon: ScrollText, permission: "audit" },
-] as const;
+  { href: "/cau-hinh", label: "Cài đặt", icon: Settings, permission: "settings", also: ["/tai-khoan", "/sao-luu", "/nhat-ky"] },
+];
 
-export type NavPermission = (typeof ITEMS)[number]["permission"];
+export type NavPermission = Item["permission"];
 const BOTTOM = 4;
-const under = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
-/** Mục khớp dài nhất: ở /khach/tham thì chỉ sáng "Người đến thăm", không sáng "Khách". */
-const isActive = (pathname: string, href: string) => under(pathname, href) && !ITEMS.some((i) => i.href.length > href.length && under(pathname, i.href));
+const PATHS = ITEMS.flatMap((i) => [i.href, ...(i.also ?? [])].map((path) => ({ path, href: i.href })));
+const under = (pathname: string, path: string) => (path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`));
+/** Địa chỉ khớp dài nhất: ở /khach/tam-tru thì sáng "Khai báo & tạm trú", không sáng "Khách". */
+const activeHref = (pathname: string) => PATHS.filter((p) => under(pathname, p.path)).sort((a, b) => b.path.length - a.path.length)[0]?.href;
+const isActive = (pathname: string, href: string) => activeHref(pathname) === href;
 const bottomClass = "flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium";
 
 export function Nav({ allowed, variant }: { allowed: NavPermission[]; variant: "side" | "bottom" }) {
@@ -45,7 +52,7 @@ export function Nav({ allowed, variant }: { allowed: NavPermission[]; variant: "
   );
 }
 
-type Items = readonly (typeof ITEMS)[number][];
+type Items = readonly Item[];
 
 function SideLinks({ items, pathname, onNavigate }: { items: Items; pathname: string; onNavigate?: () => void }) {
   return items.map(({ href, label, icon: Icon }) => {
@@ -84,7 +91,7 @@ function BottomNav({ items, pathname }: { items: Items; pathname: string }) {
         </>
       )}
       <nav aria-label="Chính" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)]">
-        {main.map(({ href, label, icon: Icon }) => {
+        {main.map(({ href, label, short, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
             <Link
@@ -95,7 +102,7 @@ function BottomNav({ items, pathname }: { items: Items; pathname: string }) {
               className={cn(bottomClass, active ? "text-primary" : "text-muted-foreground")}
             >
               <Icon className="size-5 shrink-0" aria-hidden />
-              <span className="truncate">{label}</span>
+              <span className="truncate">{short ?? label}</span>
             </Link>
           );
         })}

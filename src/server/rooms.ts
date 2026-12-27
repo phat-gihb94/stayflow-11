@@ -8,12 +8,40 @@ import { groupRates } from "@/lib/pricing";
 import { parse, STALE, zDay, zId, zMoney, zText, zVersion } from "@/lib/validate";
 import { audit } from "./audit";
 import { assertRoomFree } from "./occupancy";
+import { payingPrice, tonightPricer } from "./room-prices";
 
 export async function listRooms(actor: Actor) {
   assertCan(actor, "sensitive");
   return db.room.findMany({
     orderBy: { roomNumber: "asc" },
     include: { blocks: { where: { endDate: { gt: today() } }, orderBy: { startDate: "asc" } } },
+  });
+}
+
+/** Ngôi nhà ở trang Phòng và giá: giá đêm nay và giá khách đang trả của từng phòng. */
+export async function getRoomBoard(actor: Actor, day = today()) {
+  assertCan(actor, "operate");
+  const [rooms, tonight, stays] = await Promise.all([
+    listRooms(actor),
+    tonightPricer(day),
+    db.booking.findMany({
+      where: { status: "CHECKED_IN" },
+      select: { id: true, roomId: true, type: true, monthlyPrice: true, checkOutDate: true, primaryGuest: { select: { fullName: true } }, nights: { orderBy: { date: "asc" }, select: { date: true, price: true } } },
+    }),
+  ]);
+  return rooms.map((room) => {
+    const stay = stays.find((s) => s.roomId === room.id);
+    return {
+      ...room,
+      tonight: tonight(room),
+      block: room.blocks.find((b) => b.startDate <= day) ?? null,
+      stay: stay && {
+        bookingId: stay.id,
+        guestName: stay.primaryGuest.fullName,
+        checkOutDate: stay.checkOutDate,
+        paying: payingPrice(stay, day),
+      },
+    };
   });
 }
 
@@ -105,6 +133,7 @@ export async function listCleaning(actor: Actor) {
       id: true,
       roomNumber: true,
       cleanStatus: true,
+      maintenances: { where: { status: "PENDING", OR: [{ nextDueDate: null }, { nextDueDate: { lte: t } }] }, orderBy: { id: "asc" }, select: { id: true, equipment: true, nextDueDate: true } },
       cleaningLogs: { orderBy: { cleanedAt: "desc" }, take: 1, select: { cleanedAt: true, user: { select: { fullName: true } } } },
       bookings: {
         where: { OR: [{ status: "CHECKED_IN" }, { status: "CONFIRMED", checkInDate: { lte: t } }] },

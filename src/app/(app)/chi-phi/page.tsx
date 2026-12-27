@@ -3,6 +3,7 @@ import { deleteExpenseAction, saveExpenseAction } from "@/app/ops-actions";
 import { ActionForm, MoneyField, SelectField, SubmitButton, TextField } from "@/components/action-form";
 import { MonthNav } from "@/components/month-nav";
 import { PageHeader } from "@/components/page-header";
+import { MoneyTabs } from "@/components/section-tabs";
 import { Section } from "@/components/section";
 import { formatDay, today } from "@/lib/dates";
 import { EXPENSE_CATEGORY } from "@/lib/labels";
@@ -25,7 +26,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const [rows, rooms] = await Promise.all([listExpenses(actor, month), roomOptions(actor)]);
   return (
     <>
-      <PageHeader title="Chi phí" />
+      <PageHeader title="Thu chi" />
+      <MoneyTabs active="chi-phi" />
       <Section title="Ghi khoản chi">
         <ExpenseForm rooms={rooms} />
       </Section>

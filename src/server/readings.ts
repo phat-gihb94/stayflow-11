@@ -2,6 +2,7 @@ import { z } from "zod";
 import { formatDay, today } from "@/lib/dates";
 import { db, type Tx } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { readStored } from "@/lib/files";
 import { formatReading } from "@/lib/money";
 import { assertCan, type Actor } from "@/lib/permissions";
 import { parse, zCheck, zId, zReading } from "@/lib/validate";
@@ -54,7 +55,7 @@ const tooSmall = (last: { value: number; date: string }) => `Lần trước là 
 const readingSchema = z.object({ electric: zReading, water: zReading, meterReplaced: zCheck });
 
 /** Chỉ số lúc nhận phòng, trả phòng hoặc chuyển phòng. */
-export async function saveReading(tx: Tx, raw: unknown, at: { roomId: number; bookingId: number; kind: "MOVE_IN" | "MOVE_OUT"; prefix?: string }) {
+export async function saveReading(tx: Tx, raw: unknown, at: { roomId: number; bookingId: number; kind: "MOVE_IN" | "MOVE_OUT"; prefix?: string; photos?: Partial<Record<Utility, string>> }) {
   const prefix = at.prefix ?? "";
   const source = raw as Record<string, unknown>;
   const picked = { electric: source[`${prefix}electric`], water: source[`${prefix}water`], meterReplaced: source[`${prefix}meterReplaced`] };
@@ -68,7 +69,14 @@ export async function saveReading(tx: Tx, raw: unknown, at: { roomId: number; bo
     if (last && values[utility] < last.value && !(meterReplaced && at.kind === "MOVE_IN"))
       throw new AppError("Chỉ số nhỏ hơn lần ghi trước.", { [`${prefix}${utility}`]: tooSmall(last) });
   }
-  await tx.utilityReading.create({ data: { roomId: at.roomId, bookingId: at.bookingId, kind: at.kind, readDate: today(), ...values } });
+  await tx.utilityReading.create({ data: { roomId: at.roomId, bookingId: at.bookingId, kind: at.kind, readDate: today(), ...values, photoPath: at.photos?.electric, waterPhotoPath: at.photos?.water } });
+}
+
+export async function readMeterPhoto(actor: Actor, id: number, utility: Utility) {
+  assertCan(actor, "sensitive");
+  const r = await db.utilityReading.findUnique({ where: { id }, select: { photoPath: true, waterPhotoPath: true } });
+  const file = utility === "electric" ? r?.photoPath : r?.waterPhotoPath;
+  return file ? readStored(file) : null;
 }
 
 const JUMP: Record<Utility, number> = { electric: 50, water: 5 };

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { SettingsTabs } from "@/components/section-tabs";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/dates";
 import { listAudit } from "@/server/audit";
@@ -14,7 +15,8 @@ export default async function AuditPage({ searchParams }: PageProps<"/nhat-ky">)
   const { entries, nextBefore } = await listAudit(actor, before);
   return (
     <>
-      <PageHeader title="Nhật ký">Ai đã làm gì, lúc nào. Không ai sửa hay xóa được từ trong app.</PageHeader>
+      <PageHeader title="Cài đặt">Ai đã làm gì, lúc nào. Không ai sửa hay xóa được từ trong app.</PageHeader>
+      <SettingsTabs actor={actor} active="nhat-ky" />
       <ul className="divide-y rounded-xl border bg-card">
         {entries.map((e) => (
           <li key={e.id} className="px-4 py-2.5 text-sm">

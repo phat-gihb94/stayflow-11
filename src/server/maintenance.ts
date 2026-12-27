@@ -67,6 +67,17 @@ export async function listMaintenance(actor: Actor) {
   return { pending, done: done.map(({ expenses, ...m }) => ({ ...m, cost: expenses.reduce((sum, e) => sum + e.amount, 0) })) };
 }
 
+/** Số việc đang chờ của ba tab trong mục Dọn phòng và bảo trì. */
+export async function careCounts(actor: Actor, day = today()) {
+  assertCan(actor, "operate");
+  const [dirty, jobs, lost] = await Promise.all([
+    db.room.count({ where: { cleanStatus: "DIRTY" } }),
+    db.maintenance.count({ where: { status: "PENDING", OR: [{ nextDueDate: null }, { nextDueDate: { lte: day } }] } }),
+    db.lostItem.count({ where: { returnedAt: null } }),
+  ]);
+  return { dirty, jobs, lost };
+}
+
 export async function dueMaintenance(actor: Actor, day = today()) {
   assertCan(actor, "view");
   return db.maintenance.findMany({

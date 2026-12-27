@@ -3,6 +3,7 @@ import Link from "next/link";
 import { backupNowAction, saveBackupDirAction, showKeyAction } from "@/app/actions";
 import { ActionForm, PasswordField, SubmitButton, TextField } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
+import { SettingsTabs } from "@/components/section-tabs";
 import { Section } from "@/components/section";
 import { listBackups, readStatus, type BackupInfo } from "@/lib/backup/service";
 import { formatDateTime } from "@/lib/dates";
@@ -15,16 +16,18 @@ export const metadata: Metadata = { title: "Sao lưu" };
 const size = (n: number) => (n < 1_048_576 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1_048_576).toFixed(1).replace(".", ",")} MB`);
 
 export default async function BackupPage() {
-  const { backupRemoteDir } = await getSettings(await requirePage("backup"));
+  const actor = await requirePage("backup");
+  const { backupRemoteDir } = await getSettings(actor);
   const status = readStatus();
   const last = status.lastSuccessAt ? new Date(status.lastSuccessAt) : null;
   const stale = !last || new Date().getTime() - last.getTime() > 2 * 86_400_000;
   const problem = status.lastError ?? (stale ? "Đã quá 2 ngày chưa có bản sao lưu mới." : null);
   return (
     <>
-      <PageHeader title="Sao lưu">
+      <PageHeader title="Cài đặt">
         Tự động khoảng 15 phút sau lần sửa gần nhất và mỗi ngày một bản. Dữ liệu được mã hóa trước khi rời máy này.
       </PageHeader>
+      <SettingsTabs actor={actor} active="sao-luu" />
       <div className="space-y-5">
         <div className={cn("rounded-xl border p-4", problem ? "border-red-300 bg-red-50" : "border-emerald-300 bg-emerald-50")}>
           <p className="font-semibold">{last ? `Bản gần nhất: ${formatDateTime(last)}` : "Chưa có bản sao lưu nào"}</p>

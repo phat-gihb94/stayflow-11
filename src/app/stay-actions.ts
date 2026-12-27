@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isForeign } from "@/lib/declaration";
 import { AppError } from "@/lib/errors";
-import { MAX_UPLOAD_MB } from "@/lib/files";
 import type { Actor } from "@/lib/permissions";
+import { upload, uploadPapers } from "@/lib/upload";
 import * as bookings from "@/server/bookings";
 import * as declarations from "@/server/declarations";
 import * as guests from "@/server/guests";
+import * as permits from "@/server/permits";
 import * as rooms from "@/server/rooms";
 import { getActor, runAction, toFailure, type ActionState } from "@/server/session";
 
@@ -29,13 +30,6 @@ function fields(data: FormData) {
     else rest[k] = v;
   }
   return { ...rest, prices };
-}
-
-async function upload(data: FormData, name: string) {
-  const file = data.get(name);
-  if (!(file instanceof File) || file.size === 0) return undefined;
-  if (file.size > MAX_UPLOAD_MB * 1_048_576) throw new AppError("File quá lớn.", { [name]: `Tối đa ${MAX_UPLOAD_MB} MB.` });
-  return Buffer.from(await file.arrayBuffer());
 }
 
 // ───────────── Tra cứu khi điền form ─────────────
@@ -97,10 +91,15 @@ export async function checkOutAction(_: ActionState, data: FormData) {
   return run("Đã trả phòng.", (a) => bookings.checkOut(a, fields(data)));
 }
 
+/** Khách đến sớm: dời ngày rồi vào thẳng các bước nhận phòng. */
+export async function arriveEarlyAction(_: ActionState, data: FormData) {
+  return run("Đã đổi ngày nhận phòng thành hôm nay.", (a) => bookings.arriveEarly(a, fields(data)));
+}
+
 /** Nhận phòng xong thì sang thẳng màn hình khai báo lưu trú. */
 export async function checkInAction(_: ActionState, data: FormData) {
   return runAction(async (actor) => {
-    await bookings.checkIn(actor, fields(data));
+    await bookings.checkIn(actor, fields(data), { electric: await upload(data, "electricPhoto"), water: await upload(data, "waterPhoto") });
     refresh();
     const booking = await bookings.getBooking(actor, Number(data.get("id")));
     const kind = booking?.guests.some((g) => isForeign(g.nationality)) ? "nuoc-ngoai" : "viet-nam";
@@ -128,9 +127,7 @@ export async function updateGuestAction(_: ActionState, data: FormData) {
   return run("Đã lưu thông tin khách.", (a) => guests.updateGuest(a, fields(data)));
 }
 export async function savePhotosAction(_: ActionState, data: FormData) {
-  return run("Đã lưu ảnh.", async (a) =>
-    guests.savePhotos(a, Number(data.get("id")), { front: await upload(data, "front"), back: await upload(data, "back") }),
-  );
+  return run("Đã lưu ảnh.", async (a) => guests.savePhotos(a, Number(data.get("id")), await uploadPapers(data)));
 }
 export type Papers = { ok: true; data: Awaited<ReturnType<typeof guests.readGuestPapers>> } | { ok: false; message: string };
 
@@ -149,8 +146,15 @@ export async function deletePhotosAction(_: ActionState, data: FormData) {
 export async function markDeclaredAction(_: ActionState, data: FormData) {
   return run("Đã đánh dấu khai báo.", (a) => declarations.markDeclared(a, Number(data.get("id")), String(data.get("declarationRef") ?? "")));
 }
+export async function markManyDeclaredAction(_: ActionState, data: FormData) {
+  return run("Đã đánh dấu khai báo.", (a) => declarations.markManyDeclared(a, data.getAll("id").map(Number)));
+}
 export async function unmarkDeclaredAction(_: ActionState, data: FormData) {
   return run("Đã bỏ đánh dấu.", (a) => declarations.unmarkDeclared(a, Number(data.get("id"))));
+}
+
+export async function markRemindedAction(_: ActionState, data: FormData) {
+  return run("Đã ghi là đã nhắc.", (a) => permits.markReminded(a, Number(data.get("id"))));
 }
 
 // ───────────── Phòng, giá, dọn phòng ─────────────

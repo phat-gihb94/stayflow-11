@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { assertCan, type Actor } from "@/lib/permissions";
 import type { OddMonthTier } from "@/lib/rent";
+import { BOOKING_SOURCE } from "@/lib/labels";
+import { parseRemindDays } from "@/lib/stay-permit";
 import { parse, zMoney } from "@/lib/validate";
 import { audit } from "./audit";
 
@@ -37,6 +39,26 @@ const tiersSchema = z
     });
   });
 
+export const DEFAULT_PREFIX = "SF";
+export type CodePrefixes = Partial<Record<keyof typeof BOOKING_SOURCE, string>>;
+const zPrefix = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .transform((v) => v || DEFAULT_PREFIX)
+  .refine((v) => /^[A-Z]{2,4}$/.test(v), "Từ 2 đến 4 chữ cái không dấu.")
+  // db:clear-sample xóa mọi booking có mã bắt đầu bằng MAU-.
+  .refine((v) => v !== "MAU", "MAU dành cho dữ liệu mẫu.");
+
+const remindSchema = z
+  .array(z.coerce.number("Nhập số ngày.").int("Nhập số nguyên.").min(1, "Từ 1 ngày.").max(90, "Tối đa 90 ngày."))
+  .length(3)
+  .superRefine((days, ctx) =>
+    days.forEach((d, i) => {
+      if (i > 0 && d >= days[i - 1]) ctx.addIssue({ code: "custom", path: [i], message: "Phải nhỏ hơn mốc trước." });
+    }),
+  );
+
 const schema = z
   .object({
     version: z.coerce.number().int(),
@@ -55,6 +77,8 @@ const schema = z
     electricUnitPrice: optionalPrice,
     waterUnitPrice: optionalPrice,
     idPhotoRetentionMonths: z.coerce.number("Nhập số tháng.").int("Nhập số nguyên.").min(1, "Từ 1 tháng.").max(120),
+    codePrefixes: z.object(Object.fromEntries(Object.keys(BOOKING_SOURCE).map((k) => [k, zPrefix.default(DEFAULT_PREFIX)])) as Record<keyof typeof BOOKING_SOURCE, z.ZodDefault<typeof zPrefix>>).optional(),
+    permitRemindDays: remindSchema.optional(),
     taxThreshold: zMoney.refine((v) => v >= 1_000_000, "Hãy nhập ngưỡng doanh thu cả năm."),
   })
   .superRefine((s, ctx) => {
@@ -69,6 +93,8 @@ export const getSettingRow = () => db.setting.upsert({ where: { id: 1 }, create:
 
 export const tiersOf = (row: { oddMonthTiers: string }) => JSON.parse(row.oddMonthTiers) as OddMonthTier[];
 
+export const prefixesOf = (row: { codePrefixes: string }) => JSON.parse(row.codePrefixes) as CodePrefixes;
+
 export async function getSettings(actor: Actor) {
   assertCan(actor, "settings");
   const row = await getSettingRow();
@@ -76,17 +102,21 @@ export async function getSettings(actor: Actor) {
     ...row,
     weekendDays: row.weekendDays ? row.weekendDays.split(",").map(Number) : [],
     oddMonthTiers: tiersOf(row),
+    codePrefixes: prefixesOf(row),
+    permitRemindDays: parseRemindDays(row.permitRemindDays),
   };
 }
 
 export async function saveSettings(actor: Actor, raw: unknown) {
   assertCan(actor, "settings");
-  const { version, weekendDays, oddMonthTiers, ...rest } = parse(schema, raw);
+  const { version, weekendDays, oddMonthTiers, codePrefixes, permitRemindDays, ...rest } = parse(schema, raw);
   const data = {
     ...rest,
     bankName: BANKS[rest.bankBin] ?? "",
     weekendDays: [...new Set(weekendDays)].sort().join(","),
     oddMonthTiers: JSON.stringify(oddMonthTiers),
+    ...(codePrefixes && { codePrefixes: JSON.stringify(codePrefixes) }),
+    ...(permitRemindDays && { permitRemindDays: permitRemindDays.join(",") }),
   };
   await db.$transaction(async (tx) => {
     const before = await tx.setting.findUnique({ where: { id: 1 } });

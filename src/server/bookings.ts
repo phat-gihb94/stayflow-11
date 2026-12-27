@@ -2,14 +2,14 @@ import { z } from "zod";
 import { addDays, addMonths, daysBetween, eachDay, formatDay, today } from "@/lib/dates";
 import { db, type Tx } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { readStored, removeStored, storePdf } from "@/lib/files";
+import { readStored, removeStored, storePdf, withPhotos } from "@/lib/files";
 import { BOOKING_SOURCE, BOOKING_STATUS } from "@/lib/labels";
 import { formatVnd } from "@/lib/money";
 import { assertCan, can, type Actor } from "@/lib/permissions";
 import { nightlyPrices } from "@/lib/pricing";
 import { fold } from "@/lib/text";
 import { parse, STALE, zCheck, zDay, zId, zMoney, zText, zVersion } from "@/lib/validate";
-import type { BookingStatus } from "@/generated/prisma/client";
+import type { BookingStatus, Prisma } from "@/generated/prisma/client";
 import { audit } from "./audit";
 import { createGuestIn } from "./guests";
 import { createFirstInvoice, voidInvoicesIn } from "./invoices";
@@ -17,7 +17,7 @@ import { bookingBalance, closeMoneyOnCancel } from "./money";
 import { assertRoomFree, findConflict } from "./occupancy";
 import { saveReading } from "./readings";
 import { setDoorCode } from "./rooms";
-import { getSettingRow } from "./settings";
+import { DEFAULT_PREFIX, getSettingRow, prefixesOf } from "./settings";
 
 const MAX_BACKDATE = 31;
 const MAX_SHORT_NIGHTS = 90;
@@ -46,9 +46,11 @@ async function pricesFor(tx: Pick<Tx, "room" | "roomRate" | "setting">, roomId: 
   return { room, nights: nightlyPrices({ from, to, room, rates, weekendDays }) };
 }
 
-async function nextCode(tx: Tx) {
+/** Chữ đầu theo nguồn khách (Cấu hình), rồi năm tháng và số thứ tự: AG2612-003. */
+async function nextCode(tx: Tx, source: z.infer<typeof zSource>) {
   const t = today();
-  const prefix = `SF${t.slice(2, 4)}${t.slice(5, 7)}-`;
+  const setting = await tx.setting.findUnique({ where: { id: 1 }, select: { codePrefixes: true } });
+  const prefix = `${(setting && prefixesOf(setting)[source]) || DEFAULT_PREFIX}${t.slice(2, 4)}${t.slice(5, 7)}-`;
   const last = await tx.booking.findFirst({ where: { code: { startsWith: prefix } }, orderBy: { code: "desc" }, select: { code: true } });
   return `${prefix}${String(last ? Number(last.code.slice(prefix.length)) + 1 : 1).padStart(3, "0")}`;
 }
@@ -133,7 +135,7 @@ export async function createBooking(actor: Actor, raw: unknown) {
     const { room, nights } = await pricesFor(tx, input.roomId, from, long ? addDays(from, 1) : to);
     const booking = await tx.booking.create({
       data: {
-        code: await nextCode(tx),
+        code: await nextCode(tx, input.source),
         roomId: room.id,
         primaryGuestId: guestId,
         type,
@@ -367,32 +369,34 @@ function assertClean(room: { cleanStatus: string; roomNumber: string }, accepted
     throw new AppError(`Phòng ${room.roomNumber} chưa dọn xong. Tick vào ô đồng ý nếu vẫn muốn cho khách vào.`, { acceptDirty: "Cần xác nhận." });
 }
 
-export async function checkIn(actor: Actor, raw: unknown) {
+export async function checkIn(actor: Actor, raw: unknown, meters: { electric?: Buffer; water?: Buffer } = {}) {
   assertCan(actor, "operate");
-  const input = parse(z.object({ ...ref, doorCode: zText(20), acceptDirty: zCheck }), raw);
-  await db.$transaction(async (tx) => {
-    const b = await claim(tx, input, ["CONFIRMED"]);
-    const t = today();
-    if (t < b.checkInDate) throw new AppError(`Chưa tới ngày nhận phòng (${formatDay(b.checkInDate)}). Nếu khách đến sớm, hãy đổi ngày trước.`);
-    if (t >= b.checkOutDate) throw new AppError("Đã qua ngày trả phòng. Hãy đổi ngày trước khi nhận phòng.");
-    await assertNobodyInside(tx, b.room);
-    await assertRoomFree(tx, { roomId: b.roomId, from: t, to: addDays(t, 1), exceptBookingId: b.id });
-    assertClean(b.room, input.acceptDirty);
-    if (b.type === "LONG_TERM") await saveReading(tx, raw, { roomId: b.roomId, bookingId: b.id, kind: "MOVE_IN" });
-    if (input.doorCode && input.doorCode !== b.room.doorCode) await setDoorCode(tx, b.roomId, input.doorCode);
-    const now = new Date();
-    await tx.booking.update({ where: { id: b.id }, data: { status: "CHECKED_IN", actualCheckInAt: now } });
-    await tx.bookingGuest.updateMany({ where: { bookingId: b.id, arrivedAt: null }, data: { arrivedAt: now } });
-    await audit(tx, actor, { action: "CHECK_IN", entity: "Booking", entityId: b.id, summary: `Nhận phòng ${nameOf(b)}` });
-    if (b.type === "LONG_TERM") await createFirstInvoice(tx, actor, b.id);
-  });
+  const input = parse(z.object({ ...ref, doorCode: zText(20), acceptDirty: zCheck, notes: z.string().trim().max(2000, "Tối đa 2000 ký tự.").optional() }), raw);
+  await withPhotos("meters", meters, (photos) =>
+    db.$transaction(async (tx) => {
+      const b = await claim(tx, input, ["CONFIRMED"]);
+      const t = today();
+      if (t < b.checkInDate) throw new AppError(`Chưa tới ngày nhận phòng (${formatDay(b.checkInDate)}). Nếu khách đến sớm, hãy đổi ngày trước.`);
+      if (t >= b.checkOutDate) throw new AppError("Đã qua ngày trả phòng. Hãy đổi ngày trước khi nhận phòng.");
+      await assertNobodyInside(tx, b.room);
+      await assertRoomFree(tx, { roomId: b.roomId, from: t, to: addDays(t, 1), exceptBookingId: b.id });
+      assertClean(b.room, input.acceptDirty);
+      if (b.type === "LONG_TERM") await saveReading(tx, raw, { roomId: b.roomId, bookingId: b.id, kind: "MOVE_IN", photos });
+      if (input.doorCode && input.doorCode !== b.room.doorCode) await setDoorCode(tx, b.roomId, input.doorCode);
+      const now = new Date();
+      await tx.booking.update({ where: { id: b.id }, data: { status: "CHECKED_IN", actualCheckInAt: now, notes: input.notes } });
+      await tx.bookingGuest.updateMany({ where: { bookingId: b.id, arrivedAt: null }, data: { arrivedAt: now } });
+      await audit(tx, actor, { action: "CHECK_IN", entity: "Booking", entityId: b.id, summary: `Nhận phòng ${nameOf(b)}` });
+      if (b.type === "LONG_TERM") await createFirstInvoice(tx, actor, b.id);
+    }),
+  );
 }
 
 /** Bấm nhầm nhận phòng: quay lại "Đã đặt", chỉ khi chưa khai báo và chưa phát sinh gì. */
 export async function undoCheckIn(actor: Actor, raw: unknown) {
   assertCan(actor, "operate");
   const input = parse(z.object(ref), raw);
-  await db.$transaction(async (tx) => {
+  const photos = await db.$transaction(async (tx) => {
     const b = await claim(tx, input, ["CHECKED_IN"]);
     const where = { bookingId: b.id };
     const [declared, invoices, moved, readings] = await Promise.all([
@@ -404,11 +408,14 @@ export async function undoCheckIn(actor: Actor, raw: unknown) {
     if (declared || moved || readings || invoices.some((i) => i.payments.length))
       throw new AppError("Đã khai báo khách, thu tiền theo phiếu, ghi chỉ số hoặc chuyển phòng nên không hoàn tác được. Hãy dùng Trả phòng.");
     await voidInvoicesIn(tx, actor, invoices.map((i) => i.id), "Hoàn tác nhận phòng");
+    const taken = await tx.utilityReading.findMany({ where: { ...where, kind: "MOVE_IN" }, select: { photoPath: true, waterPhotoPath: true } });
     await tx.utilityReading.deleteMany({ where: { ...where, kind: "MOVE_IN" } });
     await tx.bookingGuest.updateMany({ where, data: { arrivedAt: null, leftAt: null } });
     await tx.booking.update({ where: { id: b.id }, data: { status: "CONFIRMED", actualCheckInAt: null } });
     await audit(tx, actor, { action: "UNDO_CHECK_IN", entity: "Booking", entityId: b.id, summary: `Hoàn tác nhận phòng ${nameOf(b)}` });
+    return taken.flatMap((r) => [r.photoPath, r.waterPhotoPath]);
   });
+  photos.forEach(removeStored);
 }
 
 export async function checkOut(actor: Actor, raw: unknown) {
@@ -502,7 +509,7 @@ export async function getBooking(actor: Actor, id: number) {
     externalId: full ? externalId : null,
     hasContract: full && !!contractPath,
     changes: changes.map((c) => ({ ...c, notes: full ? c.notes : "" })),
-    readings: full ? readings : [],
+    readings: full ? readings.map(({ photoPath, waterPhotoPath, ...r }) => ({ ...r, hasElectricPhoto: !!photoPath, hasWaterPhoto: !!waterPhotoPath })) : [],
     total: b.nights.reduce((sum, n) => sum + n.price, 0),
     room: {
       id: room.id,
@@ -528,32 +535,60 @@ export async function getBooking(actor: Actor, id: number) {
   };
 }
 
-export type BookingFilter = "sap-den" | "dang-o" | "da-xong" | "tat-ca";
+export type BookingFilter = "nhan-phong" | "sap-den" | "dang-o" | "lich-su" | "tat-ca";
 
-export async function listBookings(actor: Actor, filter: BookingFilter, q = "") {
+const ENDED: BookingStatus[] = ["CHECKED_OUT", "CANCELLED", "NO_SHOW"];
+
+export async function listBookings(actor: Actor, filter: BookingFilter, q = "", result?: BookingStatus) {
   assertCan(actor, "view");
-  const status: Record<BookingFilter, BookingStatus[]> = {
-    "sap-den": ["CONFIRMED"],
-    "dang-o": ["CHECKED_IN"],
-    "da-xong": ["CHECKED_OUT", "CANCELLED", "NO_SHOW"],
-    "tat-ca": ["CONFIRMED", "CHECKED_IN", "CHECKED_OUT", "CANCELLED", "NO_SHOW"],
-  };
+  const t = today();
+  const where = {
+    "nhan-phong": { status: "CONFIRMED", checkInDate: { lte: t } },
+    "sap-den": { status: "CONFIRMED", checkInDate: { gt: t } },
+    "dang-o": { status: "CHECKED_IN" },
+    "lich-su": { status: { in: result && ENDED.includes(result) ? [result] : ENDED } },
+    "tat-ca": {},
+  } as const;
+  const soonest = filter === "nhan-phong" || filter === "sap-den";
   const rows = await db.booking.findMany({
-    where: { status: { in: status[filter] } },
-    orderBy: filter === "sap-den" ? [{ checkInDate: "asc" }, { id: "asc" }] : filter === "dang-o" ? [{ checkOutDate: "asc" }] : [{ checkInDate: "desc" }, { id: "desc" }],
+    where: where[filter] as Prisma.BookingWhereInput,
+    orderBy: soonest ? [{ checkInDate: "asc" }, { id: "asc" }] : filter === "dang-o" ? [{ checkOutDate: "asc" }] : [{ checkInDate: "desc" }, { id: "desc" }],
     select: {
       id: true,
       code: true,
       type: true,
+      source: true,
+      externalId: true,
       status: true,
       checkInDate: true,
       checkOutDate: true,
-      room: { select: { roomNumber: true } },
+      room: { select: { roomNumber: true, cleanStatus: true } },
       primaryGuest: { select: { fullName: true, nationality: true } },
+      _count: { select: { guests: true } },
     },
   });
   const key = fold(q);
-  return rows.filter((b) => !key || fold(`${b.code} ${b.primaryGuest.fullName} ${b.room.roomNumber}`).includes(key)).slice(0, 200);
+  const full = can(actor, "sensitive");
+  // Mã của OTA chỉ dùng để tìm, và chỉ với người được xem thông tin riêng.
+  return rows
+    .filter((b) => !key || fold(`${b.code} ${b.primaryGuest.fullName} ${b.room.roomNumber} ${(full && b.externalId) || ""}`).includes(key))
+    .slice(0, 200)
+    .map(({ externalId: _, _count, ...b }) => ({ ...b, people: _count.guests }));
+}
+
+/** Số khách đang chờ nhận phòng hôm nay, tính cả khách trễ hẹn. */
+export async function countWaiting(actor: Actor) {
+  assertCan(actor, "view");
+  return db.booking.count({ where: { status: "CONFIRMED", checkInDate: { lte: today() } } });
+}
+
+/** Khách đến trước ngày hẹn: dời ngày nhận về hôm nay, giữ ngày trả. */
+export async function arriveEarly(actor: Actor, raw: unknown) {
+  assertCan(actor, "operate");
+  const input = parse(z.object(ref), raw);
+  const b = await db.booking.findUnique({ where: { id: input.id }, select: { checkInDate: true, checkOutDate: true } });
+  if (!b || b.checkInDate <= today()) throw new AppError("Booking này đã tới ngày nhận phòng.");
+  await changeDates(actor, { ...input, checkInDate: today(), checkOutDate: b.checkOutDate });
 }
 
 export async function getTimeline(actor: Actor, from: string, days: number) {

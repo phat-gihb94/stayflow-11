@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/permissions";
+import { uploadPapers } from "@/lib/upload";
 import * as expenses from "@/server/expenses";
 import * as maintenance from "@/server/maintenance";
-import { runAction, type ActionState } from "@/server/session";
+import * as notes from "@/server/notes";
+import { getActor, runAction, toFailure, type ActionState } from "@/server/session";
 import * as visitors from "@/server/visitors";
 
 const run = (message: string, job: (actor: Actor) => Promise<unknown>) =>
@@ -38,8 +41,39 @@ export async function returnLostItemAction(_: ActionState, data: FormData) {
   return run("Đã trả đồ.", (a) => maintenance.returnLostItem(a, id(data)));
 }
 export async function addVisitorAction(_: ActionState, data: FormData) {
-  return run("Đã ghi người đến thăm.", (a) => visitors.addVisitor(a, all(data)));
+  return run("Đã ghi người đến thăm.", async (a) => visitors.addVisitor(a, all(data), await uploadPapers(data)));
+}
+export async function saveVisitorPhotosAction(_: ActionState, data: FormData) {
+  return run("Đã lưu ảnh.", async (a) => visitors.saveVisitorPhotos(a, id(data), await uploadPapers(data)));
+}
+export async function deleteVisitorPhotosAction(_: ActionState, data: FormData) {
+  return run("Đã xóa ảnh.", (a) => visitors.deleteVisitorPhotos(a, id(data)));
+}
+export type VisitorPapers = { ok: true; data: Awaited<ReturnType<typeof visitors.readVisitorPapers>> } | { ok: false; message: string };
+
+/** Đọc ảnh vừa chọn để điền sẵn. Chưa lưu ảnh cho tới khi bấm Ghi giờ vào. */
+export async function readVisitorPapersAction(data: FormData): Promise<VisitorPapers> {
+  try {
+    const actor = await getActor();
+    if (!actor) throw new AppError("Phiên đăng nhập đã hết. Hãy đăng nhập lại.");
+    return { ok: true, data: await visitors.readVisitorPapers(actor, await uploadPapers(data)) };
+  } catch (e) {
+    return { ok: false, message: toFailure(e)?.message ?? "" };
+  }
 }
 export async function visitorLeftAction(_: ActionState, data: FormData) {
   return run("Đã ghi giờ ra.", (a) => visitors.visitorLeft(a, id(data)));
+}
+
+export async function addNoteAction(_: ActionState, data: FormData) {
+  return run("Đã thêm ghi chú.", (a) => notes.addNote(a, all(data)));
+}
+export async function editNoteAction(_: ActionState, data: FormData) {
+  return run("Đã lưu ghi chú.", (a) => notes.editNote(a, all(data)));
+}
+export async function toggleNoteAction(_: ActionState, data: FormData) {
+  return run("Đã cập nhật.", (a) => notes.toggleNote(a, id(data), data.get("done") === "1"));
+}
+export async function deleteNoteAction(_: ActionState, data: FormData) {
+  return run("Đã xóa ghi chú.", (a) => notes.deleteNote(a, id(data)));
 }

@@ -23,7 +23,7 @@ THỬ GÌ
 - Mở hồ sơ khách, tải ảnh hộ chiếu hoặc CCCD lên: app tự điền thông tin để
   bạn xem lại rồi bấm Lưu. Ảnh được đọc ngay trên máy này, không gửi đi đâu.
 - Muốn phiếu có mã QR và lập được phiếu tháng: đăng nhập quanly1, vào
-  Cấu hình, nhập tài khoản ngân hàng và giá điện nước.
+  Cài đặt, nhập tài khoản ngân hàng và giá điện nước.
 - Mã QR là mã chuyển tiền thật tới tài khoản đã nhập.
 - Đây là bản thử. Đừng nhập giấy tờ của khách thật. Muốn thử đọc ảnh thì
   dùng giấy tờ của chính bạn, xong thì xóa ảnh.

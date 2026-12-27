@@ -3,8 +3,9 @@ import { isCountry } from "@/lib/countries";
 import { addMonths, today, toDay } from "@/lib/dates";
 import { db, type Tx } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { readStored, removeStored, storePhoto } from "@/lib/files";
+import { readStored, removeStored, withPhotos } from "@/lib/files";
 import { assertCan, type Actor } from "@/lib/permissions";
+import { personStays, roomStays } from "@/lib/stays";
 import { fold } from "@/lib/text";
 import { parse, STALE, zDay, zId, zText, zVersion } from "@/lib/validate";
 import { audit } from "./audit";
@@ -22,7 +23,7 @@ const guestSchema = z
     nationality: z.string("Hãy chọn quốc tịch.").refine(isCountry, "Hãy chọn quốc tịch."),
     idType: z.enum(["PASSPORT", "CCCD", "OTHER"]),
     idNumber: z.string().default("").transform((v) => v.replace(/[\s.-]/g, "").toUpperCase()).pipe(z.string().max(30, "Tối đa 30 ký tự.")),
-    residencePermitType: zText(50),
+    residencePermitType: zText(60),
     residencePermitExpiry: optionalDay,
     phone: zText(30),
     email: zText(100),
@@ -75,6 +76,33 @@ export async function searchGuests(actor: Actor, q: string, take = 100) {
     .map(({ idFrontPath, ...g }) => ({ ...g, hasPhoto: !!idFrontPath }));
 }
 
+/** Ai đang ở phòng nào: mỗi phòng có khách một dòng, đủ mọi người trong phòng. */
+export async function listInHouse(actor: Actor, q = "") {
+  assertCan(actor, "operate");
+  const rows = await db.booking.findMany({
+    where: { status: "CHECKED_IN" },
+    select: {
+      id: true,
+      primaryGuestId: true,
+      checkOutDate: true,
+      room: { select: { roomNumber: true } },
+      guests: { where: { leftAt: null }, orderBy: { id: "asc" }, select: { guest: { select: { id: true, fullName: true, nationality: true, idType: true, idNumber: true, phone: true, idFrontPath: true } } } },
+    },
+  });
+  const key = fold(q);
+  return rows
+    .map((b) => ({
+      bookingId: b.id,
+      checkOutDate: b.checkOutDate,
+      roomNumber: b.room.roomNumber,
+      guests: b.guests
+        .map(({ guest: { idFrontPath, ...g } }) => ({ ...g, hasPhoto: !!idFrontPath }))
+        .sort((x, y) => Number(y.id === b.primaryGuestId) - Number(x.id === b.primaryGuestId)),
+    }))
+    .filter((r) => !key || fold(`${r.roomNumber} ${r.guests.map((g) => `${g.fullName} ${g.idNumber} ${g.phone.replace(/\s/g, "")} ${g.phone}`).join(" ")}`).includes(key))
+    .sort((a, b) => a.roomNumber.localeCompare(b.roomNumber));
+}
+
 export async function getGuest(actor: Actor, id: number) {
   assertCan(actor, "sensitive");
   if (!Number.isInteger(id)) return null;
@@ -85,15 +113,44 @@ export async function getGuest(actor: Actor, id: number) {
         orderBy: { id: "desc" },
         select: {
           id: true,
-          declaredAt: true,
-          booking: { select: { id: true, code: true, status: true, checkInDate: true, checkOutDate: true, room: { select: { roomNumber: true } } } },
+          arrivedAt: true,
+          leftAt: true,
+          booking: {
+            select: {
+              id: true,
+              status: true,
+              checkInDate: true,
+              checkOutDate: true,
+              actualCheckInAt: true,
+              actualCheckOutAt: true,
+              room: { select: { roomNumber: true } },
+              stays: { orderBy: { fromDate: "asc" }, select: { fromDate: true, toDate: true, room: { select: { roomNumber: true } } } },
+            },
+          },
         },
       },
     },
   });
   if (!guest) return null;
-  const { idFrontPath, idBackPath, ...rest } = guest;
-  return { ...rest, hasFront: !!idFrontPath, hasBack: !!idBackPath };
+  const { idFrontPath, idBackPath, stays, ...rest } = guest;
+  return {
+    ...rest,
+    hasFront: !!idFrontPath,
+    hasBack: !!idBackPath,
+    stays: stays.map(({ id: key, arrivedAt, leftAt, booking: b }) => {
+      const lived = b.status === "CHECKED_IN" || b.status === "CHECKED_OUT";
+      const segments = b.stays.map((s) => ({ roomNumber: s.room.roomNumber, fromDate: s.fromDate, toDate: s.toDate }));
+      return {
+        key,
+        bookingId: b.id,
+        status: b.status,
+        checkInDate: b.checkInDate,
+        checkOutDate: b.checkOutDate,
+        roomNumber: b.room.roomNumber,
+        rooms: lived ? personStays(roomStays(segments, b, today()), b, { arrivedAt, leftAt }) : [],
+      };
+    }),
+  };
 }
 
 // ───────────── Ảnh giấy tờ ─────────────
@@ -101,24 +158,17 @@ export async function getGuest(actor: Actor, id: number) {
 export async function savePhotos(actor: Actor, guestId: number, photos: { front?: Buffer; back?: Buffer }) {
   assertCan(actor, "operate");
   if (!photos.front && !photos.back) throw new AppError("Hãy chọn ảnh.", { front: "Chưa chọn ảnh." });
-  const saved: { idFrontPath?: string; idBackPath?: string } = {};
-  try {
-    if (photos.front) saved.idFrontPath = await storePhoto("guests", photos.front);
-    if (photos.back) saved.idBackPath = await storePhoto("guests", photos.back);
+  await withPhotos("guests", photos, async ({ front, back }) => {
     const before = await db.$transaction(async (tx) => {
       const g = await tx.guest.findUnique({ where: { id: guestId } });
       if (!g) throw new AppError("Không tìm thấy khách.");
-      await tx.guest.update({ where: { id: guestId }, data: { ...saved, version: { increment: 1 } } });
+      await tx.guest.update({ where: { id: guestId }, data: { idFrontPath: front, idBackPath: back, version: { increment: 1 } } });
       await audit(tx, actor, { action: "PHOTO", entity: "Guest", entityId: guestId, summary: `Tải ảnh giấy tờ của ${g.fullName}` });
       return g;
     });
-    if (saved.idFrontPath) removeStored(before.idFrontPath);
-    if (saved.idBackPath) removeStored(before.idBackPath);
-  } catch (e) {
-    removeStored(saved.idFrontPath);
-    removeStored(saved.idBackPath);
-    throw e;
-  }
+    if (front) removeStored(before.idFrontPath);
+    if (back) removeStored(before.idBackPath);
+  });
 }
 
 export async function readPhoto(actor: Actor, guestId: number, side: "truoc" | "sau") {
@@ -133,6 +183,10 @@ export async function readGuestPapers(actor: Actor, guestId: number) {
   assertCan(actor, "operate");
   const photos = (await Promise.all([readPhoto(actor, guestId, "truoc"), readPhoto(actor, guestId, "sau")])).filter((p) => p !== null);
   if (photos.length === 0) throw new AppError("Chưa có ảnh giấy tờ. Hãy lưu ảnh trước.");
+  return mustRead(photos);
+}
+
+export async function mustRead(photos: Buffer[]) {
   const reading = await readPapers(photos);
   if (!reading)
     throw new AppError("Không đọc được. Hãy chụp lại: CCCD phải thấy rõ mã QR, hộ chiếu phải thấy trọn hai dòng mã ở cuối trang có ảnh, đủ sáng và không lóa. Hoặc nhập tay.");

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { addLostItemAction, addMaintenanceAction, cancelMaintenanceAction, completeMaintenanceAction, returnLostItemAction } from "@/app/ops-actions";
 import { ActionForm, MoneyField, SelectField, SubmitButton, TextField } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
+import { CareTabs } from "@/components/section-tabs";
 import { Section } from "@/components/section";
-import { Tabs } from "@/components/tabs";
 import { formatDateTime, formatDay, today } from "@/lib/dates";
 import { formatVnd } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -17,27 +17,23 @@ export const metadata: Metadata = { title: "Bảo trì" };
 type Rooms = Awaited<ReturnType<typeof roomOptions>>;
 const listClass = "divide-y rounded-xl border bg-card";
 
-export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ xem?: string }> }) {
+export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ xem?: string; phong?: string }> }) {
   const actor = await requirePage("operate");
-  const lost = (await searchParams).xem === "do-that-lac";
+  const { xem, phong } = await searchParams;
+  const lost = xem === "do-that-lac";
   const [rooms, jobs, items] = await Promise.all([roomOptions(actor), listMaintenance(actor), listLostItems(actor)]);
   return (
     <>
-      <PageHeader title="Bảo trì và đồ thất lạc" />
-      <Tabs
-        items={[
-          { href: "/bao-tri", label: "Bảo trì", active: !lost, count: jobs.pending.filter((m) => !m.nextDueDate || m.nextDueDate <= today()).length },
-          { href: "/bao-tri?xem=do-that-lac", label: "Đồ thất lạc", active: lost, count: items.filter((i) => !i.returnedAt).length },
-        ]}
-      />
-      {lost ? <LostItems items={items} rooms={rooms} /> : <Jobs {...jobs} rooms={rooms} />}
+      <PageHeader title="Dọn phòng & bảo trì" />
+      <CareTabs actor={actor} active={lost ? "do-that-lac" : "bao-tri"} />
+      {lost ? <LostItems items={items} rooms={rooms} /> : <Jobs {...jobs} rooms={rooms} report={rooms.find((r) => String(r.id) === phong)} />}
     </>
   );
 }
 
-function RoomSelect({ rooms, common }: { rooms: Rooms; common?: boolean }) {
+function RoomSelect({ rooms, common, selected = "" }: { rooms: Rooms; common?: boolean; selected?: number | "" }) {
   return (
-    <SelectField name="roomId" label="Phòng" defaultValue="" required={!common}>
+    <SelectField name="roomId" label="Phòng" defaultValue={selected} required={!common}>
       <option value="">{common ? "Khu vực chung" : "Chọn phòng"}</option>
       {rooms.map((r) => (
         <option key={r.id} value={r.id}>
@@ -48,15 +44,15 @@ function RoomSelect({ rooms, common }: { rooms: Rooms; common?: boolean }) {
   );
 }
 
-function Jobs({ pending, done, rooms }: Awaited<ReturnType<typeof listMaintenance>> & { rooms: Rooms }) {
+function Jobs({ pending, done, rooms, report }: Awaited<ReturnType<typeof listMaintenance>> & { rooms: Rooms; report?: Rooms[number] }) {
   const t = today();
   return (
     <div className="space-y-6">
-      <Section title="Thêm việc" description="Để trống ngày nếu đồ đang hỏng và cần sửa ngay. Nếu không cho khách ở được, hãy khóa phòng ở mục Phòng và giá.">
-        <ActionForm action={addMaintenanceAction} resetOnSuccess className="space-y-2">
+      <Section title={report ? `Báo hỏng ở ${report.roomNumber}` : "Thêm việc"} description="Để trống ngày nếu đồ đang hỏng và cần sửa ngay. Nếu không cho khách ở được, hãy khóa phòng ở mục Phòng và giá.">
+        <ActionForm key={report?.id} action={addMaintenanceAction} resetOnSuccess className="space-y-2">
           <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-            <TextField name="equipment" label="Thiết bị hoặc việc" maxLength={100} autoComplete="off" required />
-            <RoomSelect rooms={rooms} common />
+            <TextField name="equipment" label={report ? "Đồ bị hỏng" : "Thiết bị hoặc việc"} maxLength={100} autoComplete="off" autoFocus={!!report} required />
+            <RoomSelect rooms={rooms} common selected={report?.id} />
             <TextField name="nextDueDate" label="Ngày cần làm" type="date" />
             <TextField name="intervalDays" label="Lặp lại sau (ngày)" type="number" min={7} max={1825} inputMode="numeric" hint="Ví dụ 90 cho vệ sinh máy lạnh. Để trống nếu làm một lần." />
             <TextField name="description" label="Mô tả" maxLength={500} autoComplete="off" className="sm:col-span-2" />

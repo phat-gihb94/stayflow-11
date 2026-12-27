@@ -18,6 +18,8 @@ run(async () => {
   const files = await db.$transaction(async (tx) => {
     const bookings = await tx.booking.findMany({ select: { id: true, contractPath: true } });
     const bookingId = { in: bookings.map((b) => b.id) };
+    const visitors = await tx.visitor.findMany({ where: { bookingId }, select: { idFrontPath: true, idBackPath: true } });
+    const readings = await tx.utilityReading.findMany({ where: { bookingId }, select: { photoPath: true, waterPhotoPath: true } });
     await tx.payment.deleteMany({ where: { bookingId } });
     await tx.invoice.deleteMany({ where: { bookingId } });
     await tx.depositEntry.deleteMany({ where: { bookingId } });
@@ -37,7 +39,7 @@ run(async () => {
     await tx.roomBlock.deleteMany({ where: { reason: { startsWith: "Dữ liệu mẫu" } } });
     await tx.room.updateMany({ data: { cleanStatus: "CLEAN" } });
     await audit(tx, null, { action: "CLEAR_SAMPLE", entity: "Booking", summary: `Xóa dữ liệu ${all ? "dùng thử" : "mẫu"} (${bookings.length} booking)` });
-    return [...bookings.map((b) => b.contractPath), ...guests.flatMap((g) => [g.idFrontPath, g.idBackPath])];
+    return [...bookings.map((b) => b.contractPath), ...[...guests, ...visitors].flatMap((g) => [g.idFrontPath, g.idBackPath]), ...readings.flatMap((r) => [r.photoPath, r.waterPhotoPath])];
   });
   files.forEach(removeStored);
   console.log(`Đã xóa dữ liệu mẫu. Bản sao lưu trước khi xóa: ${name}`);
