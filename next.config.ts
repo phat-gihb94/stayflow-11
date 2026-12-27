@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["better-sqlite3", "@prisma/adapter-better-sqlite3", "sharp"],
+  serverExternalPackages: ["better-sqlite3", "@prisma/adapter-better-sqlite3", "sharp", "tesseract.js", "zxing-wasm"],
   poweredByHeader: false,
   typedRoutes: false,
   // Hai ảnh giấy tờ chụp bằng điện thoại, mỗi ảnh tối đa 15 MB (MAX_UPLOAD_MB).

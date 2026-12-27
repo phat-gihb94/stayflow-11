@@ -7,6 +7,7 @@ import { formatDay, today } from "@/lib/dates";
 import { formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { formatMonth } from "@/lib/rent";
+import { permitLeft } from "@/lib/stay-permit";
 import { cn } from "@/lib/utils";
 import { getMoneyTasks, getOverview, getTodayTasks, type RoomState } from "@/server/overview";
 import { pendingCounts } from "@/server/declarations";
@@ -146,9 +147,9 @@ function Tasks({ tasks, money, operate }: { tasks: Awaited<ReturnType<typeof get
       key: `p${p.id}`,
       id: p.bookingId,
       room: p.booking.room.roomNumber,
-      label: `${p.guest.residencePermitExpiry! < t ? "Đã hết hạn tạm trú" : "Sắp hết hạn tạm trú"} ${formatDay(p.guest.residencePermitExpiry!)}`,
+      label: `Tạm trú ${permitLeft(p.guest.residencePermitExpiry!, t).label} (${formatDay(p.guest.residencePermitExpiry!)})`,
       name: p.guest.fullName,
-      urgent: p.guest.residencePermitExpiry! < t,
+      urgent: p.guest.residencePermitExpiry! <= t,
     })),
     ...tasks.ending.map((b) => ({
       key: `e${b.id}`,

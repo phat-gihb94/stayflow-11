@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { searchGuestsAction } from "@/app/stay-actions";
 import { SelectField, TextField } from "@/components/action-form";
 import { Button } from "@/components/ui/button";
+import { isDay } from "@/lib/dates";
+import { permitConflict } from "@/lib/stay-permit";
 
 type Found = Awaited<ReturnType<typeof searchGuestsAction>>;
 
 /** Gõ tên để tìm khách cũ; không có thì tạo khách mới ngay từ tên vừa gõ. */
-export function GuestPicker({ countryOptions }: { countryOptions: React.ReactNode }) {
+export function GuestPicker({ countryOptions, stay }: { countryOptions: React.ReactNode; stay?: { from: string; to: string } }) {
   const [name, setName] = useState("");
   const [found, setFound] = useState<Found>([]);
   const [picked, setPicked] = useState<Found[number] | null>(null);
@@ -28,18 +30,26 @@ export function GuestPicker({ countryOptions }: { countryOptions: React.ReactNod
     };
   }, [name, picked]);
 
+  const conflict = picked && stay && isDay(stay.from) && isDay(stay.to) ? permitConflict(picked.permitExpiry, stay.from, stay.to) : null;
   if (picked)
     return (
-      <div className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3 text-sm">
-        <input type="hidden" name="guestId" value={picked.id} />
-        <div className="min-w-0">
-          <p className="truncate font-medium">{picked.fullName}</p>
-          <p className="truncate text-xs text-muted-foreground">Khách cũ{picked.detail && ` · ${picked.detail}`}</p>
+      <>
+        <div className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3 text-sm">
+          <input type="hidden" name="guestId" value={picked.id} />
+          <div className="min-w-0">
+            <p className="truncate font-medium">{picked.fullName}</p>
+            <p className="truncate text-xs text-muted-foreground">Khách cũ{picked.detail && ` · ${picked.detail}`}</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setPicked(null)}>
+            Đổi
+          </Button>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setPicked(null)}>
-          Đổi
-        </Button>
-      </div>
+        {conflict && (
+          <p role="status" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            {conflict}
+          </p>
+        )}
+      </>
     );
   const shown = name.trim().length >= 2 ? found : [];
   return (

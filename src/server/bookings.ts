@@ -523,6 +523,7 @@ export async function getBooking(actor: Actor, id: number) {
       phone: full ? g.guest.phone : "",
       hasPhoto: full && !!g.guest.idFrontPath,
       hasIdNumber: full && !!g.guest.idNumber,
+      permitExpiry: full && g.guest.nationality !== "VN" ? g.guest.residencePermitExpiry : null,
     })),
   };
 }

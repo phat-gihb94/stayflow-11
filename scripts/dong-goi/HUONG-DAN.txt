@@ -1,0 +1,44 @@
+STAYFLOW 11 - BẢN DÙNG THỬ
+Phần mềm quản lý căn hộ 11 phòng. Cần máy Windows 10 hoặc 11, loại 64-bit.
+
+CÁCH MỞ
+1. Bấm chuột phải vào file zip, chọn Extract All (Giải nén tất cả).
+   Nên giải nén ra ổ có tên ngắn, ví dụ D:\. Đừng chạy ngay trong file zip.
+2. Mở thư mục vừa giải nén, bấm đúp file "Chay-StayFlow.bat".
+3. Windows có thể hiện bảng "Windows protected your PC" vì phần mềm chưa có
+   chữ ký số. Chỉ khi bạn nhận file trực tiếp từ người quen gửi:
+   bấm More info, rồi Run anyway.
+4. Lần đầu chờ 1 đến 3 phút, các lần sau nhanh hơn. Trình duyệt tự mở, kèm
+   file ghi mật khẩu.
+
+ĐĂNG NHẬP
+- quanly1, quanly2: làm được mọi việc.
+- xem1, xem2: chỉ xem.
+Mật khẩu nằm trong file du-lieu\mat-khau-ban-dau.txt. Mỗi máy có mật khẩu
+riêng, tự tạo ở lần chạy đầu. App sẽ yêu cầu đổi khi đăng nhập lần đầu.
+
+THỬ GÌ
+- Có sẵn 11 phòng và 4 lượt đặt phòng mẫu (tên khách có chữ "mẫu").
+- Đặt phòng, nhận phòng, thu tiền, trả phòng, dọn phòng, xem báo cáo.
+- Mở hồ sơ khách, tải ảnh hộ chiếu hoặc CCCD lên: app tự điền thông tin để
+  bạn xem lại rồi bấm Lưu. Ảnh được đọc ngay trên máy này, không gửi đi đâu.
+- Muốn phiếu có mã QR và lập được phiếu tháng: đăng nhập quanly1, vào
+  Cấu hình, nhập tài khoản ngân hàng và giá điện nước.
+- Mã QR là mã chuyển tiền thật tới tài khoản đã nhập.
+- Đây là bản thử. Đừng nhập giấy tờ của khách thật. Muốn thử đọc ảnh thì
+  dùng giấy tờ của chính bạn, xong thì xóa ảnh.
+
+VÀO BẰNG ĐIỆN THOẠI
+Đóng app, bấm đúp "Chay-cho-dien-thoai.bat". Chỉ làm ở Wi-Fi nhà.
+Windows hỏi thì chọn Allow cho Private networks. Mở trên điện thoại địa chỉ
+hiện trong cửa sổ đen.
+
+TẮT, LÀM LẠI, GỠ BỎ
+- Tắt app: đóng cửa sổ đen.
+- Làm lại từ đầu: tắt app, rồi xóa thư mục "du-lieu".
+- Gỡ bỏ: tắt app, xóa cả thư mục này. Phần mềm không cài gì vào Windows.
+
+Dữ liệu chỉ nằm trên máy này. Người khác chạy bản của họ sẽ không thấy
+dữ liệu của bạn.
+
+Kèm theo Node.js (giấy phép MIT, https://nodejs.org).

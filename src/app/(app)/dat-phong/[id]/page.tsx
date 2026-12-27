@@ -28,6 +28,7 @@ import { daysBetween, formatDateTime, formatDay, formatLongDay, today } from "@/
 import { BOOKING_SOURCE, BOOKING_TYPE, CHANGE_TYPE, READING_KIND } from "@/lib/labels";
 import { formatAmount, formatReading, formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
+import { permitConflict, permitLeft } from "@/lib/stay-permit";
 import { checkTimes, getBooking, roomOptions } from "@/server/bookings";
 import { getMoney } from "@/server/money";
 import { requirePage } from "@/server/session";
@@ -75,6 +76,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         />
       </dl>
 
+      {operate && open && <PermitWarnings booking={booking} />}
+
       <div className="space-y-5">
         {operate && booking.status === "CONFIRMED" && <CheckInCard booking={booking} />}
         {money && booking.status === "CHECKED_IN" && <CheckOutCard booking={booking} money={money} />}
@@ -88,6 +91,23 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
       </div>
     </>
   );
+}
+
+/** Lịch ở dài hơn hạn tạm trú của khách nước ngoài: báo ngay đầu trang, kể cả sau khi gia hạn. */
+function PermitWarnings({ booking }: { booking: Booking }) {
+  return booking.guests.map((g) => {
+    const conflict = g.leftAt ? null : permitConflict(g.permitExpiry, booking.checkInDate, booking.checkOutDate);
+    return (
+      conflict && (
+        <Warn key={g.id}>
+          <Link href={`/khach/${g.guestId}`} className="font-semibold underline underline-offset-4">
+            {g.fullName}
+          </Link>
+          : {conflict}
+        </Warn>
+      )
+    );
+  });
 }
 
 function Fact({ label, value, note }: { label: string; value: string; note: string }) {
@@ -196,6 +216,7 @@ function Warn({ children }: { children: React.ReactNode }) {
 }
 
 function GuestsCard({ booking, editable }: { booking: Booking; editable: boolean }) {
+  const open = booking.status === "CONFIRMED" || booking.status === "CHECKED_IN";
   return (
     <Section title={`Người ở (${booking.guests.filter((g) => !g.leftAt || booking.status === "CHECKED_OUT").length})`}>
       <ul className="divide-y">
@@ -215,6 +236,7 @@ function GuestsCard({ booking, editable }: { booking: Booking; editable: boolean
               <p className="truncate text-xs text-muted-foreground">
                 {countryName(g.nationality)}
                 {g.phone && ` · ${g.phone}`}
+                {open && !g.leftAt && g.permitExpiry && ` · Tạm trú ${permitLeft(g.permitExpiry, today()).label}`}
                 {g.leftAt && ` · Rời đi ${formatDateTime(g.leftAt)}`}
               </p>
             </div>
@@ -236,7 +258,7 @@ function GuestsCard({ booking, editable }: { booking: Booking; editable: boolean
           <summary className={summaryClass}>Thêm người ở cùng</summary>
           <ActionForm key={booking.guests.length} action={addBookingGuestAction} className="space-y-2 pb-1">
             <input type="hidden" name="bookingId" value={booking.id} />
-            <GuestPicker countryOptions={<CountryOptions />} />
+            <GuestPicker countryOptions={<CountryOptions />} stay={{ from: booking.checkInDate, to: booking.checkOutDate }} />
             <SubmitButton>Thêm</SubmitButton>
           </ActionForm>
         </details>

@@ -19,3 +19,6 @@ test-results/
 playwright-report/
 .test-tmp/
 *.log
+
+# gói gửi chạy thử
+/dong-goi/

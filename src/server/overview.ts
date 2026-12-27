@@ -1,6 +1,7 @@
 import { addDays, today } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { assertCan, type Actor } from "@/lib/permissions";
+import { PERMIT_WARNING_DAYS } from "@/lib/stay-permit";
 import { monthEnd, monthOf, monthStart } from "@/lib/rent";
 import { dueMaintenance } from "./maintenance";
 import { getDebts, totalDepositHeld, unsettledBookings } from "./money";
@@ -71,7 +72,6 @@ export async function getOverview(actor: Actor, day = today()) {
   };
 }
 
-const PERMIT_WARNING_DAYS = 14;
 const CONTRACT_WARNING_DAYS = 30;
 
 /** Việc cần làm hôm nay. Không trả về số giấy tờ nên người chỉ xem cũng dùng được. */

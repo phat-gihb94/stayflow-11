@@ -2,7 +2,7 @@
 
 Phần mềm quản lý căn hộ 11 phòng. Yêu cầu và lộ trình: [SPEC.md](SPEC.md).
 
-**Đã xong:** Phase 0 đến 4 (tài khoản, phân quyền, sao lưu mã hóa, lịch phòng, đặt phòng, nhận/trả phòng, khai báo lưu trú, thu tiền, cọc, điện nước, phiếu kèm mã VietQR, chi phí, bảo trì, báo cáo).
+**Đã xong:** Phase 0 đến 4, đọc ảnh giấy tờ và theo dõi hạn tạm trú (tài khoản, phân quyền, sao lưu mã hóa, lịch phòng, đặt phòng, nhận/trả phòng, khai báo lưu trú, thu tiền, cọc, điện nước, phiếu kèm mã VietQR, chi phí, bảo trì, báo cáo).
 **Chưa có:** đưa lên VPS (Phase 5), Excel theo mẫu của cổng khai báo.
 
 ## Chạy app
@@ -50,6 +50,15 @@ Wi-Fi của khách phải tách khỏi Wi-Fi này.
 
 Khi khách trả phòng, trang booking hướng dẫn 2 bước: lập phiếu cuối, rồi quyết toán tiền cọc.
 
+## Đọc ảnh giấy tờ và hạn tạm trú
+
+- Mở hồ sơ khách, chọn ảnh rồi bấm **Lưu ảnh và đọc thông tin**. App điền sẵn, bạn so với giấy tờ rồi bấm **Lưu thông tin**. Ô màu vàng là ô máy chưa chắc.
+- **CCCD:** chụp mặt có mã QR (mặt trước với thẻ cũ, mặt sau với thẻ cấp từ 01/07/2024). **Hộ chiếu:** chụp trang có ảnh, thấy trọn hai dòng mã ở cuối trang. Ảnh tối hoặc lóa thì không đọc được, hãy chụp lại hoặc nhập tay.
+- App chưa đọc được trang visa và dấu nhập cảnh. Hạn tạm trú phải nhập tay, hoặc bấm **Tính giúp hạn tạm trú từ ngày nhập cảnh** rồi so với dấu nhập cảnh.
+- Trang **Hạn tạm trú** liệt kê khách nước ngoài đang ở và sắp đến. Trang Tổng quan nhắc trước 14 ngày.
+- Ảnh được đọc trên máy chạy app, không gửi đi đâu.
+- Danh sách miễn thị thực nằm trong `src/lib/stay-permit.ts`, tra ngày 27/12/2026. Chính sách đổi thì phải sửa ở đó.
+
 ## Lệnh khác
 
 | Lệnh | Việc |
@@ -58,6 +67,7 @@ Khi khách trả phòng, trang booking hướng dẫn 2 bước: lập phiếu c
 | `npm run restore` | Xem danh sách bản sao lưu và cách khôi phục (tắt app trước) |
 | `npm run user:reset-password -- quanly1` | Đặt lại mật khẩu khi cả hai quản lý đều quên |
 | `npm test` | Chạy kiểm thử, dùng dữ liệu tạm |
+| `npm run dong-goi` | Tạo file zip cho người khác chạy thử trên Windows, ở `dong-goi/`. Chạy `npm run build` trước. Gói không kèm dữ liệu và mật khẩu của máy này |
 
 ## Máy hỏng, chuyển sang máy mới
 

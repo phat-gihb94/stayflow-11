@@ -121,7 +121,7 @@ export function BookingForm({
       </Section>
 
       <Section title="Khách">
-        <GuestPicker countryOptions={countryOptions} />
+        <GuestPicker countryOptions={countryOptions} stay={{ from, to }} />
         <p className="mt-2 text-xs text-muted-foreground">Người đi cùng và giấy tờ thêm ở bước sau.</p>
       </Section>
 

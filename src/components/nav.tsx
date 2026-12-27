@@ -1,6 +1,6 @@
 "use client";
 
-import { BedDouble, BrushCleaning, CalendarDays, ChartColumn, DatabaseBackup, DoorOpen, FileCheck, HandCoins, LayoutGrid, Menu, NotebookPen, Receipt, ScrollText, Settings, UserCog, Users, Wrench } from "lucide-react";
+import { BedDouble, BrushCleaning, CalendarDays, ChartColumn, DatabaseBackup, DoorOpen, FileCheck, HandCoins, IdCard, LayoutGrid, Menu, NotebookPen, Receipt, ScrollText, Settings, UserCog, Users, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -14,6 +14,7 @@ const ITEMS = [
   { href: "/thu-tien", label: "Thu tiền", icon: HandCoins, permission: "operate" },
   { href: "/khach", label: "Khách", icon: Users, permission: "operate" },
   { href: "/khai-bao", label: "Khai báo", icon: FileCheck, permission: "operate" },
+  { href: "/khach/tam-tru", label: "Hạn tạm trú", icon: IdCard, permission: "operate" },
   { href: "/khach/tham", label: "Người đến thăm", icon: NotebookPen, permission: "operate" },
   { href: "/chi-phi", label: "Chi phí", icon: Receipt, permission: "operate" },
   { href: "/bao-tri", label: "Bảo trì", icon: Wrench, permission: "operate" },

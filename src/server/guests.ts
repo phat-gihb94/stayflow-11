@@ -8,6 +8,7 @@ import { assertCan, type Actor } from "@/lib/permissions";
 import { fold } from "@/lib/text";
 import { parse, STALE, zDay, zId, zText, zVersion } from "@/lib/validate";
 import { audit } from "./audit";
+import { readPapers } from "./read-papers";
 import { getSettingRow } from "./settings";
 
 const emptyToNull = (v: unknown) => (v === "" || v == null ? null : v);
@@ -66,7 +67,7 @@ export async function searchGuests(actor: Actor, q: string, take = 100) {
   const key = fold(q);
   const rows = await db.guest.findMany({
     orderBy: { id: "desc" },
-    select: { id: true, fullName: true, nationality: true, phone: true, idNumber: true, idFrontPath: true },
+    select: { id: true, fullName: true, nationality: true, phone: true, idNumber: true, idFrontPath: true, residencePermitExpiry: true },
   });
   return rows
     .filter((g) => !key || fold(`${g.fullName} ${g.idNumber} ${g.phone.replace(/\s/g, "")} ${g.phone}`).includes(key))
@@ -125,6 +126,17 @@ export async function readPhoto(actor: Actor, guestId: number, side: "truoc" | "
   const g = await db.guest.findUnique({ where: { id: guestId }, select: { idFrontPath: true, idBackPath: true } });
   const file = side === "truoc" ? g?.idFrontPath : g?.idBackPath;
   return file ? readStored(file) : null;
+}
+
+/** Đọc thông tin từ ảnh đã lưu. Chỉ trả về để điền sẵn vào form, không tự ghi vào hồ sơ. */
+export async function readGuestPapers(actor: Actor, guestId: number) {
+  assertCan(actor, "operate");
+  const photos = (await Promise.all([readPhoto(actor, guestId, "truoc"), readPhoto(actor, guestId, "sau")])).filter((p) => p !== null);
+  if (photos.length === 0) throw new AppError("Chưa có ảnh giấy tờ. Hãy lưu ảnh trước.");
+  const reading = await readPapers(photos);
+  if (!reading)
+    throw new AppError("Không đọc được. Hãy chụp lại: CCCD phải thấy rõ mã QR, hộ chiếu phải thấy trọn hai dòng mã ở cuối trang có ảnh, đủ sáng và không lóa. Hoặc nhập tay.");
+  return reading;
 }
 
 export async function deletePhotos(actor: Actor, guestId: number) {

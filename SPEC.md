@@ -199,7 +199,7 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 
 ### 6.1. Tổng quan
 - Số phòng đang ở (tách ngắn và dài hạn), trống sạch, chờ dọn, công nợ, tiền cọc đang giữ.
-- Việc hôm nay: khách đến, khách đi, **khách chưa khai báo**, hóa đơn quá hạn, hợp đồng hết hạn trong 30 ngày, bảo trì đến hạn, giấy tờ tạm trú sắp hết hạn.
+- Việc hôm nay: khách đến, khách đi, **khách chưa khai báo**, hóa đơn quá hạn, hợp đồng hết hạn trong 30 ngày, bảo trì đến hạn, hạn tạm trú của khách nước ngoài còn từ 14 ngày trở xuống (ghi rõ còn mấy ngày).
 - Lưới 11 phòng: số phòng, màu trạng thái, tên khách, loại thuê, ngày trả, biểu tượng cảnh báo.
 - Lịch timeline: 11 phòng theo ngày trong tháng, có cả khoảng bảo trì. Bấm ô trống để tạo booking.
 
@@ -217,6 +217,8 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Màn hình khai báo hiện đủ thông tin theo thứ tự cần nhập, có nút sao chép từng ô. App **không** tự gửi lên cổng của công an.
 - Xuất Excel/CSV để đối chiếu. Chưa theo mẫu tải lên của cổng, chờ chủ nhà lấy file mẫu (mục 10).
 - Đánh dấu đã khai báo, lưu người làm, thời điểm và mã xác nhận.
+- **Đọc ảnh giấy tờ:** lấy thông tin từ mã QR trên CCCD và hai dòng mã ở cuối trang hộ chiếu, điền sẵn vào hồ sơ. Không tự lưu. Hộ chiếu chỉ được nhận khi mọi mã kiểm tra khớp; ô chưa có hai lần đọc trùng nhau thì tô vàng. Đọc trên máy chạy app, không gửi ảnh ra ngoài. Chưa đọc trang visa và dấu nhập cảnh.
+- **Hạn tạm trú:** danh sách khách nước ngoài đang ở và sắp đến, kèm số ngày còn lại. Cảnh báo khi ngày trả phòng sau hạn, ở lúc đặt phòng cho khách cũ và ở trang booking. Chỉ cảnh báo, không chặn. Gợi ý ngày hết hạn từ ngày nhập cảnh và diện miễn thị thực; dấu nhập cảnh là căn cứ đúng.
 - **Sổ người đến thăm:** ghi giờ vào, giờ ra, giấy tờ, thăm phòng nào. Tìm và xuất Excel.
 
 ### 6.4. Hóa đơn
@@ -289,6 +291,8 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 - Cần tạo tài khoản khai báo **trước khi đón khách đầu tiên**. Tài khoản bị tạm khóa nếu 12 tháng không khai báo.
 - Không khai báo 1–3 người: phạt 3–5 triệu; 4–8 người: 10–15 triệu; từ 9 người: 15–20 triệu. Tổ chức bị phạt gấp đôi.
 - Nguồn: [Thông tư 87/2026/TT-BCA](https://lawplayer.com/vn/act/vn-congbao-469804), [Bộ Công an](https://bocongan.gov.vn/bai-viet/canh-bao-nguy-co-vi-pham-phap-luat-trong-khai-bao-tam-tru-cho-nguoi-nuoc-ngoai-tai-cac-co-so-luu-tru-1797239610).
+
+- Miễn thị thực theo quốc tịch (hộ chiếu phổ thông, tra ngày 27/12/2026): 45 ngày với 13 nước đến 14/03/2028 và 12 nước đến 14/08/2028; 90 ngày Chile, Panama; 30 ngày Campuchia, Lào, Malaysia, Myanmar, Singapore, Thái Lan; 21 ngày Philippines; 14 ngày Brunei, Indonesia. Nguồn: [vietnam.travel](https://vietnam.travel/plan-your-trip/visa-requirements).
 
 **Khách Việt Nam**
 - Thông báo trước 23 giờ ngày đến. Đến sau 23 giờ thì trước 8 giờ sáng hôm sau.

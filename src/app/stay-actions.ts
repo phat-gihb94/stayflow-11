@@ -56,10 +56,11 @@ export async function quoteAction(roomId: number, from: string, to: string): Pro
 export async function searchGuestsAction(q: string) {
   const actor = await getActor();
   if (!actor || typeof q !== "string" || q.trim().length < 2) return [];
-  return (await guests.searchGuests(actor, q, 8)).map(({ id, fullName, nationality, phone, idNumber }) => ({
+  return (await guests.searchGuests(actor, q, 8)).map(({ id, fullName, nationality, phone, idNumber, residencePermitExpiry }) => ({
     id,
     fullName,
     nationality,
+    permitExpiry: isForeign(nationality) ? residencePermitExpiry : null,
     detail: [idNumber, phone].filter(Boolean).join(" · "),
   }));
 }
@@ -130,6 +131,17 @@ export async function savePhotosAction(_: ActionState, data: FormData) {
   return run("Đã lưu ảnh.", async (a) =>
     guests.savePhotos(a, Number(data.get("id")), { front: await upload(data, "front"), back: await upload(data, "back") }),
   );
+}
+export type Papers = { ok: true; data: Awaited<ReturnType<typeof guests.readGuestPapers>> } | { ok: false; message: string };
+
+export async function readPapersAction(guestId: number): Promise<Papers> {
+  try {
+    const actor = await getActor();
+    if (!actor) throw new AppError("Phiên đăng nhập đã hết. Hãy đăng nhập lại.");
+    return { ok: true, data: await guests.readGuestPapers(actor, guestId) };
+  } catch (e) {
+    return { ok: false, message: toFailure(e)?.message ?? "" };
+  }
 }
 export async function deletePhotosAction(_: ActionState, data: FormData) {
   return run("Đã xóa ảnh.", (a) => guests.deletePhotos(a, Number(data.get("id"))));
