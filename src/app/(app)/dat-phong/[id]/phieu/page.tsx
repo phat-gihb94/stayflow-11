@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bill } from "@/components/bill";
-import { addDays, formatDay } from "@/lib/dates";
+import { formatDay } from "@/lib/dates";
 import { ITEM_TYPE } from "@/lib/labels";
+import { groupNights } from "@/lib/pricing";
 import { formatPeriod } from "@/lib/rent";
 import { getBooking } from "@/server/bookings";
 import { signedExtra } from "@/server/invoices";
@@ -19,15 +20,7 @@ export default async function ShortBillPage({ params }: { params: Promise<{ id: 
   if (!booking) notFound();
   if (booking.type === "LONG_TERM") redirect(`/dat-phong/${id}`);
   const money = (await getMoney(actor, id))!;
-  // Gộp các đêm liền nhau cùng giá thành một dòng.
-  const groups: { from: string; to: string; price: number; nights: number }[] = [];
-  for (const n of booking.nights) {
-    const last = groups.at(-1);
-    if (last && last.to === n.date && last.price === n.price) {
-      last.to = addDays(n.date, 1);
-      last.nights++;
-    } else groups.push({ from: n.date, to: addDays(n.date, 1), price: n.price, nights: 1 });
-  }
+  const groups = groupNights(booking.nights);
   return (
     <>
       <p className="mb-4 text-sm print:hidden">
@@ -44,7 +37,7 @@ export default async function ShortBillPage({ params }: { params: Promise<{ id: 
         period={`${formatDay(booking.checkInDate)} đến ${formatDay(booking.checkOutDate)}`}
         lines={[
           ...groups.map((g) => ({ key: g.from, type: "ROOM" as const, description: `Tiền phòng ${g.nights > 1 ? formatPeriod(g.from, g.to) : formatDay(g.from)}`, amount: g.price * g.nights, note: `${g.nights} x ${g.price.toLocaleString("vi-VN")}` })),
-          ...money.extraList.map((e) => ({ key: `x${e.id}`, type: e.type, description: e.description || ITEM_TYPE[e.type], amount: signedExtra(e) })),
+          ...money.extraList.map((e) => ({ key: `x${e.id}`, type: e.type, description: e.description || ITEM_TYPE[e.type], descriptionEn: e.descriptionEn, amount: signedExtra(e) })),
         ]}
         total={money.total}
         paid={money.paid}

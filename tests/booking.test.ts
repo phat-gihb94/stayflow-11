@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { bookingQuery } from "@/lib/booking-query";
 import { addDays, addMonths } from "@/lib/dates";
 import { db } from "@/lib/db";
 import * as bookings from "@/server/bookings";
@@ -275,7 +276,7 @@ describe("quyền", () => {
     for (const f of [rooms.unblockRoom, rooms.markClean, rooms.markDirty, bookings.readContract]) await expect(f(viewer, r1)).rejects.toThrow(denied);
     await expect(bookings.saveContract(viewer, id, Buffer.from("%PDF-"))).rejects.toThrow(denied);
     for (const f of [rooms.listRooms, rooms.listRates, rooms.listCleaning, bookings.roomOptions]) await expect(f(viewer)).rejects.toThrow(denied);
-    const seen = JSON.stringify([await bookings.getBooking(viewer, id), await bookings.listBookings(viewer, "tat-ca"), await bookings.getTimeline(viewer, MON, 30), await getTodayTasks(viewer)]);
+    const seen = JSON.stringify([await bookings.getBooking(viewer, id), await bookings.listBookings(viewer, bookingQuery({ loc: "tat-ca" })), await bookings.getTimeline(viewer, MON, 30), await getTodayTasks(viewer)]);
     expect(seen).toContain("Emma Wilson");
     expect(seen).not.toMatch(/GHICHU-RIENG|0911222333|1111/);
     expect((await bookings.getBooking(admin, id))!.room.doorCode).toBe("1111");

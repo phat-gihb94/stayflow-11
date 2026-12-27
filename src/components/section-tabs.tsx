@@ -56,9 +56,10 @@ export const MoneyTabs = ({ active }: Props<"thu-tien" | "chi-phi">) =>
     active,
   );
 
-export function SettingsTabs({ actor, active }: Props<"cau-hinh" | "tai-khoan" | "sao-luu" | "nhat-ky"> & { actor: Actor }) {
+export function SettingsTabs({ actor, active }: Props<"cau-hinh" | "phieu" | "tai-khoan" | "sao-luu" | "nhat-ky"> & { actor: Actor }) {
   const tabs = [
     ["cau-hinh", "Cấu hình", "/cau-hinh", "settings"],
+    ["phieu", "Phiếu và email", "/cau-hinh/phieu", "settings"],
     ["tai-khoan", "Tài khoản", "/tai-khoan", "users"],
     ["sao-luu", "Sao lưu", "/sao-luu", "backup"],
     ["nhat-ky", "Nhật ký", "/nhat-ky", "audit"],

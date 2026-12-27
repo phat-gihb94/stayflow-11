@@ -1,11 +1,13 @@
 import { addDays, daysBetween, formatDay, today } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { BOOKING_TYPE, DEPOSIT_ENTRY, EXPENSE_CATEGORY, PAYMENT_METHOD } from "@/lib/labels";
+import { formatReading } from "@/lib/money";
 import { assertCan, type Actor } from "@/lib/permissions";
 import { formatMonth, monthEnd, monthOf, monthStart, shiftMonth } from "@/lib/rent";
 import { toWorkbook } from "@/lib/sheet";
 import { audit } from "./audit";
 import { getDebts, totalDepositHeld } from "./money";
+import { serviceSales } from "./services";
 import { getSettingRow } from "./settings";
 
 export type Period = { from: string; to: string; label: string };
@@ -66,17 +68,18 @@ export async function getTaxState(actor: Actor, year = Number(today().slice(0, 4
 
 export async function getReport(actor: Actor, period: Period, day = today()) {
   assertCan(actor, "view");
-  const [incomes, expenses, debts, deposits, occupied] = await Promise.all([
+  const [incomes, expenses, debts, deposits, occupied, services] = await Promise.all([
     incomeRows(period),
     db.expense.groupBy({ by: ["category"], where: { date: { gte: period.from, lt: period.to } }, _sum: { amount: true } }),
     getDebts(actor, day),
     totalDepositHeld(actor),
     occupancy(period, day),
+    serviceSales(actor, period),
   ]);
   const income = byType(incomes);
   const costs = expenses.map((e) => ({ category: e.category as Category, amount: e._sum.amount ?? 0 })).sort((a, b) => b.amount - a.amount);
   const cost = costs.reduce((s, c) => s + c.amount, 0);
-  return { period, income, costs, cost, profit: income.total - cost, debts, deposits, occupancy: occupied };
+  return { period, income, costs, cost, profit: income.total - cost, debts, deposits, services, occupancy: occupied };
 }
 
 /** 12 tháng của một năm, cho biểu đồ và bảng. */
@@ -127,10 +130,49 @@ export async function exportReport(actor: Actor, period: Period) {
       header: ["Ngày", "Loại", "Phòng", "Nội dung", "Số tiền (₫)"],
       rows: expenses.map((e) => [formatDay(e.date), EXPENSE_CATEGORY[e.category], e.room?.roomNumber ?? "", e.description, e.amount]),
     },
+    ...(report.services.length ? [{ name: "Dịch vụ", header: ["Dịch vụ", "Đơn vị", "Số lượng", "Số lần ghi", "Thành tiền (₫)"], rows: report.services.map((s) => [s.name, s.unit, Number.isInteger(s.quantity) ? s.quantity : formatReading(s.quantity), s.times, s.amount]) }] : []),
     {
       name: "Công nợ hôm nay",
       header: ["Phòng", "Khách", "Phiếu hoặc booking", "Hạn", "Còn phải thu (₫)"],
       rows: report.debts.map((d) => [d.roomNumber, d.guestName, d.label, formatDay(d.dueDate), d.due]),
+    },
+  ]);
+}
+
+/**
+ * Sổ doanh thu mẫu S1a-HKD (Thông tư 152/2025/TT-BTC), cho hộ kinh doanh chưa phải nộp thuế GTGT và TNCN.
+ * Mỗi khoản một dòng, theo ngày nhận tiền; hoàn tiền ghi số âm. Tổng bằng đúng "Tổng thực thu" ở Báo cáo.
+ */
+export async function exportRevenueBook(actor: Actor, period: Period, day = today()) {
+  assertCan(actor, "operate");
+  const [incomes, s] = await Promise.all([incomeRows(period), getSettingRow()]);
+  await audit(db, actor, { action: "EXPORT", entity: "Report", summary: `Xuất sổ doanh thu S1a-HKD ${period.label}` });
+  const dots = "…………………………";
+  const what = { Thu: "Thu tiền phòng", Hoàn: "Hoàn tiền phòng" } as Record<string, string>;
+  return toWorkbook([
+    {
+      name: "S1a-HKD",
+      widths: [14, 62, 20],
+      top: [
+        { text: `HỘ, CÁ NHÂN KINH DOANH: ${s.ownerName || dots}` },
+        { text: `Địa chỉ: ${s.ownerAddress || dots}` },
+        { text: `Mã số thuế: ${s.taxCode || dots}` },
+        { text: "Mẫu số S1a-HKD (Kèm theo Thông tư số 152/2025/TT-BTC)", style: "note" },
+        { text: "" },
+        { text: "SỔ DOANH THU BÁN HÀNG HÓA, DỊCH VỤ", style: "title" },
+        { text: `Địa điểm kinh doanh: ${s.propertyAddress || dots}`, style: "note" },
+        { text: `Kỳ kê khai: ${period.label[0].toUpperCase()}${period.label.slice(1)}`, style: "note" },
+        { text: "Đơn vị tính: đồng", style: "note" },
+      ],
+      header: ["Ngày tháng", "Diễn giải", "Số tiền"],
+      rows: incomes.map((r) => [formatDay(r.date), `${what[r.kind] ?? "Tiền cọc giữ lại"} ${r.roomNumber}, ${r.guestName}, ${r.ref || r.code}`, r.amount]),
+      total: ["", "Tổng cộng", incomes.reduce((sum, r) => sum + r.amount, 0)],
+      bottom: [
+        { text: "" },
+        { text: `Ngày ${day.slice(8)} tháng ${day.slice(5, 7)} năm ${day.slice(0, 4)}`, style: "note", from: 1 },
+        { text: "NGƯỜI ĐẠI DIỆN HỘ KINH DOANH/ CÁ NHÂN KINH DOANH", style: "title", from: 1 },
+        { text: "(Ký, ghi rõ họ tên, đóng dấu (nếu có))", style: "note", from: 1 },
+      ],
     },
   ]);
 }

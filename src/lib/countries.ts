@@ -9,6 +9,13 @@ const COMMON = ["VN", "KR", "CN", "JP", "TW", "US", "GB", "AU", "FR", "DE", "RU"
 
 const names = new Intl.DisplayNames(["vi"], { type: "region" });
 export const countryName = (code: string) => names.of(code) ?? code;
+const namesEn = new Intl.DisplayNames(["en"], { type: "region" });
+export const countryNameEn = (code: string) => namesEn.of(code) ?? code;
+/** "Hàn Quốc" → "Hàn Quốc / South Korea", để in giấy tờ hai thứ tiếng. Không phải tên nước thì giữ nguyên. */
+export function bothNames(text: string) {
+  const code = CODES.find((c) => countryName(c) === text);
+  return code && countryNameEn(code) !== text ? `${text} / ${countryNameEn(code)}` : text;
+}
 export const isCountry = (code: string) => CODES.includes(code);
 /** "KOR" → "KR". Người không quốc tịch và mã lạ thì trả về null. */
 export const countryFromPassport = (code: string): string | null => PASSPORT_CODES[code] ?? CODES[CODES3.indexOf(code)] ?? null;

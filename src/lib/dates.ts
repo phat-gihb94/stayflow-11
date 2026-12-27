@@ -40,6 +40,13 @@ export const startOfDay = (day: string) => new Date(`${day}T00:00:00+07:00`);
 /** "2026-12-26" → "26/12/2026" */
 export const formatDay = (day: string) => day.split("-").reverse().join("/");
 
+const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2026-12-26" → "26 December 2026" */
+export function formatDayEn(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  return `${d} ${MONTHS_EN[m - 1]} ${y}`;
+}
+
 /** → "26/12/2026 14:05" */
 export function formatDateTime(at: Date): string {
   const p = Object.fromEntries(dateTime.formatToParts(at).map((x) => [x.type, x.value]));

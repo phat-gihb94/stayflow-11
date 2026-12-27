@@ -16,6 +16,9 @@ export function crc16(text: string) {
 /** Nội dung chuyển khoản: chỉ chữ không dấu và số, vì nhiều ngân hàng bỏ ký tự khác. */
 export const transferNote = (code: string) => fold(code).replace(/[^a-z0-9 ]/g, "").toUpperCase().slice(0, 25);
 
+/** Nội dung chuyển tiền cọc, khác với tiền phòng để dễ đối chiếu sao kê. */
+export const depositNote = (code: string) => transferNote(`COC ${code}`);
+
 /** Chuỗi VietQR chuyển nhanh tới số tài khoản. Tạo tại chỗ, không gửi gì ra ngoài. */
 export function vietQrPayload(input: { bankBin: string; accountNo: string; amount: number; note: string }) {
   if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error("amount");

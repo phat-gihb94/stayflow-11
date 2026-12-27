@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { changeItemAction, voidInvoiceAction } from "@/app/money-actions";
 import { ActionForm, MoneyField, SubmitButton, TextField } from "@/components/action-form";
 import { Bill } from "@/components/bill";
+import { MessageBox } from "@/components/message-box";
 import { PaymentForm, summaryClass, VoidForm } from "@/components/money-forms";
 import { PaymentList } from "@/components/payment-list";
 import { Section } from "@/components/section";
 import { formatAmount, formatReading, formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { getInvoice } from "@/server/invoices";
+import { guestMessages } from "@/server/messages";
 import { requirePage } from "@/server/session";
 
 export const metadata: Metadata = { title: "Phiếu báo tiền" };
@@ -20,6 +22,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   if (!inv) notFound();
   const live = inv.status !== "VOID";
   const canVoid = can(actor, "void");
+  const outbox = await guestMessages(actor, inv.booking.id);
+  const reminder = outbox?.messages.find((m) => m.key === `tien-${inv.id}`);
   return (
     <>
       <p className="mb-4 text-sm print:hidden">
@@ -39,6 +43,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           key: i.id,
           type: i.type,
           description: i.description,
+          descriptionEn: i.descriptionEn,
           amount: i.amount,
           note: i.oldReading !== null ? `${formatReading(i.oldReading)} → ${formatReading(i.newReading!)} = ${formatReading(i.quantity)} x ${formatAmount(i.unitPrice)}` : undefined,
         }))}
@@ -53,6 +58,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <Section title={inv.due > 0 ? `Còn phải thu ${formatVnd(inv.due)}` : inv.due < 0 ? `Cần hoàn khách ${formatVnd(-inv.due)}` : "Đã thu đủ"}>
             {inv.booking.status === "CHECKED_OUT" && inv.due !== 0 && <p className="mb-3 text-sm text-muted-foreground">Khách đã trả phòng. Nếu còn giữ cọc, hãy quyết toán ở trang booking để trừ vào cọc.</p>}
             <PaymentForm bookingId={inv.booking.id} invoiceId={inv.id} due={inv.due} paid={inv.paid} />
+          </Section>
+        )}
+        {outbox && reminder && (
+          <Section title="Nhắn khách trả tiền" description="Gửi kèm ảnh phiếu ở trên để khách quét mã. App không tự gửi.">
+            <MessageBox key={reminder.text} label="Nội dung, sửa được" message={reminder.text} email={outbox.email} subject={reminder.subject} />
           </Section>
         )}
         <Section title="Các khoản đã ghi">

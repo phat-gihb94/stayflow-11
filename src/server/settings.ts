@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { BANKS } from "@/lib/banks";
+import { isDay, today } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { assertCan, type Actor } from "@/lib/permissions";
@@ -50,6 +51,9 @@ const zPrefix = z
   // db:clear-sample xóa mọi booking có mã bắt đầu bằng MAU-.
   .refine((v) => v !== "MAU", "MAU dành cho dữ liệu mẫu.");
 
+/** Ô không gửi lên thì giữ nguyên giá trị đang có. */
+const ownText = (max: number) => z.string().trim().max(max, `Tối đa ${max} ký tự.`).transform((v) => v.replace(/\r\n/g, "\n")).optional();
+
 const remindSchema = z
   .array(z.coerce.number("Nhập số ngày.").int("Nhập số nguyên.").min(1, "Từ 1 ngày.").max(90, "Tối đa 90 ngày."))
   .length(3)
@@ -79,6 +83,17 @@ const schema = z
     idPhotoRetentionMonths: z.coerce.number("Nhập số tháng.").int("Nhập số nguyên.").min(1, "Từ 1 tháng.").max(120),
     codePrefixes: z.object(Object.fromEntries(Object.keys(BOOKING_SOURCE).map((k) => [k, zPrefix.default(DEFAULT_PREFIX)])) as Record<keyof typeof BOOKING_SOURCE, z.ZodDefault<typeof zPrefix>>).optional(),
     permitRemindDays: remindSchema.optional(),
+    ownerName: ownText(100),
+    ownerIdNumber: ownText(20),
+    ownerIdIssueDate: z.string().refine((v) => v === "" || (isDay(v) && v <= today()), "Ngày cấp không hợp lệ.").optional(),
+    ownerIdIssuePlace: ownText(150),
+    ownerAddress: ownText(300),
+    contactPhone: ownText(30),
+    taxCode: ownText(20),
+    arrivalGuideVi: ownText(1500),
+    arrivalGuideEn: ownText(1500),
+    contractTermsVi: ownText(3000),
+    contractTermsEn: ownText(3000),
     taxThreshold: zMoney.refine((v) => v >= 1_000_000, "Hãy nhập ngưỡng doanh thu cả năm."),
   })
   .superRefine((s, ctx) => {
@@ -89,7 +104,12 @@ const schema = z
         if (!s[k]) ctx.addIssue({ code: "custom", path: [k], message: "Cần điền đủ thông tin ngân hàng." });
   });
 
+/** Dòng cấu hình đầy đủ, chỉ dùng trong máy chủ. */
 export const getSettingRow = () => db.setting.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
+
+/** Tài khoản nhận tiền, chỉ có khi đã điền đủ. */
+export const bankOf = (s: { bankBin: string; bankName: string; bankAccountNo: string; bankAccountName: string }) =>
+  s.bankBin && s.bankAccountNo && s.bankAccountName ? { bin: s.bankBin, name: s.bankName, accountNo: s.bankAccountNo, accountName: s.bankAccountName } : null;
 
 export const tiersOf = (row: { oddMonthTiers: string }) => JSON.parse(row.oddMonthTiers) as OddMonthTier[];
 
@@ -97,7 +117,7 @@ export const prefixesOf = (row: { codePrefixes: string }) => JSON.parse(row.code
 
 export async function getSettings(actor: Actor) {
   assertCan(actor, "settings");
-  const row = await getSettingRow();
+  const { mailPassword: _, ...row } = await getSettingRow();
   return {
     ...row,
     weekendDays: row.weekendDays ? row.weekendDays.split(",").map(Number) : [],

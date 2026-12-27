@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { House } from "@/components/house";
+import { HouseLegend } from "@/components/house-legend";
 import { NotesBoard } from "@/components/notes-board";
 import { PageHeader } from "@/components/page-header";
 import { RESERVED, ROOM_STATE } from "@/components/room-state";
@@ -35,6 +36,13 @@ export default async function OverviewPage() {
     ["Chờ dọn", stats.dirty],
     ["Đang khóa", stats.maintenance],
   ] as const;
+  const legend = [
+    ...(["READY", "RESERVED", "OCCUPIED", "DIRTY", "MAINTENANCE"] as const).map((key) => {
+      const { label, dot } = key === "RESERVED" ? RESERVED : ROOM_STATE[key];
+      return { key, label, dot, count: rooms.filter((r) => tagsOf(r).includes(key)).length };
+    }),
+    { key: "UNDECLARED", label: "Chưa khai báo", count: rooms.filter((r) => tagsOf(r).includes("UNDECLARED")).length },
+  ];
   return (
     <div data-wide className="lg:-mt-4">
       <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]">
@@ -67,19 +75,9 @@ export default async function OverviewPage() {
         <div className="min-w-0">
           <h2 className="sr-only">Các phòng</h2>
           {/* Máy tính: cao vừa một màn hình, trừ thanh trên cùng, lề và dòng chú thích. Màn hình lớn thì không kéo dài thêm. */}
-          <House rooms={rooms} className="lg:min-h-[min(calc(100dvh-7rem),52rem)]">{(r) => <RoomCell room={r} operate={operate} />}</House>
-          <ul className="mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden>
-            {[ROOM_STATE.READY, RESERVED, ROOM_STATE.OCCUPIED, ROOM_STATE.DIRTY, ROOM_STATE.MAINTENANCE].map((s) => (
-              <li key={s.label} className="flex items-center gap-1.5">
-                <span className={cn("size-2 rounded-full", s.dot)} />
-                {s.label}
-              </li>
-            ))}
-            <li className="flex items-center gap-1">
-              <TriangleAlert className="size-3.5 text-red-800" />
-              Chưa khai báo
-            </li>
-          </ul>
+          <HouseLegend items={legend}>
+            <House rooms={rooms} className="lg:min-h-[min(calc(100dvh-7rem),52rem)]">{(r) => <RoomCell room={r} operate={operate} />}</House>
+          </HouseLegend>
         </div>
       </div>
     </div>
@@ -91,6 +89,9 @@ const numberClass = "text-base font-semibold @[17rem]:text-[17px]";
 const coverClass = "after:absolute after:inset-0 after:rounded-lg hover:underline";
 
 const TYPE = { SHORT_TERM: "Ngắn hạn", LONG_TERM: "Dài hạn" };
+
+/** Các mục chú thích mà phòng thuộc về. Phòng đặt trước mà chưa dọn thì có cả hai. */
+const tagsOf = (r: Room) => [r.reserved && "RESERVED", !(r.reserved && r.state === "READY") && r.state, !!r.stay?.undeclared && "UNDECLARED"].filter((x) => typeof x === "string");
 
 /** Bấm vào phòng: đang có khách hoặc đã đặt trước thì mở booking đó, khách tới hôm nay thì vào bước nhận phòng, trống thì đặt phòng. */
 function RoomCell({ room: r, operate }: { room: Room; operate: boolean }) {
@@ -113,7 +114,7 @@ function RoomCell({ room: r, operate }: { room: Room; operate: boolean }) {
         ? { text: `Mở lại ${formatDay(r.reopens)}`, alert: false }
         : null;
   return (
-    <div className={cn("@container relative flex min-h-18 min-w-0 flex-1 rounded-lg border px-2 py-1 has-[a:hover]:border-primary", state.card)}>
+    <div data-tags={tagsOf(r).join(" ")} className={cn("@container relative flex min-h-18 transition-opacity min-w-0 flex-1 rounded-lg border px-2 py-1 has-[a:hover]:border-primary", state.card)}>
       {/* Cỡ chữ theo bề rộng của ô: nhỏ trên điện thoại, to dần trên máy tính. */}
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-y-0.5 text-xs @[11.5rem]:text-[13px]/5 @[17rem]:gap-y-1 @[17rem]:text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -125,7 +126,18 @@ function RoomCell({ room: r, operate }: { room: Room; operate: boolean }) {
             ) : (
               <span className={numberClass}>{r.roomNumber}</span>
             )}
-            <span className="ml-1.5 text-muted-foreground">{type ? TYPE[type] : r.roomType}</span>
+            <span className="ml-1.5 text-muted-foreground">
+              {r.stay ? (
+                <>
+                  <span className="hidden @[17rem]:inline">{TYPE[r.stay.type]}, </span>
+                  {r.stay.progress}
+                </>
+              ) : type ? (
+                TYPE[type]
+              ) : (
+                r.roomType
+              )}
+            </span>
           </span>
           {corner && <span className={corner.alert ? "font-medium text-red-800" : "text-muted-foreground"}>{corner.text}</span>}
         </div>
@@ -160,7 +172,9 @@ function RoomCell({ room: r, operate }: { room: Room; operate: boolean }) {
         </div>
         {r.stay ? (
           <div className="items-baseline justify-between gap-2 @[11.5rem]:flex">
-            <p className="truncate text-muted-foreground">{countryName(r.stay.nationality)}</p>
+            <p className="truncate text-muted-foreground">
+              {countryName(r.stay.nationality)}, {r.stay.people} người
+            </p>
             {r.stay.paying && (
               <p className="shrink-0 font-medium tabular-nums">
                 {formatAmount(r.stay.paying.price)}/{r.stay.paying.unit}

@@ -9,6 +9,7 @@ import { assertCan, can, type Actor } from "@/lib/permissions";
 import { parse, zDay, zId, zMoney, zText } from "@/lib/validate";
 import type { DepositEntryType } from "@/generated/prisma/client";
 import { audit } from "./audit";
+import { listServices } from "./services";
 import { netPaid, signedExtra, syncInvoice, unbilledLines, voidInvoicesIn } from "./invoices";
 
 const MAX_BACKDATE = 366;
@@ -57,6 +58,19 @@ export async function bookingBalance(tx: Tx, id: number) {
   return balanceOf((await load(tx, id))!);
 }
 
+/** Số tiền của nhiều booking cho bảng danh sách. Khách dài hạn chỉ tính các phiếu đã lập. */
+export async function moneyOf(actor: Actor, ids: number[]) {
+  assertCan(actor, "operate");
+  const rows = await db.booking.findMany({ where: { id: { in: ids } }, include: forBalance });
+  return new Map(
+    rows.map((b) => {
+      const { total, paid, due } = balanceOf(b);
+      const prices = b.type === "LONG_TERM" ? [b.monthlyPrice ?? 0] : b.nights.map((n) => n.price);
+      return [b.id, { total, paid, due, low: Math.min(...prices), high: Math.max(...prices) }] as const;
+    }),
+  );
+}
+
 export async function getMoney(actor: Actor, bookingId: number) {
   assertCan(actor, "operate");
   const b = await load(db, bookingId);
@@ -72,8 +86,11 @@ export async function getMoney(actor: Actor, bookingId: number) {
       if (!(e instanceof AppError)) throw e;
       unbilledError = e.message;
     }
-  const fees = await db.bookingFee.findMany({ where: { bookingId, isActive: true }, orderBy: { id: "asc" } });
-  return { ...balance, extraList: extras, payments, depositEntries, depositRequired: b.depositRequired, unbilled, unbilledError, fees, canVoid: can(actor, "void") };
+  const [fees, services] = await Promise.all([db.bookingFee.findMany({ where: { bookingId, isActive: true }, orderBy: { id: "asc" } }), listServices(actor)]);
+  return {
+    ...balance,
+    services: services.filter((s) => s.isActive).map(({ id, name, unit, price }) => ({ id, name, unit, price })),
+    extraList: extras, payments, depositEntries, depositRequired: b.depositRequired, unbilled, unbilledError, fees, canVoid: can(actor, "void") };
 }
 
 const nameOf = (b: Loaded) => `${b.code} (${b.primaryGuest.fullName}, ${b.room.roomNumber})`;

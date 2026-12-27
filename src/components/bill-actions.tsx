@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /** Lưu phiếu thành ảnh để gửi khách qua Zalo, WhatsApp. Ảnh được tạo ngay trên máy đang dùng. */
-export function BillActions({ targetId, fileName }: { targetId: string; fileName: string }) {
+export function BillActions({ targetId, fileName, printable = true }: { targetId: string; fileName: string; /** Tắt khi phiếu nằm chung trang với nội dung khác. */ printable?: boolean }) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   async function save() {
     setState("busy");
@@ -27,14 +27,16 @@ export function BillActions({ targetId, fileName }: { targetId: string; fileName
   return (
     <div className="mb-4 print:hidden">
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={save} disabled={state === "busy"}>
+        <Button type="button" variant={printable ? "default" : "outline"} onClick={save} disabled={state === "busy"}>
           <Download className="size-4" aria-hidden />
           {state === "busy" ? "Đang tạo ảnh…" : "Lưu thành ảnh"}
         </Button>
-        <Button type="button" variant="outline" onClick={() => window.print()}>
-          <Printer className="size-4" aria-hidden />
-          In
-        </Button>
+        {printable && (
+          <Button type="button" variant="outline" onClick={() => window.print()}>
+            <Printer className="size-4" aria-hidden />
+            In
+          </Button>
+        )}
       </div>
       {state === "failed" && (
         <p role="alert" className="mt-2 text-sm text-red-800">

@@ -14,6 +14,7 @@ import { tiersOf } from "./settings";
 export type Line = {
   type: InvoiceItemType;
   description: string;
+  descriptionEn?: string;
   month?: string;
   quantity: number;
   unitPrice: number;
@@ -106,7 +107,7 @@ function utilityLines(b: Billing, setting: Prices, roomNumbers: Map<number, stri
 }
 
 const extraLines = (b: Billing): Line[] =>
-  b.extras.map((e) => ({ type: e.type, description: e.description, quantity: 1, unitPrice: signedExtra(e), amount: signedExtra(e) }));
+  b.extras.map((e) => ({ type: e.type, description: e.description, descriptionEn: e.descriptionEn, quantity: e.quantity, unitPrice: e.unitPrice ?? signedExtra(e), amount: signedExtra(e) }));
 
 const roomNames = async (tx: Pick<Tx, "room">) => new Map((await tx.room.findMany({ select: { id: true, roomNumber: true } })).map((r) => [r.id, r.roomNumber]));
 

@@ -7,6 +7,7 @@ import type { Actor } from "@/lib/permissions";
 import * as invoices from "@/server/invoices";
 import * as money from "@/server/money";
 import { replaceMeter } from "@/server/readings";
+import * as services from "@/server/services";
 import { runAction, type ActionState } from "@/server/session";
 
 const refresh = () => revalidatePath("/", "layout");
@@ -30,6 +31,15 @@ export async function addExtraAction(_: ActionState, data: FormData) {
 }
 export async function removeExtraAction(_: ActionState, data: FormData) {
   return run("Đã bỏ.", (a) => money.removeExtra(a, id(data)));
+}
+export async function chargeServiceAction(_: ActionState, data: FormData) {
+  return run("Đã thêm dịch vụ.", (a) => services.chargeService(a, all(data)));
+}
+export async function addServiceAction(_: ActionState, data: FormData) {
+  return run("Đã thêm vào bảng giá.", (a) => services.addService(a, all(data)));
+}
+export async function updateServiceAction(_: ActionState, data: FormData) {
+  return run("Đã lưu dịch vụ.", (a) => services.updateService(a, all(data)));
 }
 export async function addFeeAction(_: ActionState, data: FormData) {
   return run("Đã thêm phí.", (a) => money.addFee(a, all(data)));

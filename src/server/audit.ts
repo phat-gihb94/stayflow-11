@@ -1,7 +1,7 @@
 import { db, type Tx } from "@/lib/db";
 import { assertCan, type Actor } from "@/lib/permissions";
 
-const HIDDEN = new Set(["passwordHash", "doorCode", "idNumber", "tokenHash"]);
+const HIDDEN = new Set(["passwordHash", "doorCode", "idNumber", "tokenHash", "mailPassword"]);
 const clean = (value: unknown) =>
   value == null ? null : JSON.stringify(value, (k, v) => (HIDDEN.has(k) && v ? "***" : v));
 

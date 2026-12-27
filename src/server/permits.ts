@@ -1,4 +1,4 @@
-import { formatDay, today, toDay } from "@/lib/dates";
+import { formatDay, formatDayEn, today, toDay } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { assertCan, type Actor } from "@/lib/permissions";
@@ -48,8 +48,7 @@ export async function listPermits(actor: Actor, day = today()) {
 
 /** Lời nhắc soạn sẵn, tiếng Anh trước. Quản lý sửa lại rồi tự gửi cho khách. */
 export function reminderMessage({ name, room, expiry, days, property }: { name: string; room: string; expiry: string; days: number; property: string }) {
-  const [y, m, d] = expiry.split("-").map(Number);
-  const date = `${d} ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1]} ${y}`;
+  const date = formatDayEn(expiry);
   const plural = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
   const en =
     days < 0

@@ -1,6 +1,7 @@
 import { addDays, startOfDay, toDay, today } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { assertCan, can, type Actor } from "@/lib/permissions";
+import { stayProgress } from "@/lib/stays";
 import { leavesInTime, needsReminder, parseRemindDays, permitLeft } from "@/lib/stay-permit";
 import { monthEnd, monthOf, monthStart } from "@/lib/rent";
 import { dueMaintenance } from "./maintenance";
@@ -39,7 +40,7 @@ export async function getOverview(actor: Actor, day = today()) {
           monthlyPrice: true,
           nights: { orderBy: { date: "asc" }, select: { date: true, price: true } },
           primaryGuest: { select: { fullName: true, nationality: true } },
-          guests: { where: { leftAt: null, declaredAt: null }, select: { id: true } },
+          guests: { where: { leftAt: null }, select: { declaredAt: true } },
         },
       },
     },
@@ -71,7 +72,9 @@ export async function getOverview(actor: Actor, day = today()) {
         checkOutDate: stay.checkOutDate,
         paying: payingPrice(stay, day),
         overdue: stay.checkOutDate < day,
-        undeclared: stay.guests.length,
+        undeclared: stay.guests.filter((g) => !g.declaredAt).length,
+        people: stay.guests.length,
+        progress: stayProgress(stay, day),
       },
     };
   });

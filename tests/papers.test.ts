@@ -41,10 +41,12 @@ describe("mã QR trên CCCD", () => {
   const text = "001088012345|012345678|Nguyễn Văn Thử|15041988|Nam|Số 1, Phố Mẫu, Hà Nội|10052021";
   it("lấy đúng từng ô, kể cả thẻ không có số CMND cũ", () => {
     expect(parseCccdQr(text)).toEqual({
-      kind: "CCCD", check: [], warnings: [],
-      fields: { idType: "CCCD", idNumber: "001088012345", fullName: "Nguyễn Văn Thử", dateOfBirth: "1988-04-15", nationality: "VN", gender: "MALE" },
+      kind: "CCCD", check: ["idIssuePlace"], warnings: [],
+      fields: { idType: "CCCD", idNumber: "001088012345", fullName: "Nguyễn Văn Thử", dateOfBirth: "1988-04-15", nationality: "VN", gender: "MALE", permanentAddress: "Số 1, Phố Mẫu, Hà Nội", idIssueDate: "2021-05-10", idIssuePlace: "Cục Cảnh sát quản lý hành chính về trật tự xã hội" },
     });
-    expect(parseCccdQr("079195067890||Trần Thị Mẫu|02091995|Nữ||")?.fields).toMatchObject({ gender: "FEMALE", dateOfBirth: "1995-09-02" });
+    expect(parseCccdQr("079195067890||Trần Thị Mẫu|02091995|Nữ||")?.fields).toEqual({ idType: "CCCD", idNumber: "079195067890", fullName: "Trần Thị Mẫu", dateOfBirth: "1995-09-02", nationality: "VN", gender: "FEMALE" });
+    expect(parseCccdQr(text.replace("10052021", "15082024"))?.fields.idIssuePlace).toBe("Bộ Công an");
+    expect(parseCccdQr(text.replace("10052021", "31022021"))?.fields).not.toHaveProperty("idIssueDate");
   });
   it("bỏ qua mã QR khác hoặc dữ liệu hỏng", () => {
     for (const bad of ["https://example.com", "", "00020101021138540010A000000727", text.replace("15041988", "32131988"), text.replace("001088012345", "1088012345"), text.replace("Nguyễn Văn Thử", "")])
@@ -56,7 +58,7 @@ describe("dòng mã hộ chiếu", () => {
   it("lấy đúng thông tin; hai lần đọc giống nhau thì chắc chắn", () => {
     expect(twice(lines())).toEqual({
       kind: "PASSPORT", check: [], warnings: [],
-      fields: { idType: "PASSPORT", idNumber: "M12345678", fullName: "KIM MINSOO", dateOfBirth: "1995-01-30", nationality: "KR", gender: "MALE" },
+      fields: { idType: "PASSPORT", idNumber: "M12345678", fullName: "KIM MINSOO", dateOfBirth: "1995-01-30", nationality: "KR", gender: "MALE", idExpiry: "2035-03-05", idIssuePlace: "Hàn Quốc" },
     });
     expect(twice(lines({ nation: "D", name: "MUELLER<<ANNA<LENA", sex: "F" })).fields).toMatchObject({ nationality: "DE", fullName: "MUELLER ANNA LENA", gender: "FEMALE" });
     expect(twice(lines({ birth: "150101" })).fields.dateOfBirth).toBe("2015-01-01");
@@ -80,7 +82,7 @@ describe("dòng mã hộ chiếu", () => {
   });
   it("tô vàng đúng ô: đọc một lần, quốc tịch khác nước cấp, tên Việt không dấu", () => {
     const one = fromPassport(mergeReads([findMrz(lines().join("\n"))!])!, DAY)!;
-    expect(one.check.sort()).toEqual(["dateOfBirth", "fullName", "gender", "idNumber", "nationality"]);
+    expect(one.check.sort()).toEqual(["dateOfBirth", "fullName", "gender", "idExpiry", "idIssuePlace", "idNumber", "nationality"]);
     expect(twice(lines({ issuer: "USA" })).check).toEqual(["nationality"]);
     const vn = twice(lines({ nation: "VNM", name: "NGUYEN<<VAN<THU" }));
     expect(vn.check).toEqual(["fullName"]);

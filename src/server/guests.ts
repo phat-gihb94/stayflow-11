@@ -23,6 +23,10 @@ const guestSchema = z
     nationality: z.string("Hãy chọn quốc tịch.").refine(isCountry, "Hãy chọn quốc tịch."),
     idType: z.enum(["PASSPORT", "CCCD", "OTHER"]),
     idNumber: z.string().default("").transform((v) => v.replace(/[\s.-]/g, "").toUpperCase()).pipe(z.string().max(30, "Tối đa 30 ký tự.")),
+    idIssueDate: optionalDay.refine((v) => !v || (v > "1950-01-01" && v <= today()), "Ngày cấp không hợp lệ."),
+    idIssuePlace: zText(150),
+    idExpiry: optionalDay,
+    permanentAddress: zText(300),
     residencePermitType: zText(60),
     residencePermitExpiry: optionalDay,
     phone: zText(30),
@@ -33,6 +37,7 @@ const guestSchema = z
   .superRefine((g, ctx) => {
     if (g.idType === "CCCD" && g.idNumber && !/^\d{12}$/.test(g.idNumber))
       ctx.addIssue({ code: "custom", path: ["idNumber"], message: "CCCD có 12 chữ số." });
+    if (g.idIssueDate && g.idExpiry && g.idExpiry <= g.idIssueDate) ctx.addIssue({ code: "custom", path: ["idExpiry"], message: "Phải sau ngày cấp." });
   });
 
 async function assertUniqueId(tx: Tx, g: { nationality: string; idNumber: string }, exceptId?: number) {

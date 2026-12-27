@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { saveSettingsAction } from "@/app/actions";
-import { ActionForm, MoneyField, SelectField, SubmitButton, TextField } from "@/components/action-form";
+import { ActionForm, MoneyField, SelectField, SubmitButton, TextareaField, TextField } from "@/components/action-form";
 import { CodePrefixFields } from "@/components/code-prefix-fields";
+import { IssuePlaces } from "@/components/issue-places";
 import { PageHeader } from "@/components/page-header";
 import { SettingsTabs } from "@/components/section-tabs";
 import { Section } from "@/components/section";
@@ -32,6 +33,33 @@ export default async function SettingsPage() {
             <TextField name="propertyAddress" label="Địa chỉ" hint="In trên phiếu báo tiền." defaultValue={s.propertyAddress} />
             <TextField name="checkInTime" label="Giờ nhận phòng" hint="Kiểu 24 giờ, VD: 14:00." maxLength={5} defaultValue={s.checkInTime} required />
             <TextField name="checkOutTime" label="Giờ trả phòng" hint="Kiểu 24 giờ, VD: 12:00." maxLength={5} defaultValue={s.checkOutTime} required />
+          </div>
+        </Section>
+
+        <Section title="Bên cho thuê" description="In trên hợp đồng, sổ doanh thu và cuối tin nhắn gửi khách. Ô nào để trống thì hợp đồng chừa dòng chấm để viết tay.">
+          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+            <TextField name="ownerName" label="Họ tên chủ cơ sở" autoComplete="off" defaultValue={s.ownerName} />
+            <TextField name="contactPhone" label="Số điện thoại liên hệ" hint="Khách thấy số này trong tin nhắn." inputMode="tel" autoComplete="off" defaultValue={s.contactPhone} />
+            <TextField name="ownerIdNumber" label="Số CCCD" hint="Chỉ in trên hợp đồng." autoComplete="off" defaultValue={s.ownerIdNumber} />
+            <TextField name="ownerIdIssueDate" label="Ngày cấp CCCD" type="date" max={t} defaultValue={s.ownerIdIssueDate} />
+            <TextField name="ownerIdIssuePlace" label="Nơi cấp CCCD" list="noi-cap" maxLength={150} autoComplete="off" defaultValue={s.ownerIdIssuePlace} />
+            <IssuePlaces />
+            <TextField name="taxCode" label="Mã số thuế" hint="In trên sổ doanh thu." autoComplete="off" defaultValue={s.taxCode} />
+            <TextField name="ownerAddress" label="Địa chỉ của chủ cơ sở" autoComplete="off" defaultValue={s.ownerAddress} className="sm:col-span-2" />
+          </div>
+        </Section>
+
+        <Section title="Hướng dẫn đến nhà" description="Thêm vào tin nhắn hướng dẫn nhận phòng: đường đi, chỗ gửi xe, Wi-Fi. Khách Việt nhận bản tiếng Việt, khách nước ngoài nhận cả hai. Đừng ghi mã cửa ở đây.">
+          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+            <TextareaField name="arrivalGuideVi" label="Tiếng Việt" defaultValue={s.arrivalGuideVi} />
+            <TextareaField name="arrivalGuideEn" label="Tiếng Anh" defaultValue={s.arrivalGuideEn} />
+          </div>
+        </Section>
+
+        <Section title="Điều khoản riêng trong hợp đồng thuê" description="Thêm vào cuối phần điều khoản có sẵn, ví dụ giờ yên tĩnh, thú cưng, hút thuốc. Mỗi dòng một ý, hai bản nên có cùng số dòng.">
+          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+            <TextareaField name="contractTermsVi" label="Tiếng Việt" rows={5} defaultValue={s.contractTermsVi} />
+            <TextareaField name="contractTermsEn" label="Tiếng Anh" rows={5} defaultValue={s.contractTermsEn} />
           </div>
         </Section>
 

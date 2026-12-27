@@ -6,8 +6,8 @@ import { House } from "@/components/house";
 import { PageHeader } from "@/components/page-header";
 import { ROOM_STATE } from "@/components/room-state";
 import { ScrollOnChange } from "@/components/scroll-on-change";
+import { RoomTabs } from "@/components/room-tabs";
 import { Section } from "@/components/section";
-import { Tabs } from "@/components/tabs";
 import { UnsavedGuard } from "@/components/unsaved-guard";
 import { formatDay, today } from "@/lib/dates";
 import { formatAmount, formatVnd } from "@/lib/money";
@@ -27,12 +27,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
   return (
     <div data-wide>
       <PageHeader title="Phòng và giá">Đổi giá ở đây chỉ áp dụng cho booking tạo từ bây giờ.</PageHeader>
-      <Tabs
-        items={[
-          { href: "/phong", label: "Các phòng", active: true },
-          { href: "/phong/gia", label: "Giá lễ, cao điểm", active: false },
-        ]}
-      />
+      <RoomTabs active="phong" />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="lg:order-2">
           <p className="mb-2 text-sm text-muted-foreground">Bấm vào phòng để xem và sửa. Giá đêm nay, {formatDay(today())}.</p>

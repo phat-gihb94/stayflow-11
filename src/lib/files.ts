@@ -33,7 +33,7 @@ export async function cleanPhoto(data: Buffer) {
     const image = sharp(data, { limitInputPixels: 60_000_000 });
     const { format } = await image.metadata();
     if (!format || !["jpeg", "png", "webp"].includes(format)) throw new Error("format");
-    return await image.rotate().resize(1800, 1800, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    return await image.rotate().resize(1800, 1800, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();
   } catch {
     throw new AppError("Không đọc được ảnh. Hãy dùng ảnh JPG, PNG hoặc WebP.");
   }

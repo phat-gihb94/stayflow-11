@@ -160,7 +160,7 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - **`User`**: `username`, `passwordHash`, `fullName`, `role` (`ADMIN | VIEWER`), `isActive`.
 - **`RoleGrant`**: ủy quyền tạm thời. `userId`, `startsAt`, `endsAt`, `grantedById`, `revokedAt`.
 - **`Session`**: phiên đăng nhập. `tokenHash`, `userId`, `expiresAt`.
-- **`Setting`**: tài khoản ngân hàng, tên và địa chỉ cơ sở, giờ nhận/trả, bảng tỷ lệ tháng lẻ, đơn giá điện nước, ngày cuối tuần, thời hạn giữ ảnh giấy tờ, ngưỡng doanh thu để cảnh báo thuế, `codePrefixes` (ký tự đầu của mã booking theo nguồn), `permitRemindDays` (3 mốc nhắc gia hạn tạm trú).
+- **`Setting`**: tài khoản ngân hàng, tên và địa chỉ cơ sở, giờ nhận/trả, bảng tỷ lệ tháng lẻ, đơn giá điện nước, ngày cuối tuần, thời hạn giữ ảnh giấy tờ, ngưỡng doanh thu để cảnh báo thuế, mẫu phiếu xác nhận, ảnh bìa, logo, Gmail gửi thư (`mailPassword` đã mã hóa), `codePrefixes` (ký tự đầu của mã booking theo nguồn), `permitRemindDays` (3 mốc nhắc gia hạn tạm trú), thông tin bên cho thuê (`ownerName`, `ownerIdNumber`, `ownerAddress`, `contactPhone`, `taxCode`), hướng dẫn đến nhà và điều khoản hợp đồng riêng (mỗi loại có bản Việt và Anh).
 - **`Note`**: ghi chú chung ở Tổng quan. `content`, `createdById`, `doneAt`, `doneById`.
 - **`AuditLog`**: `userId`, `action`, `entity`, `entityId`, `before`, `after`.
 
@@ -170,21 +170,22 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - **`RoomBlock`**: `roomId`, `startDate`, `endDate`, `reason`.
 
 **Khách và booking**
-- **`Guest`**: `fullName`, `gender`, `dateOfBirth`, `nationality`, `idType` (`CCCD | PASSPORT | OTHER`), `idNumber`, `residencePermitType`, `residencePermitExpiry`, `phone`, `email`, `licensePlate`, `idFrontPath`, `idBackPath`, `notes`.
-- **`Booking`**: `code` (duy nhất), `roomId`, `primaryGuestId`, `type` (`SHORT_TERM | LONG_TERM`), `source` (`DIRECT | ZALO | AIRBNB | BOOKING | AGODA | OTHER`), `externalId`, `checkInDate`, `checkOutDate`, `actualCheckInAt`, `actualCheckOutAt`, `monthlyPrice`, `depositRequired`, `status` (`CONFIRMED | CHECKED_IN | CHECKED_OUT | CANCELLED | NO_SHOW`), `contractPath`, `notes`.
+- **`Guest`**: `fullName`, `gender`, `dateOfBirth`, `nationality`, `idType` (`CCCD | PASSPORT | OTHER`), `idNumber`, `idIssueDate`, `idIssuePlace`, `idExpiry`, `permanentAddress`, `residencePermitType`, `residencePermitExpiry`, `phone`, `email`, `licensePlate`, `idFrontPath`, `idBackPath`, `notes`.
+- **`Booking`**: `code` (duy nhất), `roomId`, `primaryGuestId`, `type` (`SHORT_TERM | LONG_TERM`), `source` (`DIRECT | ZALO | AIRBNB | BOOKING | AGODA | OTHER`), `externalId`, `checkInDate`, `checkOutDate`, `actualCheckInAt`, `actualCheckOutAt`, `monthlyPrice`, `depositRequired`, `confirmSentAt`, `confirmSentTo`, `confirmSentBy`, `status` (`CONFIRMED | CHECKED_IN | CHECKED_OUT | CANCELLED | NO_SHOW`), `contractPath`, `notes`.
 - **`BookingGuest`**: mọi người ở trong phòng. `bookingId`, `guestId`, `arrivedAt`, `leftAt`, `declaredAt`, `declaredById`, `declarationRef`, `permitRemindedAt`, `permitRemindedFor` (hạn lúc nhắc), `permitRemindedBy`.
 - **`BookingRoom`**: booking giữ phòng nào trong đoạn ngày nào. `bookingId`, `roomId`, `fromDate`, `toDate`. Chuyển phòng giữa kỳ thì có nhiều đoạn. Kiểm tra trùng lịch, vẽ lịch và tính tỷ lệ lấp đầy đều dựa vào bảng này.
 - **`BookingNight`**: `bookingId`, `date`, `price`. Dùng cho ngắn hạn.
 - **`BookingChange`**: lịch sử gia hạn, chuyển phòng, đổi giá. Gồm ngày hiệu lực, giá trị cũ và mới.
 - **`BookingFee`**: phí dịch vụ cố định hằng tháng của booking dài hạn. `bookingId`, `name`, `amount`, `isActive`.
-- **`BookingExtra`**: phụ thu, bồi thường, giảm giá thêm tay. `bookingId`, `type`, `description`, `amount`, `date`, `invoiceId` (trống khi chưa vào phiếu).
+- **`Service`**: bảng giá dịch vụ. `name`, `nameEn`, `unit`, `price`, `isActive`.
+- **`BookingExtra`**: dịch vụ, phụ thu, bồi thường, giảm giá. `bookingId`, `type`, `description`, `descriptionEn`, `serviceId`, `quantity`, `unitPrice` (chốt lúc ghi), `amount`, `date`, `invoiceId` (trống khi chưa vào phiếu).
 - **`Visitor`**: người đến thăm. `bookingId`, `roomNumber`, `fullName`, `idType`, `idNumber`, `phone`, `arrivedAt`, `leftAt`, `recordedById`, `idFrontPath`, `idBackPath`.
 
 **Tiền**
 - **`UtilityReading`**: `roomId`, `bookingId`, `readAt`, `kind` (`MOVE_IN | MONTHLY | MOVE_OUT | METER_OLD_END | METER_NEW_START`), `electric`, `water`, `photoPath` (đồng hồ điện), `waterPhotoPath`, `invoiceId` (đã tính tiền ở phiếu nào).
 - **`UtilityBill`**: `month`, `year`, `type` (`ELECTRIC | WATER`), `totalUsage`, `totalAmount`.
 - **`Invoice`**: chỉ dùng cho khách dài hạn; khách ngắn hạn có phiếu tính trực tiếp từ booking. `number` (duy nhất), `bookingId`, `month` (trống với phiếu cuối), `liveKey` (duy nhất, chặn lập trùng kỳ), `periodStart`, `periodEnd`, `total`, `dueDate`, `status` (`UNPAID | PARTIAL | PAID | VOID`), `voidReason`, `notes`. Trạng thái tính từ các khoản thu.
-- **`InvoiceItem`**: `invoiceId`, `type` (`ROOM | ELECTRIC | WATER | SERVICE | EXTRA | DAMAGE | DISCOUNT`), `description`, `quantity`, `unitPrice`, `amount`, `oldReading`, `newReading`.
+- **`InvoiceItem`**: `invoiceId`, `type` (`ROOM | ELECTRIC | WATER | SERVICE | EXTRA | DAMAGE | DISCOUNT`), `description`, `descriptionEn`, `quantity`, `unitPrice`, `amount`, `oldReading`, `newReading`.
 - **`Payment`**: `bookingId`, `invoiceId` (trống khi là tiền trả trước), `direction` (`IN | REFUND`), `amount`, `method` (`CASH | TRANSFER | CARD | OTA | DEPOSIT | OFFSET`), `paidDate`, `receivedById`, `settlementId`, `voidedAt`. `OFFSET` là bù trừ giữa hai phiếu, không tính vào doanh thu.
 - **`DepositEntry`**: `bookingId`, `type` (`RECEIVED | APPLIED | REFUNDED | FORFEITED`), `amount`, `date`, `method`, `notes`, `settlementId`, `voidedAt`.
 - **`Expense`**: `date`, `category` (`ELECTRIC_WATER | LAUNDRY | AMENITIES | REPAIR | INTERNET | OTA_FEE | TAX | OTHER`), `amount`, `roomId`, `maintenanceId`, `description`.
@@ -203,17 +204,26 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Số phòng đang ở (tách ngắn và dài hạn), trống sạch, chờ dọn, đang khóa, công nợ, tiền cọc đang giữ.
 - **Ghi chú chung:** quản lý viết, sửa, xóa, đánh dấu xong. Người chỉ xem đọc được.
 - Việc hôm nay: khách đến, khách đi, **khách chưa khai báo**, hóa đơn quá hạn, hợp đồng hết hạn trong 30 ngày, bảo trì đến hạn, hạn tạm trú của khách nước ngoài theo các mốc nhắc, người đến thăm chưa ghi giờ ra khi đã khuya.
-- Ngôi nhà: tầng 6 ở trên, tầng 1 ở dưới. Mỗi phòng có số phòng, màu trạng thái, tên khách, loại thuê, ngày trả, giá (đang ở: giá khách đang trả; còn lại: giá đêm nay và giá tháng), khách đặt trước gần nhất (phòng trống đã có người đặt thì màu tím), biểu tượng cảnh báo.
+- Ngôi nhà: tầng 6 ở trên, tầng 1 ở dưới. Mỗi phòng có số phòng, màu trạng thái, tên khách, số người, loại thuê, đã ở tới đâu ("2/3 đêm", "tháng 1/6"), ngày trả, giá (đang ở: giá khách đang trả; còn lại: giá đêm nay và giá tháng), khách đặt trước gần nhất (phòng trống đã có người đặt thì màu tím), biểu tượng cảnh báo.
 - Lịch timeline: 11 phòng theo ngày trong tháng, có cả khoảng bảo trì. Bấm ô trống để tạo booking.
+- Chú thích dưới ngôi nhà kèm số phòng; bấm một mục thì các phòng khác mờ đi.
+- Lịch phòng xếp theo tầng, chọn 7 hoặc 31 ngày. Hàng đầu là số phòng còn trống mỗi đêm. Có dấu đã dọn/chưa dọn cạnh số phòng, vạch giờ hiện tại, và dấu trên thanh khi khách chưa khai báo hoặc còn nợ (dấu còn nợ chỉ quản lý thấy).
 
 ### 6.2. Booking
 - Bốn tab: **Nhận phòng** (khách đến hôm nay và khách trễ), **Sắp đến** (từ ngày mai, có nút "Khách đến sớm"), **Đang ở**, **Lịch sử** (đã trả phòng, đã hủy, không đến). Trả phòng làm trong trang của khách đang ở.
+- Máy tính hiện dạng bảng có giá, tổng tiền, đã trả, còn phải trả và nút việc tiếp theo; điện thoại hiện thẻ gọn. Dài hạn chỉ tính phiếu đã lập. Người chỉ xem không có cột tiền và nút. Lọc theo khoảng ngày, tải Excel.
 - **Mã booking:** ký tự đầu theo nguồn khách + năm tháng + số thứ tự, VD `AG2612-001`. Ký tự đầu sửa ở Cấu hình, 2 đến 4 chữ cái, chỉ áp dụng cho booking mới. Mã của OTA lưu riêng, tìm được nhưng người chỉ xem không thấy.
 - Tạo nhanh: chọn phòng, ngày, loại, khách cũ hoặc mới. Xem ngay giá từng đêm và sửa được.
 - **Check-in** đi từng bước trên một màn hình: người ở và giấy tờ, tiền, điện nước kèm ảnh đồng hồ (chỉ dài hạn, bắt buộc nhập số), mã cửa và ghi chú, xác nhận. Thiếu giấy tờ hoặc tiền thì báo đỏ, không chặn. Kết thúc bằng màn hình khai báo lưu trú.
 - **Check-out:** kiểm tra công nợ, nhắc đổi mã cửa, chuyển phòng sang `DIRTY`. Dài hạn thêm chỉ số cuối và quyết toán cọc. Còn nợ thì cảnh báo, vẫn cho trả phòng nếu xác nhận.
 - Gia hạn, trả sớm, chuyển phòng, hủy, khách không đến.
-- Đính kèm file hợp đồng PDF. Tự soạn hợp đồng chưa nằm trong phạm vi này.
+- **Soạn hợp đồng thuê** Việt – Anh cho booking dài hạn: điền sẵn từ booking và Cấu hình, tải file Word hoặc in. Ngày cấp, nơi cấp, ngày hết hạn và địa chỉ thường trú lấy từ hồ sơ khách. Thiếu thông tin thì chừa dòng chấm và nêu rõ thiếu gì. Chọn được ngày ký, số ngày báo trước (từ 30), số ngày trả cọc. Mẫu nằm ở `src/lib/contract.ts`. App không lưu bản nháp.
+- Đính kèm file hợp đồng PDF đã ký.
+- **Tin nhắn cho khách:** app soạn sẵn hướng dẫn nhận phòng, nhắc tiền (dài hạn mỗi phiếu một tin) và nhắc trả phòng. Khách Việt nhận tiếng Việt; khách nước ngoài nhận tiếng Anh rồi tiếng Việt. Quản lý chép sang Zalo, WhatsApp hoặc mở email; app không tự gửi. Không đưa mã cửa vào tin nhắn.
+- **Phiếu xác nhận đặt phòng** gửi trước khi khách đến: ảnh bìa, lời chào, phòng, dịch vụ, đã trả trước, còn phải trả, chính sách hủy, nội quy. Không có số giấy tờ. Khách nước ngoài nhận tiếng Anh rồi tiếng Việt. Lưu ảnh, in PDF, hoặc gửi email.
+- **Phiếu nhận phòng** in để ký: có số giấy tờ, người ở cùng, giờ nhận, tiền, nội quy, hai ô ký; dài hạn thêm tiền cọc và số điện nước lúc nhận. Không thay hợp đồng.
+- **Email hai cách:** gửi thẳng bằng Gmail (mật khẩu ứng dụng nhập ở Cài đặt, mã hóa bằng khóa suy ra từ `data/backup.key`), hoặc mở thư để tự gửi rồi đánh dấu. App chỉ gửi khi có người bấm. Gửi hỏng thì báo lý do và không ghi là đã gửi. Khôi phục bằng khóa khác thì phải nhập lại mật khẩu.
+- Mẫu phiếu, ảnh bìa, logo sửa ở Cài đặt, mục Phiếu và email. Mẫu nằm ở `src/lib/slip.ts`.
 
 ### 6.3. Khách và khai báo lưu trú
 - **Khách đang ở:** xếp theo số phòng, mỗi người một dòng gồm tên, nước, số hộ chiếu hoặc CCCD. Tìm theo số phòng, tên, SĐT, số giấy tờ.
@@ -223,7 +233,7 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Màn hình khai báo hiện đủ thông tin theo thứ tự cần nhập, có nút sao chép từng ô. App **không** tự gửi lên cổng của công an.
 - **Xuất file tải lên cổng Bộ Công an**, riêng cho khách Việt Nam và khách nước ngoài: chọn khách, tải file, đưa lên cổng, rồi đánh dấu cả nhóm. Khách thiếu thông tin bắt buộc thì không đưa vào file và nêu rõ thiếu gì. Khách Việt Nam phải có lý do cư trú: ngắn hạn điền sẵn "Du lịch", dài hạn phải chọn. Địa chỉ cư trú không bắt buộc nên để trống. Ngoài ra còn Excel/CSV để đối chiếu.
 - Đánh dấu đã khai báo, lưu người làm, thời điểm và mã xác nhận.
-- **Đọc ảnh giấy tờ:** lấy thông tin từ mã QR trên CCCD và hai dòng mã ở cuối trang hộ chiếu, điền sẵn vào hồ sơ. Không tự lưu. Hộ chiếu chỉ được nhận khi mọi mã kiểm tra khớp; ô chưa có hai lần đọc trùng nhau thì tô vàng. Đọc trên máy chạy app, không gửi ảnh ra ngoài. Chưa đọc trang visa và dấu nhập cảnh.
+- **Đọc ảnh giấy tờ:** lấy thông tin từ mã QR trên CCCD (gồm ngày cấp, địa chỉ thường trú) và hai dòng mã ở cuối trang hộ chiếu (gồm ngày hết hạn, nước cấp), điền sẵn vào hồ sơ. Nơi cấp CCCD không có trong mã QR nên app chỉ gợi ý theo ngày cấp. Hộ chiếu không có ngày cấp và địa chỉ trong dòng mã, phải nhập tay. Đọc lại ảnh cũ thì chỉ điền ô còn trống. Không tự lưu. Hộ chiếu chỉ được nhận khi mọi mã kiểm tra khớp; ô chưa có hai lần đọc trùng nhau thì tô vàng. Đọc trên máy chạy app, không gửi ảnh ra ngoài. Chưa đọc trang visa và dấu nhập cảnh.
 - **Hạn tạm trú:** danh sách khách nước ngoài đang ở và sắp đến, kèm số ngày còn lại. Cảnh báo khi ngày trả phòng sau hạn, ở lúc đặt phòng cho khách cũ và ở trang booking. Chỉ cảnh báo, không chặn. Gợi ý ngày hết hạn từ ngày nhập cảnh và diện miễn thị thực; dấu nhập cảnh là căn cứ đúng. Loại tạm trú chọn từ danh sách (`src/lib/permit-types.ts`), loại khác thì tự nhập.
 - **Nhắc gia hạn:** ba mốc sửa được, mặc định 14, 7 và 3 ngày; quá hạn thì nhắc mỗi ngày. App soạn sẵn lời nhắc Anh – Việt để quản lý tự gửi, và lưu ngày đã nhắc. Khách rời đi trước hạn thì không nhắc.
 - **Người đến thăm:** ghi giờ vào, giờ ra, giấy tờ, thăm phòng nào. Chụp CCCD hoặc hộ chiếu thì app đọc, điền sẵn và lưu ảnh; người từng đến thì dùng lại ảnh cũ. Ảnh giữ theo thời hạn ở Cấu hình, quá hạn thì nhắc xóa. Tìm và xuất Excel.
@@ -231,7 +241,9 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 ### 6.4. Hóa đơn
 - Chốt điện nước: danh sách phòng dài hạn, nhập số mới, xem trước, rồi tạo phiếu hàng loạt. Mỗi kỳ một phòng chỉ tạo một lần.
 - Phí dịch vụ (rác, Wi-Fi, gửi xe...) thêm từng dòng. Có thể lưu phí cố định cho từng booking.
+- **Bảng giá dịch vụ** (Phòng và giá, mục Dịch vụ): tên Việt – Anh, đơn vị, giá, ngừng bán. Ghi cho khách thì chọn dịch vụ và nhập số lượng, app nhân tiền; tên, số lượng và đơn giá chốt tại lúc ghi. Ngắn hạn cộng vào tiền phòng, dài hạn vào phiếu kế tiếp. Không quản lý tồn kho và giá vốn.
 - Phiếu báo tiền **song ngữ Việt – Anh**, kèm VietQR đúng số còn phải trả. Nội dung chuyển khoản là mã hóa đơn.
+- **Phiếu tiền cọc:** ở bước Tiền khi nhận phòng và ở trang booking dài hạn, chọn Chuyển khoản thì hiện phiếu song ngữ kèm VietQR đúng số tiền đang nhập, nội dung `COC` + mã đặt phòng. Chọn hình thức khác thì ẩn. App không tự biết tiền đã vào tài khoản, người thu vẫn bấm Ghi nhận cọc.
 - Tải PNG, in PDF, ghi nhận thu tiền nhiều lần và nhiều hình thức.
 - Phiếu báo tiền không thay cho hóa đơn điện tử theo quy định thuế.
 
@@ -244,8 +256,10 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Theo tháng và năm: thực thu (ngắn hạn, dài hạn), chi phí theo danh mục, lợi nhuận, công nợ, tiền cọc đang giữ.
 - Thực thu = khoản thu − hoàn tiền + phần cọc cấn trừ hoặc giữ lại. Tiền cọc nhận vào không phải doanh thu.
 - Tỷ lệ lấp đầy = số đêm có khách / số đêm có thể bán, trừ ngày khóa phòng.
+- Dịch vụ đã bán: số lượng và tiền theo ngày ghi, gồm cả khoản chưa thu, không tính booking đã hủy.
 - Doanh thu lũy kế năm theo từng loại thuê. Cộng cả hai loại, cảnh báo từ 80% ngưỡng thuế và khi vượt ngưỡng. App không tính số thuế phải nộp.
 - Xuất Excel.
+- **Sổ doanh thu mẫu S1a-HKD** theo tháng hoặc năm, chỉ quản lý tải được: mỗi khoản một dòng theo ngày nhận tiền, hoàn tiền ghi số âm, không gồm tiền cọc đang giữ. Tổng bằng thực thu. Vượt ngưỡng thuế thì app nhắc hỏi về mẫu S2a-HKD.
 
 ### 6.7. Sao lưu mã hóa lên Google Drive
 
@@ -317,6 +331,16 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 - Vượt ngưỡng thì phải dùng hóa đơn điện tử.
 - Nguồn: [ehotel](https://ehotel.vn/thue-homestay-airbnb-2026), [ehkd](https://ehkd.xyz/bai-viet/vua-cho-thue-nha-vua-kinh-doanh-luu-tru-tinh-thue-2026).
 
+**Sổ doanh thu** (Thông tư 152/2025/TT-BTC, áp dụng từ 01/01/2026)
+- Hộ chưa phải nộp thuế GTGT và TNCN dùng mẫu S1a-HKD; vượt ngưỡng thì dùng S2a-HKD.
+- Bố cục mẫu chép từ nguồn thứ cấp, **chưa đối chiếu phụ lục gốc**. Chưa rõ ghi doanh thu theo ngày nhận tiền hay theo kỳ thuê; app đang theo ngày nhận tiền. Hỏi cơ quan thuế.
+- Nguồn: [LuatVietnam](https://luatvietnam.vn/bieu-mau/mau-so-doanh-thu-ban-hang-hoa-dich-vu-cua-ho-kinh-doanh-571-106407-article.html).
+
+**Hợp đồng thuê**
+- Luật Nhà ở 2023 (27/2023/QH15): Điều 163 về nội dung bắt buộc, Điều 164 không bắt buộc công chứng hợp đồng thuê, Điều 172 về các trường hợp chấm dứt trước hạn và báo trước ít nhất 30 ngày.
+- [Luật Nhà ở 2026](https://luatvietnam.vn/dat-dai/luat-nha-o-2026-so-56-2026-qh16-459284-d1.html) (56/2026/QH16) thay thế từ **01/07/2027**. Chính phủ sẽ quy định loại hợp đồng phải công chứng (Điều 120). Hợp đồng kéo qua ngày này cần xem lại; mẫu của app không ghi số điều luật.
+- Phần phạt cọc và trả bằng đồng Việt Nam trong mẫu chưa đối chiếu văn bản gốc. **Nhờ người rành luật xem mẫu trước khi dùng.**
+
 **Lưu thông tin và an ninh trật tự** (Nghị định 96/2016, sửa bởi Nghị định 58/2026 và 392/2026, áp dụng từ 15/11/2026)
 - Lưu thông tin khách **và người đến thăm** ít nhất 36 tháng, bằng sổ hoặc phần mềm, ghi trước khi vào phòng.
 - Cơ sở lưu trú từ 29 phòng trở xuống xin giấy chứng nhận đủ điều kiện an ninh trật tự ở công an cấp xã. Hồ sơ cần giấy tờ phòng cháy.
@@ -339,7 +363,9 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 | 4 | Người chỉ xem có mở được từng phiếu và khoản thu? | Không, chỉ thấy tổng ở Báo cáo và Tổng quan |
 | 5 | Hạn trả tiền hằng tháng | Ngày 5 |
 | 6 | Phí cố định (Wi-Fi, gửi xe) trong tháng lẻ | Cùng tỷ lệ với tiền phòng |
+| 7 | Hợp đồng: báo trước khi chấm dứt, trả cọc sau khi trả phòng | 30 ngày, 7 ngày; sửa được khi soạn |
+| 8 | Hợp đồng: chấm dứt trước hạn không có lý do hợp lệ | Khách mất cọc; chủ nhà trả cọc và thêm một khoản bằng cọc |
 
 **Đã chốt:** giữ thông tin và ảnh giấy tờ 36 tháng.
 
-**Chủ nhà chuẩn bị, chưa cần ngay:** danh sách phòng thật và giá (trước khi dùng thật), tài khoản ngân hàng và đơn giá điện nước nhập ở Cấu hình, tài khoản cổng khai báo để thử tải file lên, mẫu hợp đồng nếu có.
+**Chủ nhà chuẩn bị, chưa cần ngay:** danh sách phòng thật và giá (trước khi dùng thật), tài khoản ngân hàng và đơn giá điện nước nhập ở Cấu hình, tài khoản cổng khai báo để thử tải file lên, thông tin bên cho thuê ở Cấu hình.

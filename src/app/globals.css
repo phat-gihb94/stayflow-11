@@ -127,3 +127,13 @@
     @apply font-sans;
     }
 }
+
+/* Ngôi nhà ở Tổng quan: chọn một mục trong chú thích thì phòng không thuộc mục đó mờ đi. */
+[data-highlight="READY"] [data-tags]:not([data-tags~="READY"]),
+[data-highlight="RESERVED"] [data-tags]:not([data-tags~="RESERVED"]),
+[data-highlight="OCCUPIED"] [data-tags]:not([data-tags~="OCCUPIED"]),
+[data-highlight="DIRTY"] [data-tags]:not([data-tags~="DIRTY"]),
+[data-highlight="MAINTENANCE"] [data-tags]:not([data-tags~="MAINTENANCE"]),
+[data-highlight="UNDECLARED"] [data-tags]:not([data-tags~="UNDECLARED"]) {
+  opacity: 0.3;
+}

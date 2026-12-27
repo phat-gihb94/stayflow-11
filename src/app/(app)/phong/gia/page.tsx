@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { deleteRatesAction, setRatesAction } from "@/app/stay-actions";
 import { ActionForm, MoneyField, SubmitButton, TextField } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
+import { RoomTabs } from "@/components/room-tabs";
 import { Section } from "@/components/section";
-import { Tabs } from "@/components/tabs";
 import { formatDay, today } from "@/lib/dates";
 import { formatVnd } from "@/lib/money";
 import { listRates, listRooms } from "@/server/rooms";
@@ -17,12 +17,7 @@ export default async function RatesPage() {
   return (
     <>
       <PageHeader title="Phòng và giá">Giá đặt riêng cho ngày lễ, Tết, cao điểm. Được ưu tiên hơn giá cuối tuần. Booking đã tạo giữ nguyên giá.</PageHeader>
-      <Tabs
-        items={[
-          { href: "/phong", label: "Các phòng", active: false },
-          { href: "/phong/gia", label: "Giá lễ, cao điểm", active: true },
-        ]}
-      />
+      <RoomTabs active="gia" />
       <div className="space-y-5">
         <Section title="Đặt giá">
           <ActionForm action={setRatesAction} className="space-y-3">

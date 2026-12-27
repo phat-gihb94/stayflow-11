@@ -16,6 +16,12 @@ export const BOOKING_SOURCE = {
 } as const;
 export const GENDER = { MALE: "Nam", FEMALE: "Nữ", OTHER: "Khác" } as const;
 export const ID_TYPE = { PASSPORT: "Hộ chiếu", CCCD: "CCCD", OTHER: "Khác" } as const;
+/** Tên giấy tờ trên hợp đồng và phiếu hai thứ tiếng. */
+export const ID_LABEL = {
+  PASSPORT: { vi: "Hộ chiếu", en: "Passport" },
+  CCCD: { vi: "CCCD", en: "ID card" },
+  OTHER: { vi: "Giấy tờ", en: "ID document" },
+} as const;
 export const CHANGE_TYPE = {
   EXTEND: "Gia hạn",
   SHORTEN: "Trả sớm",
@@ -42,6 +48,19 @@ export const ITEM_TYPE_EN = {
   DAMAGE: "Damage",
   DISCOUNT: "Discount",
 } as const;
+/** Đơn vị trong bảng giá dịch vụ. Tiếng Anh: số ít, số nhiều. */
+export const SERVICE_UNIT = {
+  TURN: ["lượt", "time", "times"],
+  DAY: ["ngày", "day", "days"],
+  HOUR: ["giờ", "hour", "hours"],
+  PERSON: ["người", "person", "people"],
+  KG: ["kg", "kg", "kg"],
+  ITEM: ["cái", "item", "items"],
+  CAN: ["lon", "can", "cans"],
+  BOTTLE: ["chai", "bottle", "bottles"],
+  MEAL: ["suất", "serving", "servings"],
+} as const;
+export type ServiceUnit = keyof typeof SERVICE_UNIT;
 /** Các loại khoản thêm tay vào booking. */
 export const EXTRA_TYPES = ["EXTRA", "SERVICE", "DAMAGE", "DISCOUNT"] as const;
 export const INVOICE_STATUS = { UNPAID: "Chưa thu", PARTIAL: "Thu một phần", PAID: "Đã thu đủ", VOID: "Đã hủy" } as const;

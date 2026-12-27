@@ -9,17 +9,33 @@ import { Button } from "@/components/ui/button";
 import { useUnsavedGuard } from "@/components/unsaved-guard";
 import { addDays, formatDay, isDay } from "@/lib/dates";
 import type { PaperReading } from "@/lib/id-papers";
+import { IssuePlaces } from "@/components/issue-places";
 import { GENDER, ID_TYPE } from "@/lib/labels";
 import { findPermitType, PERMIT_GROUPS, VISA_FREE_LABEL } from "@/lib/permit-types";
 import { lastAllowedDay, visaFreeDays } from "@/lib/stay-permit";
+import { fold } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
-const KEYS = ["fullName", "gender", "dateOfBirth", "nationality", "idType", "idNumber", "residencePermitType", "residencePermitExpiry", "phone", "email", "licensePlate", "notes"] as const;
+const KEYS = ["fullName", "gender", "dateOfBirth", "nationality", "idType", "idNumber", "idIssueDate", "idIssuePlace", "idExpiry", "permanentAddress", "residencePermitType", "residencePermitExpiry", "phone", "email", "licensePlate", "notes"] as const;
 type Key = (typeof KEYS)[number];
 type Values = Record<Key, string>;
 type Mark = "read" | "check";
+const LABEL: Partial<Record<Key, string>> = {
+  fullName: "họ tên",
+  gender: "giới tính",
+  dateOfBirth: "ngày sinh",
+  nationality: "quốc tịch",
+  idType: "loại giấy tờ",
+  idNumber: "số giấy tờ",
+  idIssueDate: "ngày cấp",
+  idIssuePlace: "nơi cấp",
+  idExpiry: "ngày hết hạn",
+  permanentAddress: "địa chỉ thường trú",
+};
 type Filled = { values: Partial<Values>; marks: Partial<Record<Key, Mark>>; before: Partial<Values> };
 
+/** Hộ chiếu ghi tên không dấu và họ đứng trước, nên so theo từng chữ, bỏ dấu. */
+const words = (s: string) => fold(s).split(/\s+/).sort().join(" ");
 const EMPTY: Filled = { values: {}, marks: {}, before: {} };
 const IMAGES = "image/jpeg,image/png,image/webp";
 
@@ -59,7 +75,8 @@ export function GuestEditor({
     setRound((r) => r + 1);
   };
 
-  async function read() {
+  /** `keep`: đọc lại ảnh cũ thì chỉ điền ô còn trống. Ảnh mới thì thay theo ảnh, có ghi giá trị trước đó. */
+  async function read(keep: boolean) {
     const typed = unsaved();
     setReading(true);
     setResult(null);
@@ -71,8 +88,28 @@ export function GuestEditor({
         return;
       }
       const { kind, fields, check, warnings } = r.data as PaperReading;
-      fill(fields, Object.fromEntries(Object.keys(fields).map((k) => [k, check.includes(k as keyof typeof fields) ? "check" : "read"])), typed);
+      const now = { ...guest, ...typed };
+      const read = Object.entries(fields) as [keyof typeof fields, string][];
       const name = kind === "CCCD" ? "mã QR trên CCCD" : "hộ chiếu";
+      const marks = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, check.includes(k as keyof typeof fields) ? "check" : "read"])) as Filled["marks"];
+      if (keep) {
+        // Loại giấy tờ luôn có sẵn một giá trị mặc định, nên chỉ coi là đã nhập khi đã có số.
+        const has = (k: Key) => !!(k === "idType" ? now.idNumber : now[k]);
+        const empty = read.filter(([k]) => !has(k));
+        // Nơi cấp chỉ là gợi ý, nên khác với chữ đã gõ là chuyện thường.
+        const differ = read.filter(([k, v]) => has(k) && k !== "idIssuePlace" && words(now[k]) !== words(v)).map(([k]) => LABEL[k]);
+        fill(Object.fromEntries(empty), marks(empty.map(([k]) => k)), typed);
+        setResult({
+          ok: true,
+          text: empty.length ? `Đã điền ${empty.length} ô còn trống từ ${name}, chưa lưu. Ô đã có chữ được giữ nguyên. So lại với giấy tờ rồi bấm Lưu thông tin.` : `Ảnh không có thêm thông tin cho ô nào còn trống.`,
+          warnings: [...(differ.length ? [`Ảnh ghi khác với ô đang có: ${differ.join(", ")}. Hãy so lại với giấy tờ.`] : []), ...warnings],
+        });
+        return;
+      }
+      // Đổi sang giấy tờ khác thì ngày cấp, nơi cấp, ngày hết hạn của giấy tờ cũ không còn đúng.
+      const renewed = now.idNumber && now.idNumber !== fields.idNumber;
+      const old = renewed ? (["idIssueDate", "idIssuePlace", "idExpiry"] as const).filter((k) => now[k] && !fields[k]) : [];
+      fill({ ...Object.fromEntries(old.map((k) => [k, ""])), ...fields }, { ...Object.fromEntries(old.map((k) => [k, "check" as const])), ...marks(read.map(([k]) => k)) }, typed);
       setResult({ ok: true, text: `Đã điền từ ${name}, chưa lưu. So lại với giấy tờ${check.length ? ", nhất là các ô màu vàng," : ""} rồi bấm Lưu thông tin.`, warnings });
     } catch {
       setResult({ ok: false, text: "Không đọc được ảnh. Kiểm tra kết nối mạng rồi thử lại.", warnings: [] });
@@ -90,7 +127,7 @@ export function GuestEditor({
         <ActionForm
           action={async (state, data) => {
             const next = await savePhotosAction(state, data);
-            if (next?.ok) void read();
+            if (next?.ok) void read(false);
             return next;
           }}
           resetOnSuccess
@@ -108,9 +145,9 @@ export function GuestEditor({
 
       <Section title="Thông tin">
         {hasPhoto && (
-          <Button type="button" variant="outline" onClick={() => void read()} disabled={reading} className="mb-3">
+          <Button type="button" variant="outline" onClick={() => void read(true)} disabled={reading} className="mb-3">
             <ScanText className="size-4" aria-hidden />
-            {reading ? "Đang đọc ảnh…" : "Đọc lại từ ảnh"}
+            {reading ? "Đang đọc ảnh…" : "Đọc lại từ ảnh để điền ô trống"}
           </Button>
         )}
         <div ref={notice} aria-live="polite" className="scroll-mt-4">
@@ -180,7 +217,7 @@ function Fields({
     const old = filled.before[key];
     // Tên nước chỉ dựng ở máy chủ, nên quốc tịch chỉ báo là đã đổi.
     const shown = old && (key === "nationality" ? "quốc tịch khác" : (labels[key]?.[old] ?? (isDay(old) ? formatDay(old) : old)));
-    const review = key === "residencePermitExpiry" ? "So lại với dấu nhập cảnh." : "Cần xem lại trên giấy tờ.";
+    const review = key === "residencePermitExpiry" ? "So lại với dấu nhập cảnh." : key === "idIssuePlace" ? "Gợi ý theo giấy tờ, cần xem lại." : "Cần xem lại trên giấy tờ.";
     return {
       hint: [m === "check" ? review : "Vừa điền từ ảnh.", shown && `Trước đó: ${shown}.`].filter(Boolean).join(" "),
       className: m === "check" ? "[&_input]:border-amber-500 [&_input]:bg-amber-50 [&_select]:border-amber-500 [&_select]:bg-amber-50" : "[&_input]:border-emerald-600 [&_select]:border-emerald-600",
@@ -210,6 +247,11 @@ function Fields({
           ))}
         </SelectField>
         <TextField name="idNumber" label="Số giấy tờ" defaultValue={values.idNumber} autoComplete="off" autoCapitalize="characters" {...mark("idNumber")} />
+        <TextField name="idIssueDate" label="Ngày cấp" type="date" max={today} defaultValue={values.idIssueDate} {...mark("idIssueDate", "In trên hợp đồng.")} />
+        <TextField name="idIssuePlace" label="Nơi cấp" list="noi-cap" maxLength={150} defaultValue={values.idIssuePlace} autoComplete="off" {...mark("idIssuePlace", "Hộ chiếu: nước hoặc cơ quan cấp.")} />
+        <IssuePlaces />
+        <TextField name="idExpiry" label="Giấy tờ hết hạn" type="date" defaultValue={values.idExpiry} {...mark("idExpiry")} />
+        <TextField name="permanentAddress" label="Địa chỉ thường trú" maxLength={300} defaultValue={values.permanentAddress} autoComplete="off" {...mark("permanentAddress", "Hộ chiếu không ghi địa chỉ, hãy hỏi khách.")} className={cn("sm:col-span-3", mark("permanentAddress").className)} />
         <PermitFields type={values.residencePermitType} expiry={values.residencePermitExpiry} today={today} mark={mark} />
         <TextField name="phone" label="Số điện thoại" type="tel" defaultValue={values.phone} autoComplete="off" />
         <TextField name="email" label="Email" type="email" defaultValue={values.email} autoComplete="off" />

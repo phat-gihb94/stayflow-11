@@ -1,8 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, addMonths } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { parseAmount } from "@/lib/money";
 import { rentPercent, monthsOfStay } from "@/lib/rent";
-import { crc16, qrPath, transferNote, vietQrPayload } from "@/lib/vietqr";
+import { crc16, depositNote, qrPath, transferNote, vietQrPayload } from "@/lib/vietqr";
 import * as bookings from "@/server/bookings";
 import * as invoices from "@/server/invoices";
 import * as money from "@/server/money";
@@ -373,5 +374,19 @@ describe("VietQR", () => {
     expect(crc16(text.slice(0, -4))).toBe(text.slice(-4));
     expect(transferNote("Đặt phòng #1")).toBe("DAT PHONG 1");
     expect(qrPath(text).size).toBeGreaterThan(30);
+  });
+
+  it("tiền cọc có nội dung riêng, không lẫn với mã đặt phòng", () => {
+    expect(depositNote("SF2612-003")).toBe("COC SF2612003");
+    expect(depositNote("SF2612-003")).not.toBe(transferNote("SF2612-003"));
+    const text = vietQrPayload({ bankBin: "970436", accountNo: "0123456789", amount: 8_000_000, note: depositNote("SF2612-003") });
+    expect(text).toContain("54078000000");
+    expect(text).toContain("62170813COC SF2612003");
+    expect(crc16(text.slice(0, -4))).toBe(text.slice(-4));
+  });
+
+  it("đọc số tiền đang gõ dở", () => {
+    expect(["8.000.000", "8 000 000 ₫", 500_000, "0"].map(parseAmount)).toEqual([8_000_000, 8_000_000, 500_000, 0]);
+    expect(["", "abc", "-5", "8,5"].map(parseAmount)).toEqual([NaN, NaN, NaN, NaN]);
   });
 });

@@ -7,9 +7,9 @@ import type { ActionState } from "@/server/session";
 
 export const summaryClass = "cursor-pointer py-3 text-sm font-medium text-primary underline-offset-4 hover:underline";
 
-export function MethodField({ label = "Hình thức" }: { label?: string }) {
+export function MethodField({ label = "Hình thức", ...select }: { label?: string } & Pick<React.ComponentProps<"select">, "value" | "onChange">) {
   return (
-    <SelectField name="method" label={label} defaultValue="TRANSFER">
+    <SelectField name="method" label={label} {...(select.value === undefined ? { defaultValue: "TRANSFER" } : select)}>
       {MANUAL_METHODS.map((m) => (
         <option key={m} value={m}>
           {PAYMENT_METHOD[m]}

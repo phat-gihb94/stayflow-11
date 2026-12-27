@@ -4,7 +4,6 @@ import {
   addFeeAction,
   finalInvoiceAction,
   firstInvoiceAction,
-  receiveDepositAction,
   removeExtraAction,
   removeFeeAction,
   replaceMeterAction,
@@ -13,9 +12,11 @@ import {
   voidDepositAction,
 } from "@/app/money-actions";
 import { ActionForm, MoneyField, SelectField, SubmitButton, TextField } from "@/components/action-form";
+import { DepositForm } from "@/components/deposit-form";
 import { MethodField, PaymentForm, summaryClass, VoidForm } from "@/components/money-forms";
 import { PaymentList } from "@/components/payment-list";
 import { Section } from "@/components/section";
+import { ServiceForm } from "@/components/service-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDay, today } from "@/lib/dates";
@@ -24,9 +25,10 @@ import { formatAmount, formatVnd } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { signedExtra } from "@/server/invoices";
 import type { getMoney } from "@/server/money";
+import { bankOf, getSettingRow } from "@/server/settings";
 
 export type Money = NonNullable<Awaited<ReturnType<typeof getMoney>>>;
-type BookingRef = { id: number; type: "SHORT_TERM" | "LONG_TERM"; status: string };
+type BookingRef = { id: number; code: string; type: "SHORT_TERM" | "LONG_TERM"; status: string; checkInDate: string; checkOutDate: string; room: { roomNumber: string }; primaryGuest: { fullName: string } };
 type Props = { booking: BookingRef; money: Money };
 
 export function BookingMoney({ booking, money }: Props) {
@@ -63,7 +65,7 @@ function ShortMoney({ booking, money }: Props) {
         ) : (
           <>
             <Row label="Tiền phòng" value={money.rooms} />
-            {money.extras !== 0 && <Row label="Phụ thu, giảm giá" value={money.extras} />}
+            {money.extras !== 0 && <Row label="Dịch vụ, phụ thu, giảm giá" value={money.extras} />}
             <Row label="Đã thu" value={money.paid} />
             <Row label={money.due < 0 ? "Cần hoàn khách" : "Còn phải thu"} value={Math.abs(money.due)} strong />
           </>
@@ -89,7 +91,7 @@ function ShortMoney({ booking, money }: Props) {
 function Extras({ booking, money }: Props) {
   return (
     <details className="mt-3 border-t" open={money.extraList.some((e) => e.invoiceId === null)}>
-      <summary className={summaryClass}>Phụ thu, giảm giá, bồi thường</summary>
+      <summary className={summaryClass}>Dịch vụ, phụ thu, giảm giá, bồi thường</summary>
       {money.extraList.length > 0 && (
         <ul className="mb-3 divide-y text-sm">
           {money.extraList.map((e) => (
@@ -116,6 +118,21 @@ function Extras({ booking, money }: Props) {
           ))}
         </ul>
       )}
+      {money.services.length > 0 ? (
+        <>
+          <h3 className="mb-2 text-sm font-semibold">Dịch vụ theo bảng giá</h3>
+          <ServiceForm bookingId={booking.id} services={money.services} long={booking.type === "LONG_TERM"} />
+          <h3 className="mt-2 mb-2 border-t pt-3 text-sm font-semibold">Khoản khác</h3>
+        </>
+      ) : (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Hay bán kèm dịch vụ?{" "}
+          <Link href="/phong/dich-vu" className="font-medium text-primary underline underline-offset-4">
+            Lập bảng giá
+          </Link>{" "}
+          để chỉ cần chọn và nhập số lượng.
+        </p>
+      )}
       <ActionForm action={addExtraAction} resetOnSuccess className="space-y-2 pb-3">
         <input type="hidden" name="bookingId" value={booking.id} />
         <div className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
@@ -136,7 +153,8 @@ function Extras({ booking, money }: Props) {
   );
 }
 
-function Deposit({ booking, money }: Props) {
+async function Deposit({ booking, money }: Props) {
+  const s = await getSettingRow();
   const missing = money.depositRequired - money.held;
   const settled = [...money.depositEntries, ...money.payments].some((x) => x.settlementId && !x.voidedAt);
   return (
@@ -167,15 +185,22 @@ function Deposit({ booking, money }: Props) {
         </ul>
       )}
       {isOpen(booking) && missing > 0 && (
-        <ActionForm key={missing} action={receiveDepositAction} className="space-y-2">
-          <input type="hidden" name="bookingId" value={booking.id} />
-          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-3">
-            <MoneyField name="amount" label="Số tiền nhận (₫)" defaultValue={formatAmount(missing)} required />
-            <MethodField />
-            <TextField name="date" label="Ngày" type="date" max={today()} defaultValue={today()} required />
-          </div>
-          <SubmitButton>Ghi nhận cọc</SubmitButton>
-        </ActionForm>
+        <DepositForm
+          key={missing}
+          bookingId={booking.id}
+          required={money.depositRequired}
+          held={money.held}
+          day={today()}
+          slip={{
+            code: booking.code,
+            guestName: booking.primaryGuest.fullName,
+            roomNumber: booking.room.roomNumber,
+            period: `${formatDay(booking.checkInDate)} đến ${formatDay(booking.checkOutDate)}`,
+            propertyName: s.propertyName,
+            propertyAddress: s.propertyAddress,
+            bank: bankOf(s),
+          }}
+        />
       )}
       {money.canVoid && settled && <VoidForm action={undoSettlementAction} fields={{ bookingId: booking.id }} label="Hủy quyết toán" confirmText="Hủy toàn bộ lần quyết toán? Các khoản trừ cọc, giữ cọc và hoàn cọc sẽ bị hủy cùng lúc." />}
     </Section>

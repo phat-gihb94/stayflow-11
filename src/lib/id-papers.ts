@@ -1,9 +1,10 @@
-import { countryFromPassport } from "./countries";
+import { countryFromPassport, countryName } from "./countries";
 import { formatDay, isDay } from "./dates";
+import { cccdIssuer } from "./issue-places";
 import { fold } from "./text";
 
 /** Thông tin đọc được từ ảnh, dùng để điền sẵn vào hồ sơ khách. Tên trường trùng tên ô trên form. */
-export type PaperFields = Partial<Record<"fullName" | "gender" | "dateOfBirth" | "nationality" | "idType" | "idNumber", string>>;
+export type PaperFields = Partial<Record<"fullName" | "gender" | "dateOfBirth" | "nationality" | "idType" | "idNumber" | "idIssueDate" | "idIssuePlace" | "idExpiry" | "permanentAddress", string>>;
 export type PaperReading = {
   kind: "CCCD" | "PASSPORT";
   fields: PaperFields;
@@ -22,14 +23,26 @@ function vnDay(v: string) {
 
 /** Nội dung mã QR: số CCCD|số CMND cũ|họ tên|ngày sinh|giới tính|địa chỉ|ngày cấp. Mã QR khác thì trả về null. */
 export function parseCccdQr(text: string): PaperReading | null {
-  const [id, , name, birth, gender] = text.normalize("NFC").split("|").map((s) => s.trim());
+  const [id, , name, birth, gender, address, issued] = text.normalize("NFC").split("|").map((s) => s.trim());
   const dateOfBirth = vnDay(birth ?? "");
   if (!/^\d{12}$/.test(id) || !name || name.length > 100 || !dateOfBirth) return null;
   const sex = { nam: "MALE", nu: "FEMALE" }[fold(gender ?? "")];
+  const idIssueDate = vnDay(issued ?? "");
+  const idIssuePlace = idIssueDate && cccdIssuer(idIssueDate);
   return {
     kind: "CCCD",
-    fields: { idType: "CCCD", idNumber: id, fullName: name, dateOfBirth, nationality: "VN", ...(sex && { gender: sex }) },
-    check: [],
+    fields: {
+      idType: "CCCD",
+      idNumber: id,
+      fullName: name,
+      dateOfBirth,
+      nationality: "VN",
+      ...(sex && { gender: sex }),
+      ...(address && { permanentAddress: address.slice(0, 300) }),
+      ...(idIssueDate && { idIssueDate }),
+      ...(idIssuePlace && { idIssuePlace }),
+    },
+    check: idIssuePlace ? ["idIssuePlace"] : [],
     warnings: [],
   };
 }
@@ -149,6 +162,7 @@ export function fromPassport({ mrz: m, doubt }: { mrz: Mrz; doubt: Set<keyof Mrz
   const gender = { M: "MALE", F: "FEMALE" }[m.sex];
   const name = `${m.surname} ${m.givenNames}`.trim();
   const readable = /^[A-Z ]+$/.test(name);
+  const issuer = countryFromPassport(m.issuer);
   const fields: PaperFields = {
     idType: "PASSPORT",
     idNumber: m.number,
@@ -156,8 +170,12 @@ export function fromPassport({ mrz: m, doubt }: { mrz: Mrz; doubt: Set<keyof Mrz
     dateOfBirth,
     ...(nationality && { nationality }),
     ...(gender && { gender }),
+    idExpiry: expiry,
+    ...(issuer && { idIssuePlace: countryName(issuer) }),
   };
   const check = new Set<keyof PaperFields>();
+  if (doubt.has("expiry")) check.add("idExpiry");
+  if (doubt.has("issuer") && issuer) check.add("idIssuePlace");
   if (doubt.has("number")) check.add("idNumber");
   if (doubt.has("birth")) check.add("dateOfBirth");
   if (doubt.has("sex") && gender) check.add("gender");
@@ -166,7 +184,7 @@ export function fromPassport({ mrz: m, doubt }: { mrz: Mrz; doubt: Set<keyof Mrz
   const warnings: string[] = [];
   if (!readable) warnings.push("Không đọc rõ họ tên. Hãy tự nhập.");
   // Quốc tịch không có mã kiểm tra riêng, nên so với nước cấp hộ chiếu.
-  if (nationality && nationality !== countryFromPassport(m.issuer)) check.add("nationality");
+  if (nationality && nationality !== issuer) check.add("nationality");
   if (!nationality) warnings.push(`Không rõ quốc tịch (mã ${m.nationality || "trống"} trên hộ chiếu). Hãy tự chọn.`);
   if (nationality === "VN" && readable) {
     check.add("fullName");

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isDay } from "./dates";
 import { AppError } from "./errors";
+import { parseAmount } from "./money";
 
 /** Kiểm tra dữ liệu đầu vào; lỗi được gắn theo từng ô nhập. */
 export function parse<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {
@@ -20,9 +21,8 @@ export const zCheck = z.preprocess((v) => v === true || v === "1" || v === "on",
 /** Ô tiền: chấp nhận "500000", "500.000", "500.000 ₫". */
 export const zMoney = z
   .union([z.string(), z.number()], "Hãy nhập số tiền.")
-  .transform((v) => String(v).replace(/[.\s₫]/g, ""))
-  .refine((v) => /^\d{1,10}$/.test(v), "Hãy nhập số tiền, VD: 500.000.")
-  .transform(Number);
+  .transform(parseAmount)
+  .refine((v) => !Number.isNaN(v), "Hãy nhập số tiền, VD: 500.000.");
 
 /** Chỉ số đồng hồ. Không nhận dấu chấm ngăn nghìn để tránh hiểu nhầm 1.234 là 1,234. */
 export const zReading = z

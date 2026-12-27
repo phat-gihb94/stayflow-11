@@ -1,4 +1,4 @@
-import { eachDay, weekdayOf } from "./dates";
+import { addDays, eachDay, weekdayOf } from "./dates";
 
 export type NightPrice = { date: string; price: number; kind: "SPECIAL" | "WEEKEND" | "BASE"; label: string };
 
@@ -18,6 +18,19 @@ export function nightlyPrices(input: {
       return { date, price: input.room.weekendPrice, kind: "WEEKEND", label: "Cuối tuần" };
     return { date, price: input.room.dailyPrice, kind: "BASE", label: "" };
   });
+}
+
+/** Gộp các đêm liền nhau cùng giá thành một dòng trên phiếu. */
+export function groupNights(nights: { date: string; price: number }[]) {
+  const groups: { from: string; to: string; price: number; nights: number }[] = [];
+  for (const n of nights) {
+    const last = groups.at(-1);
+    if (last && last.to === n.date && last.price === n.price) {
+      last.to = addDays(n.date, 1);
+      last.nights++;
+    } else groups.push({ from: n.date, to: addDays(n.date, 1), price: n.price, nights: 1 });
+  }
+  return groups;
 }
 
 type Rate = { id: number; date: string; price: number; label: string; roomNumber: string };

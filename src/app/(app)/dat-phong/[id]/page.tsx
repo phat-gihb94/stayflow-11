@@ -17,6 +17,7 @@ import { ActionForm, CheckField, FileField, MoneyField, SelectField, SubmitButto
 import { BookingMoney, CancelMoneyFields, type Money } from "@/components/booking-money";
 import { CountryOptions } from "@/components/country-options";
 import { GuestPicker } from "@/components/guest-picker";
+import { MessageBox } from "@/components/message-box";
 import { Section } from "@/components/section";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ import { can } from "@/lib/permissions";
 import { permitConflict, permitLeft } from "@/lib/stay-permit";
 import { cn } from "@/lib/utils";
 import { checkTimes, getBooking, roomOptions } from "@/server/bookings";
+import { guestMessages } from "@/server/messages";
 import { getMoney } from "@/server/money";
 import { requirePage } from "@/server/session";
 import { knownVisitors, visitorsOf } from "@/server/visitors";
@@ -51,6 +53,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const times = await checkTimes(actor);
   const rooms = operate && open ? await roomOptions(actor) : [];
   const money = operate ? await getMoney(actor, booking.id) : null;
+  const outbox = operate ? await guestMessages(actor, booking.id) : null;
   const visitors = operate ? await visitorsOf(actor, booking.id) : [];
   const known = operate && booking.status === "CHECKED_IN" ? await knownVisitors(actor) : [];
   const nights = daysBetween(booking.checkInDate, booking.checkOutDate);
@@ -83,8 +86,18 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
 
       <div className="space-y-5">
         {operate && booking.status === "CONFIRMED" && <CheckInCard booking={booking} />}
-        {money && booking.status === "CHECKED_IN" && <CheckOutCard booking={booking} money={money} />}
-        {money && <BookingMoney booking={booking} money={money} />}
+        {money && booking.status === "CHECKED_IN" && (
+          <div id="tra-phong" className="scroll-mt-4">
+            <CheckOutCard booking={booking} money={money} />
+          </div>
+        )}
+        {money && (
+          <div id="thu-tien" className="scroll-mt-4">
+            <BookingMoney booking={booking} money={money} />
+          </div>
+        )}
+        {operate && booking.status !== "CANCELLED" && booking.status !== "NO_SHOW" && <SlipsCard booking={booking} />}
+        {outbox && outbox.messages.length > 0 && <MessagesCard {...outbox} />}
         <GuestsCard booking={booking} editable={operate && open} />
         <PriceCard booking={booking} editable={operate && open} />
         {money && open && <ChangesCard booking={booking} rooms={rooms} money={money} />}
@@ -391,6 +404,13 @@ function InfoCard({ booking }: { booking: Booking }) {
         <TextareaField name="notes" label="Ghi chú" defaultValue={booking.notes} />
         <SubmitButton variant="outline">Lưu thông tin</SubmitButton>
       </ActionForm>
+      {booking.type === "LONG_TERM" && booking.status !== "CANCELLED" && booking.status !== "NO_SHOW" && (
+        <p className="mt-4 border-t pt-4">
+          <Link href={`/dat-phong/${booking.id}/hop-dong`} className={buttonVariants()}>
+            Soạn hợp đồng Việt – Anh
+          </Link>
+        </p>
+      )}
       <ActionForm action={saveContractAction} resetOnSuccess className="mt-4 space-y-2 border-t pt-4">
         <input type="hidden" name="id" value={booking.id} />
         {booking.hasContract && (
@@ -403,6 +423,41 @@ function InfoCard({ booking }: { booking: Booking }) {
         <FileField name="contract" label={booking.hasContract ? "Thay bằng file khác (PDF)" : "Hợp đồng đã ký (PDF)"} accept="application/pdf" required />
         <SubmitButton variant="outline">Tải lên</SubmitButton>
       </ActionForm>
+    </Section>
+  );
+}
+
+function SlipsCard({ booking }: { booking: Booking }) {
+  const [first, second] = [
+    { href: "xac-nhan", label: "Phiếu xác nhận đặt phòng" },
+    { href: "phieu-nhan-phong", label: "Phiếu nhận phòng" },
+  ];
+  // Khách chưa tới thì cần gửi xác nhận, tới rồi thì cần phiếu để ký.
+  const main = booking.status === "CONFIRMED" ? first : second;
+  return (
+    <Section title="Phiếu cho khách" description={booking.confirmSentAt ? `Đã gửi phiếu xác nhận lúc ${formatDateTime(booking.confirmSentAt)}, bởi ${booking.confirmSentBy}.` : "Phiếu xác nhận gửi trước khi khách đến. Phiếu nhận phòng in ra để ký lúc giao phòng."}>
+      <div className="flex flex-wrap gap-2">
+        {[first, second].map((x) => (
+          <Link key={x.href} href={`/dat-phong/${booking.id}/${x.href}`} className={buttonVariants({ variant: x === main ? "default" : "outline" })}>
+            {x.label}
+          </Link>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function MessagesCard({ email, messages }: NonNullable<Awaited<ReturnType<typeof guestMessages>>>) {
+  return (
+    <Section title="Tin nhắn cho khách" description="App soạn sẵn, bạn sửa lại nếu cần rồi chép sang Zalo hoặc WhatsApp. App không tự gửi.">
+      <div className="divide-y">
+        {messages.map((m) => (
+          <details key={m.key}>
+            <summary className={summaryClass}>{m.label}</summary>
+            <MessageBox key={m.text} label="Nội dung, sửa được" message={m.text} email={email} subject={m.subject} />
+          </details>
+        ))}
+      </div>
     </Section>
   );
 }

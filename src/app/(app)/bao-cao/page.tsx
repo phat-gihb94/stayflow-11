@@ -8,7 +8,7 @@ import { TaxNotice } from "@/components/tax-notice";
 import { buttonVariants } from "@/components/ui/button";
 import { today } from "@/lib/dates";
 import { EXPENSE_CATEGORY } from "@/lib/labels";
-import { formatAmount, formatVnd } from "@/lib/money";
+import { formatAmount, formatReading, formatVnd } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { formatMonth, isMonth, monthOf } from "@/lib/rent";
 import { cn } from "@/lib/utils";
@@ -70,6 +70,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         <Section title="Chi phí">
           {r.costs.length === 0 ? <p className="text-sm text-muted-foreground">Chưa ghi khoản chi nào.</p> : <Table rows={r.costs.map((c) => [EXPENSE_CATEGORY[c.category], c.amount])} total={r.cost} />}
         </Section>
+        {r.services.length > 0 && (
+          <Section title="Dịch vụ đã bán" description="Theo ngày ghi dịch vụ, gồm cả khoản khách chưa trả.">
+            <Table rows={r.services.map((s) => [`${s.name}: ${formatReading(s.quantity)} ${s.unit}`, s.amount])} total={r.services.reduce((sum, s) => sum + s.amount, 0)} />
+          </Section>
+        )}
         <Section title="Hiện tại" description="Số liệu của hôm nay, không theo kỳ đang xem.">
           <Table
             rows={[
@@ -125,9 +130,21 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </div>
       )}
       {can(actor, "operate") && (
-        <a href={`/api/bao-cao?${byYear ? `nam=${year}` : `thang=${month}`}`} className={cn(buttonVariants({ variant: "outline" }), "mt-5")}>
-          Xuất Excel
-        </a>
+        <div className="mt-5 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <a href={`/api/bao-cao?${byYear ? `nam=${year}` : `thang=${month}`}`} className={buttonVariants({ variant: "outline" })}>
+              Xuất Excel
+            </a>
+            <a href={`/api/bao-cao?${byYear ? `nam=${year}` : `thang=${month}`}&so=s1a`} className={buttonVariants({ variant: "outline" })}>
+              Sổ doanh thu S1a-HKD
+            </a>
+          </div>
+          <p className="max-w-prose text-xs text-muted-foreground">
+            {tax.level === "over"
+              ? "Doanh thu năm đã vượt ngưỡng thuế. Mẫu S1a chỉ dành cho hộ chưa phải nộp thuế, hãy hỏi cơ quan thuế về mẫu S2a."
+              : "Mẫu S1a dành cho hộ kinh doanh chưa phải nộp thuế. Mỗi khoản một dòng theo ngày nhận tiền, không gồm tiền cọc đang giữ."}
+          </p>
+        </div>
       )}
     </>
   );

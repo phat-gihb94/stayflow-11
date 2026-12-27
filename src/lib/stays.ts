@@ -1,4 +1,4 @@
-import { daysBetween, toDay } from "./dates";
+import { addMonths, daysBetween, toDay } from "./dates";
 
 type Segment = { roomNumber: string; fromDate: string; toDate: string };
 type Times = { status: string; actualCheckInAt: Date | null; actualCheckOutAt: Date | null; checkOutDate: string };
@@ -18,6 +18,29 @@ export function roomStays(segments: Segment[], b: Times, day: string): RoomStay[
       return { roomNumber: s.roomNumber, from: s.fromDate, to, nights: Math.max(0, daysBetween(s.fromDate, to)), current: last && b.status === "CHECKED_IN" };
     })
     .filter((s, i) => i === 0 || s.current || s.nights > 0);
+}
+
+type Lease = { type: "SHORT_TERM" | "LONG_TERM"; checkInDate: string; checkOutDate: string };
+
+/** Tháng thứ n bắt đầu từ ngày nhận phòng cộng n-1 tháng; tháng lẻ ở cuối cũng tính là một tháng. */
+function monthsOf(b: Lease) {
+  let n = 1;
+  while (addMonths(b.checkInDate, n) < b.checkOutDate) n++;
+  return n;
+}
+
+export const stayLength = (b: Lease) => (b.type === "SHORT_TERM" ? `${daysBetween(b.checkInDate, b.checkOutDate)} đêm` : `${monthsOf(b)} tháng`);
+
+/** Đã ở tới đâu: "2/3 đêm" với khách ngắn hạn, "tháng 1/6" với khách dài hạn. Quá ngày trả thì giữ ở mức cuối. */
+export function stayProgress(b: Lease, day: string) {
+  if (b.type === "SHORT_TERM") {
+    const total = daysBetween(b.checkInDate, b.checkOutDate);
+    return `${Math.min(total, Math.max(1, daysBetween(b.checkInDate, day) + 1))}/${total} đêm`;
+  }
+  const total = monthsOf(b);
+  let now = 1;
+  while (now < total && addMonths(b.checkInDate, now) <= day) now++;
+  return `tháng ${now}/${total}`;
 }
 
 /** Phần của riêng một người: vào sau hoặc đi trước cả nhóm thì bớt số đêm lại. */

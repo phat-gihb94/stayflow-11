@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { bookingQuery } from "@/lib/booking-query";
 import { addDays, addMonths } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { needsReminder, permitLeft } from "@/lib/stay-permit";
@@ -95,21 +96,21 @@ describe("các tab đặt phòng", () => {
   it("chia đúng tab; mã OTA chỉ quản lý tìm được", async () => {
     const today = await book({ source: "AGODA", externalId: "AGD-7788" });
     const later = await book({ roomId: r2, checkInDate: addDays(MON, 2), checkOutDate: addDays(MON, 4), fullName: "Kim Minsoo", nationality: "KR" });
-    const ids = async (...a: Parameters<typeof bookings.listBookings>) => (await bookings.listBookings(...a)).map((b) => b.id);
+    const ids = async (actor: typeof admin, loc: string, q = "", kq = "") => (await bookings.listBookings(actor, bookingQuery({ loc, q, kq }))).rows.map((b) => b.id);
     expect(await ids(admin, "nhan-phong")).toEqual([today]);
     expect(await ids(admin, "sap-den")).toEqual([later]);
     expect(await bookings.countWaiting(viewer)).toBe(1);
     expect(await ids(admin, "tat-ca", "agd-7788")).toEqual([today]);
     expect(await ids(viewer, "tat-ca", "agd-7788")).toEqual([]);
-    expect(JSON.stringify(await bookings.listBookings(viewer, "tat-ca"))).not.toContain("AGD-7788");
+    expect(JSON.stringify(await bookings.listBookings(viewer, bookingQuery({ loc: "tat-ca" })))).not.toContain("AGD-7788");
     at(addDays(MON, 2));
     expect(await ids(admin, "nhan-phong")).toEqual([today, later]);
     await enter(later);
     await bookings.cancelBooking(admin, { ...(await ref(today)), reason: "Khách đổi ý", kind: "CANCEL" });
     expect(await ids(admin, "dang-o")).toEqual([later]);
     expect(await ids(admin, "lich-su")).toEqual([today]);
-    expect(await ids(admin, "lich-su", "", "CHECKED_OUT")).toEqual([]);
-    expect(await ids(admin, "lich-su", "", "CANCELLED")).toEqual([today]);
+    expect(await ids(admin, "lich-su", "", "da-tra")).toEqual([]);
+    expect(await ids(admin, "lich-su", "", "da-huy")).toEqual([today]);
   });
 
   it("khách đến sớm: dời ngày nhận về hôm nay, tính thêm đêm, không đè khách khác", async () => {

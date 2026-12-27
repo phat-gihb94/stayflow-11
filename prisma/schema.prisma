@@ -100,6 +100,36 @@ model Setting {
   codePrefixes           String   @default("{}")
   /// Các mốc nhắc gia hạn tạm trú, số ngày còn lại, giảm dần.
   permitRemindDays       String   @default("14,7,3")
+  /// Bên cho thuê: in trên hợp đồng, sổ doanh thu và cuối tin nhắn.
+  ownerName              String   @default("")
+  ownerIdNumber          String   @default("")
+  ownerAddress           String   @default("")
+  contactPhone           String   @default("")
+  taxCode                String   @default("")
+  /// Đoạn thêm vào tin nhắn hướng dẫn nhận phòng: đường đi, Wi-Fi, chỗ gửi xe.
+  arrivalGuideVi         String   @default("")
+  arrivalGuideEn         String   @default("")
+  /// Điều khoản riêng, thêm vào cuối hợp đồng. Mỗi dòng một ý.
+  contractTermsVi        String   @default("")
+  contractTermsEn        String   @default("")
+  ownerIdIssueDate       String   @default("")
+  ownerIdIssuePlace      String   @default("")
+  /// Phiếu xác nhận đặt phòng và phiếu nhận phòng. Để trống thì dùng câu có sẵn; chính sách và nội quy trống thì không in.
+  confirmTitleVi         String   @default("")
+  confirmTitleEn         String   @default("")
+  confirmGreetingVi      String   @default("")
+  confirmGreetingEn      String   @default("")
+  confirmClosingVi       String   @default("")
+  confirmClosingEn       String   @default("")
+  cancelPolicyVi         String   @default("")
+  cancelPolicyEn         String   @default("")
+  houseRulesVi           String   @default("")
+  houseRulesEn           String   @default("")
+  coverPath              String?
+  logoPath               String?
+  /// Gmail để gửi thư xác nhận. Mật khẩu ứng dụng được mã hóa bằng khóa nằm ngoài database.
+  mailUser               String   @default("")
+  mailPassword           String   @default("")
   version                Int      @default(1)
   updatedAt              DateTime @updatedAt
 }
@@ -203,6 +233,11 @@ model Guest {
   nationality           String   @default("VN")
   idType                IdType   @default(PASSPORT)
   idNumber              String   @default("")
+  /// Ngày cấp, nơi cấp, ngày hết hạn của giấy tờ và địa chỉ thường trú, để in hợp đồng.
+  idIssueDate           String?
+  idIssuePlace          String   @default("")
+  idExpiry              String?
+  permanentAddress      String   @default("")
   /// Chứng nhận tạm trú / gia hạn / thẻ tạm trú (khách nước ngoài).
   residencePermitType   String   @default("")
   residencePermitExpiry String?
@@ -266,6 +301,10 @@ model Booking {
   depositRequired  Int           @default(0)
   status           BookingStatus @default(CONFIRMED)
   contractPath     String?
+  /// Lần gửi thư xác nhận gần nhất. confirmSentTo trống nghĩa là quản lý tự gửi rồi đánh dấu.
+  confirmSentAt    DateTime?
+  confirmSentTo    String        @default("")
+  confirmSentBy    String        @default("")
   notes            String        @default("")
   version          Int           @default(1)
   createdAt        DateTime      @default(now())
@@ -369,22 +408,45 @@ model BookingFee {
 
 // ───────────── Tiền ─────────────
 
+/// Bảng giá dịch vụ. unit là khóa của SERVICE_UNIT trong labels.ts.
+model Service {
+  id        Int      @id @default(autoincrement())
+  name      String
+  nameEn    String   @default("")
+  unit      String
+  price     Int
+  isActive  Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  extras BookingExtra[]
+}
+
 /// Phụ thu, bồi thường, giảm giá. amount luôn dương; DISCOUNT thì trừ đi.
 /// Ngắn hạn: cộng thẳng vào số phải thu. Dài hạn: chờ đưa vào phiếu kế tiếp (invoiceId).
 model BookingExtra {
-  id          Int             @id @default(autoincrement())
-  bookingId   Int
-  booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  type        InvoiceItemType
-  description String
-  amount      Int
-  date        String
-  invoiceId   Int?
-  invoice     Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  createdAt   DateTime        @default(now())
+  id            Int             @id @default(autoincrement())
+  bookingId     Int
+  booking       Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  type          InvoiceItemType
+  description   String
+  /// Bản tiếng Anh in trên phiếu; trống thì in tên loại.
+  descriptionEn String          @default("")
+  /// Chỉ có khi chọn từ bảng giá. Số lượng và đơn giá chốt tại lúc ghi, đổi bảng giá sau không ảnh hưởng.
+  serviceId     Int?
+  service       Service?        @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  quantity      Float           @default(1)
+  unitPrice     Int?
+  amount        Int
+  date          String
+  invoiceId     Int?
+  invoice       Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdAt     DateTime        @default(now())
 
   @@index([bookingId])
   @@index([invoiceId])
+  @@index([serviceId])
 }
 
 enum ReadingKind {
@@ -485,20 +547,21 @@ enum InvoiceItemType {
 }
 
 model InvoiceItem {
-  id          Int             @id @default(autoincrement())
-  invoiceId   Int
-  invoice     Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  type        InvoiceItemType
-  description String
+  id            Int             @id @default(autoincrement())
+  invoiceId     Int
+  invoice       Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  type          InvoiceItemType
+  description   String
+  descriptionEn String          @default("")
   /// Tháng của dòng tiền phòng. quantity là phần tháng đã tính (0,5 = 50%), kể cả khi amount được sửa tay.
-  month       String?
-  quantity    Float           @default(1)
-  unitPrice   Int
-  amount      Int
-  oldReading  Float?
-  newReading  Float?
+  month         String?
+  quantity      Float           @default(1)
+  unitPrice     Int
+  amount        Int
+  oldReading    Float?
+  newReading    Float?
   /// Lý do khi quản lý sửa số tiền.
-  note        String          @default("")
+  note          String          @default("")
 
   @@index([invoiceId])
 }
