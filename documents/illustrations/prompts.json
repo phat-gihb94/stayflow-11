@@ -1,0 +1,363 @@
+[
+ {
+  "name": "facade",
+  "w": 1024,
+  "h": 1536,
+  "seeds": [
+   11,
+   12,
+   13
+  ],
+  "prompt": "Architectural front elevation photograph of a slim modern six-storey serviced apartment building in Vietnam, perfectly frontal and orthographic, no perspective distortion, all lines horizontal and vertical, building centred and filling most of the frame. Every floor has exactly two identical bays side by side, each bay has a wide recessed balcony with a thin dark green metal railing, a full-height sliding glass door with sheer curtains, and one potted tropical plant. Warm off-white plaster walls, thin horizontal concrete slabs between floors, dark green metal window frames. Ground floor has a glazed lobby entrance on the left and one window on the right. Flat roof terrace with greenery. Soft overcast daylight, pale clear sky behind, real estate photography, sharp, natural colours."
+ },
+ {
+  "name": "hero",
+  "w": 1920,
+  "h": 1088,
+  "seeds": [
+   21,
+   22
+  ],
+  "prompt": "Wide photograph at blue hour of a quiet leafy street in a Vietnamese city, on the right third stands a slim modern six-storey serviced apartment building with off-white plaster, dark green metal balconies overflowing with tropical plants, warm light glowing from the windows and from the glass lobby at street level. The left half of the frame is calm open dusk sky above low tiled roofs and trees, uncluttered. One parked scooter, wet asphalt with soft reflections. Shot on a full-frame camera, 28mm, eye level, natural colours, realistic, no text, no signs, no people."
+ },
+ {
+  "name": "lit",
+  "model": "klein",
+  "ref": "facade_11.png",
+  "w": 1024,
+  "h": 1536,
+  "seeds": [
+   1,
+   2
+  ],
+  "prompt": "Keep the exact same photo, same building, same framing, same plants and railings. Change only this: warm yellow interior light is switched on behind every balcony glass door and window, curtains glow warmly."
+ },
+ {
+  "name": "dusk",
+  "model": "klein",
+  "ref": "facade_11.png",
+  "w": 1024,
+  "h": 1536,
+  "seeds": [
+   1,
+   2
+  ],
+  "prompt": "Keep the exact same building, same framing, same plants and railings. Change the time of day to blue hour after sunset: deep blue sky, walls in cool dim shade, all windows dark and unlit."
+ },
+ {
+  "name": "dusklit",
+  "model": "klein",
+  "ref": "facade_11.png",
+  "w": 1024,
+  "h": 1536,
+  "seeds": [
+   1,
+   2
+  ],
+  "prompt": "Keep the exact same building, same framing, same plants and railings. Change the time of day to blue hour after sunset: deep blue sky, walls in cool dim shade, warm yellow interior light glowing behind every balcony glass door and window."
+ },
+ {
+  "name": "street",
+  "model": "klein",
+  "ref": "facade_11.png",
+  "w": 1920,
+  "h": 1088,
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "prompt": "Wide street photograph at blue hour in a Vietnamese city. The same six-storey off-white building with dark green balconies and palms stands on the right side of the frame, seen from across the street, fully visible from pavement to roof, warm light glowing from its windows and glass lobby. The left half of the frame is calm open dusk sky above lower narrow tube houses, tiled roofs, trees and overhead cables. Wet asphalt with soft reflections, one parked scooter. Realistic, natural colours, no people, no text, no signs."
+ },
+ {
+  "name": "night",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   31,
+   32
+  ],
+  "prompt": "Photograph of a calm serviced apartment bedroom in Vietnam in early morning light, neatly made double bed with white linen and an olive green throw, an open small suitcase on a wooden bench, sheer curtains moving at a balcony door with a palm outside, terrazzo floor, rattan lamp, off-white walls. Lived-in, natural light, slight film grain, interior magazine photography, no people, no text."
+ },
+ {
+  "name": "month",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   41,
+   42
+  ],
+  "prompt": "Photograph of a compact kitchen and work corner in a Vietnamese serviced apartment, dark green cabinets, wooden counter with a drip coffee phin and a bowl of mangoes and limes, small desk with a closed laptop and notebook beside a window, hanging clothes rack, terrazzo floor, soft afternoon light with leaf shadows on an off-white wall. Lived-in, natural, interior magazine photography, no people, no text."
+ },
+ {
+  "name": "roof",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   51
+  ],
+  "prompt": "Photograph of a small rooftop terrace on a Vietnamese apartment building at golden hour, two rattan chairs and a low table with iced coffee, tropical plants in terracotta pots, laundry lines with white sheets in the background, view over low tiled roofs and tube houses. Natural colours, realistic, no people, no text."
+ },
+ {
+  "name": "cafe",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   61,
+   62
+  ],
+  "prompt": "Photograph of a quiet Vietnamese neighbourhood alley in the morning, small street cafe with low wooden stools under a tree, a parked scooter, potted plants along yellow and off-white walls, soft sunlight, tangled cables overhead. Documentary style, natural colours, realistic, no people, no text, no signs."
+ },
+ {
+  "name": "heroA",
+  "model": "klein",
+  "ref": "dusklit_2.png",
+  "w": 1920,
+  "h": 1088,
+  "seeds": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "prompt": "Zoom out to a wide landscape photograph of the exact same building, straight frontal view, vertical lines perfectly vertical. The whole six-storey building, from pavement to roof palms, stands small on the right third of the frame with sky above it. To the left extends a quiet Vietnamese street with a row of low tube houses, tiled roofs and trees at the bottom, and a large calm blue hour sky above. Soft blue evening light, warm glowing windows, wet asphalt reflections, one parked scooter. Realistic photo, no people, no text."
+ },
+ {
+  "name": "heroB",
+  "w": 1920,
+  "h": 1088,
+  "seeds": [
+   71,
+   72,
+   73
+  ],
+  "prompt": "Wide landscape photograph at blue hour of a Vietnamese city street, straight frontal view from across the road, vertical lines perfectly vertical. On the right third stands a slim off-white six-storey apartment building, entire facade visible from the pavement up to the roof garden with palms, each floor has two recessed balconies with dark green railings and sliding glass doors glowing with warm light, glass lobby at street level. To the left a row of low old tube houses with tiled roofs and trees, large calm blue sky above filling the upper left. Wet asphalt reflecting lights, one parked scooter. Realistic, shot on full-frame camera, 35mm, natural colours, no people, no text, no signs."
+ },
+ {
+  "name": "room1",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   80
+  ],
+  "prompt": "Photograph of a compact studio with a double bed, a small round table with two chairs and a wall-mounted air conditioner, in a serviced apartment in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, sheer curtains at a balcony door with palm leaves outside, soft natural daylight. Lived-in and simple, wide interior shot at eye level, straight verticals, natural colours, slight film grain, no people, no text."
+ },
+ {
+  "name": "room2",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   81
+  ],
+  "prompt": "Photograph of a studio with a low wooden bed with sage green linen, open clothes rack and a narrow desk, in a serviced apartment in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, sheer curtains at a balcony door with palm leaves outside, soft natural daylight. Lived-in and simple, wide interior shot at eye level, straight verticals, natural colours, slight film grain, no people, no text."
+ },
+ {
+  "name": "room3",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   82
+  ],
+  "prompt": "Photograph of a one-bedroom apartment living corner with a linen two-seat sofa, a low wooden table and a small kitchen behind, in a serviced apartment in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, sheer curtains at a balcony door with palm leaves outside, soft natural daylight. Lived-in and simple, wide interior shot at eye level, straight verticals, natural colours, slight film grain, no people, no text."
+ },
+ {
+  "name": "room4",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   83
+  ],
+  "prompt": "Photograph of a twin room with two single beds, white bedding and a rattan pendant lamp, in a serviced apartment in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, sheer curtains at a balcony door with palm leaves outside, soft natural daylight. Lived-in and simple, wide interior shot at eye level, straight verticals, natural colours, slight film grain, no people, no text."
+ },
+ {
+  "name": "room5",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   84
+  ],
+  "prompt": "Photograph of a bright studio with a bed beside a kitchenette with dark green cabinets and a small fridge, in a serviced apartment in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, sheer curtains at a balcony door with palm leaves outside, soft natural daylight. Lived-in and simple, wide interior shot at eye level, straight verticals, natural colours, slight film grain, no people, no text."
+ },
+ {
+  "name": "room6",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   85
+  ],
+  "prompt": "Photograph of a cosy top-floor studio with a double bed, a woven rug, a reading chair and a view of rooftops, in a serviced apartment in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, sheer curtains at a balcony door with palm leaves outside, soft natural daylight. Lived-in and simple, wide interior shot at eye level, straight verticals, natural colours, slight film grain, no people, no text."
+ },
+ {
+  "name": "bed",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   91,
+   92,
+   93
+  ],
+  "prompt": "Photograph of a calm serviced apartment bedroom in Vietnam in early morning light, neatly made double bed with plain white linen and an olive green throw, a small closed canvas weekend bag on a wooden bench, sheer curtains at an open balcony door with a palm outside, terrazzo floor, rattan lamp, off-white walls. Lived-in, natural light, slight film grain, interior magazine photography, no people, no books, no text."
+ },
+ {
+  "name": "mob",
+  "model": "klein",
+  "ref": "dusklit_2.png",
+  "w": 832,
+  "h": 1536,
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "prompt": "Zoom out to a tall portrait photograph of the exact same building, straight frontal view, vertical lines perfectly vertical. The whole six-storey building from pavement to roof palms is centred and small in the lower half of the frame. The upper half of the frame is only calm empty blue hour sky. Low tiled-roof houses and trees on both sides, wet street with soft reflections in the foreground. Warm glowing windows. Realistic photo, no people, no text."
+ },
+ {
+  "name": "h_morning",
+  "model": "klein",
+  "ref": "ref_hero.png",
+  "w": 1920,
+  "h": 1088,
+  "seeds": [
+   5,
+   6
+  ],
+  "prompt": "Keep the exact same building, street, houses, camera position and framing. Only change the light and sky. Early morning just after sunrise: soft pink and pale gold sky, low warm sunlight touching the facade, windows no longer lit, dry clean street. Realistic photo, no people, no text."
+ },
+ {
+  "name": "h_day",
+  "model": "klein",
+  "ref": "ref_hero.png",
+  "w": 1920,
+  "h": 1088,
+  "seeds": [
+   5,
+   6
+  ],
+  "prompt": "Keep the exact same building, street, houses, camera position and framing. Only change the light and sky. Bright clear late morning: fresh blue sky with a few small white clouds, crisp natural sunlight, soft shadows, curtains visible behind the glass, dry street. Realistic photo, no people, no text."
+ },
+ {
+  "name": "h_night",
+  "model": "klein",
+  "ref": "ref_hero.png",
+  "w": 1920,
+  "h": 1088,
+  "seeds": [
+   5,
+   6
+  ],
+  "prompt": "Keep the exact same building, street, houses, camera position and framing. Only change the light and sky. Deep night: dark navy sky with a few stars, most windows glowing warm, street lamps lit, wet asphalt with long warm reflections. Realistic photo, no people, no text."
+ },
+ {
+  "name": "m_morning",
+  "model": "klein",
+  "ref": "ref_hero-mobile.png",
+  "w": 832,
+  "h": 1536,
+  "seeds": [
+   5
+  ],
+  "prompt": "Keep the exact same building, street, houses, camera position and framing. Only change the light and sky. Early morning just after sunrise: soft pink and pale gold sky, low warm sunlight touching the facade, windows no longer lit, dry clean street. Realistic photo, no people, no text."
+ },
+ {
+  "name": "m_day",
+  "model": "klein",
+  "ref": "ref_hero-mobile.png",
+  "w": 832,
+  "h": 1536,
+  "seeds": [
+   5
+  ],
+  "prompt": "Keep the exact same building, street, houses, camera position and framing. Only change the light and sky. Bright clear late morning: fresh blue sky with a few small white clouds, crisp natural sunlight, soft shadows, curtains visible behind the glass, dry street. Realistic photo, no people, no text."
+ },
+ {
+  "name": "m_night",
+  "model": "klein",
+  "ref": "ref_hero-mobile.png",
+  "w": 832,
+  "h": 1536,
+  "seeds": [
+   5
+  ],
+  "prompt": "Keep the exact same building, street, houses, camera position and framing. Only change the light and sky. Deep night: dark navy sky with a few stars, most windows glowing warm, street lamps lit, wet asphalt with long warm reflections. Realistic photo, no people, no text."
+ },
+ {
+  "name": "daily2",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   101,
+   102
+  ],
+  "prompt": "Photograph of a small bathroom with a glass shower, folded white towels on a wooden stool and a round mirror, in a serviced apartment building in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, soft natural light. Lived-in and simple, straight verticals, natural colours, slight film grain, interior magazine photography, no people, no text."
+ },
+ {
+  "name": "daily3",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   101,
+   102
+  ],
+  "prompt": "Photograph of a bedside corner at night with a rattan lamp switched on, a glass of water and white linen, in a serviced apartment building in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, soft natural light. Lived-in and simple, straight verticals, natural colours, slight film grain, interior magazine photography, no people, no text."
+ },
+ {
+  "name": "monthly2",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   101,
+   102
+  ],
+  "prompt": "Photograph of a compact kitchen with dark green cabinets, a kettle, fresh herbs in a pot and two bowls drying, in a serviced apartment building in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, soft natural light. Lived-in and simple, straight verticals, natural colours, slight film grain, interior magazine photography, no people, no text."
+ },
+ {
+  "name": "monthly3",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   101,
+   102
+  ],
+  "prompt": "Photograph of a desk by a window with a closed laptop, a plant and a linen armchair, in a serviced apartment building in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, soft natural light. Lived-in and simple, straight verticals, natural colours, slight film grain, interior magazine photography, no people, no text."
+ },
+ {
+  "name": "shared2",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   101,
+   102
+  ],
+  "prompt": "Photograph of a small street-level lobby with a wooden bench, potted palms and a bicycle leaning against the wall, in a serviced apartment building in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, soft natural light. Lived-in and simple, straight verticals, natural colours, slight film grain, interior magazine photography, no people, no text."
+ },
+ {
+  "name": "shared3",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   101,
+   102
+  ],
+  "prompt": "Photograph of a rooftop laundry and seating area with washing lines, two rattan chairs and plants at sunset, in a serviced apartment building in Vietnam, off-white plaster walls, terrazzo floor, dark green accents, soft natural light. Lived-in and simple, straight verticals, natural colours, slight film grain, interior magazine photography, no people, no text."
+ },
+ {
+  "name": "around2",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   101,
+   102
+  ],
+  "prompt": "Photograph of a narrow quiet alley in a Vietnamese city in the morning, tiled roofs, bougainvillea, a parked scooter, warm light. Natural colours, slight film grain, documentary photography, no people, no text, no signs."
+ },
+ {
+  "name": "around3",
+  "w": 1248,
+  "h": 832,
+  "seeds": [
+   101,
+   102
+  ],
+  "prompt": "Photograph of a small Vietnamese street coffee stall with low plastic stools and iced coffee glasses on a tray under a tree, morning light. Natural colours, slight film grain, documentary photography, no people, no text, no signs."
+ }
+]

@@ -1,0 +1,39 @@
+// Tình trạng phòng, kênh đặt, loại chi, lý do lưu trú nằm trong danh mục (database), xem src/features/catalog.tsx.
+export type Tone = "ready" | "occupied" | "dirty" | "maintenance" | "violet" | "teal" | "neutral";
+export type Labels = Record<string, { label: string; tone: Tone }>;
+
+export const bookingStatus: Labels = {
+  CONFIRMED: { label: "Chờ nhận phòng", tone: "dirty" },
+  CHECKED_IN: { label: "Đang ở", tone: "occupied" },
+  CHECKED_OUT: { label: "Đã trả phòng", tone: "neutral" },
+  CANCELLED: { label: "Đã hủy", tone: "maintenance" },
+  NO_SHOW: { label: "Không tới", tone: "maintenance" },
+};
+export const invoiceStatus: Labels = {
+  UNPAID: { label: "Chưa thu", tone: "maintenance" },
+  PARTIAL: { label: "Thu một phần", tone: "dirty" },
+  PAID: { label: "Đã thu đủ", tone: "ready" },
+  VOID: { label: "Đã hủy", tone: "neutral" },
+};
+export const requestStatus: Labels = {
+  NEW: { label: "Mới", tone: "maintenance" },
+  CONTACTED: { label: "Đã liên hệ", tone: "dirty" },
+  CONVERTED: { label: "Đã đặt phòng", tone: "ready" },
+  REJECTED: { label: "Bỏ qua", tone: "neutral" },
+};
+/** Chỗ điền tự động trong tin nhắn mẫu, xem stayflow_be/internal/service/guest_services.go. */
+export const placeholders: Record<string, string> = {
+  ten_khach: "Tên khách", ma: "Mã đặt phòng", phong: "Số phòng", ngay_nhan: "Ngày nhận phòng", ngay_tra: "Ngày trả phòng", gio_nhan: "Giờ nhận phòng", gio_tra: "Giờ trả phòng",
+  con_no: "Số tiền còn nợ", dia_chi: "Địa chỉ", ban_do: "Link bản đồ", link: "Link thông tin cho khách",
+};
+export const bookingType: Record<string, string> = { SHORT_TERM: "Theo đêm", LONG_TERM: "Theo tháng" };
+export const method: Record<string, string> = { CASH: "Tiền mặt", TRANSFER: "Chuyển khoản", CARD: "Thẻ", OTA: "Qua kênh đặt phòng", DEPOSIT: "Cấn trừ cọc" };
+export const gender: Record<string, string> = { "": "Chưa ghi", MALE: "Nam", FEMALE: "Nữ", OTHER: "Khác" };
+export const idType: Record<string, string> = { CCCD: "Căn cước / CCCD", PASSPORT: "Hộ chiếu", OTHER: "Giấy tờ khác" };
+export const depositType: Record<string, string> = { RECEIVED: "Nhận cọc", APPLIED: "Cấn trừ vào hóa đơn", REFUNDED: "Hoàn cọc", FORFEITED: "Giữ cọc" };
+export const chargeType: Record<string, string> = { EXTRA: "Phát sinh", SERVICE: "Dịch vụ", DAMAGE: "Hư hỏng", DISCOUNT: "Giảm giá" };
+export const stockType: Record<string, string> = { IN: "Nhập kho", OUT: "Xuất dùng", SALE: "Bán cho khách", ADJUST: "Kiểm kho" };
+export const readingKind: Record<string, string> = { MOVE_IN: "Nhận phòng", MONTHLY: "Chốt tháng", MOVE_OUT: "Trả phòng", OLD_END: "Đồng hồ cũ, số cuối", NEW_START: "Đồng hồ mới, số đầu" };
+
+export const options = (labels: Record<string, string>, ...skip: string[]) =>
+  Object.entries(labels).filter(([value]) => !skip.includes(value)).map(([value, label]) => ({ value, label }));

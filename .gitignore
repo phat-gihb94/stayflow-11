@@ -1,21 +1,10 @@
+# Mỗi phần có .gitignore riêng: stayflow_be/.gitignore và stayflow_fe/.gitignore.
+# Ở đây chỉ chặn những thứ không bao giờ được đưa lên git, dù nằm ở đâu.
 node_modules/
-.next/
-out/
-next-env.d.ts
-*.tsbuildinfo
-
-# cấu hình bí mật, dữ liệu thật, bản sao lưu
 .env
 .env.*
 !.env.example
-data/
-storage/
-backups/
-
-# mã sinh tự động
-src/generated/
-
-test-results/
-playwright-report/
-.test-tmp/
+*.sfb
 *.log
+.DS_Store
+.claude/settings.local.json

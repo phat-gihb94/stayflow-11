@@ -1,0 +1,43 @@
+# PostgreSQL, Redis và MinIO cho StayFlow. Chỉ mở cổng trong máy này, không ra mạng.
+# Mật khẩu lấy từ config/local.yaml, nên bật bằng `make db`, đừng gọi thẳng docker compose.
+name: stayflow
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Bat bang make db}
+      POSTGRES_DB: ${POSTGRES_DB:?Bat bang make db}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Bat bang make db}
+      TZ: Asia/Ho_Chi_Minh
+    ports: ["127.0.0.1:5440:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
+      interval: 3s
+      retries: 20
+  redis:
+    # Chỉ giữ kết quả tính tạm, mất cũng không sao, nên không ghi ra đĩa.
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory 128mb --maxmemory-policy allkeys-lru']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Bat bang make db}
+    ports: ["127.0.0.1:6390:6379"]
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 3s
+      retries: 20
+  minio:
+    # minio/minio không còn được phát hành và vá lỗi, nên dùng bản Chainguard build lại từ mã nguồn.
+    image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Bat bang make db}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Bat bang make db}
+    ports: ["127.0.0.1:9100:9000", "127.0.0.1:9101:9001"]
+    volumes: ["files:/data"]
+volumes:
+  files:
+  pgdata:
