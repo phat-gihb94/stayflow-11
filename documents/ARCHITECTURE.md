@@ -89,6 +89,7 @@ Phiên bản lấy từ `go.mod`, `package.json` và `docker-compose.yml` ngày 
 | `internal/service` | Toàn bộ nghiệp vụ |
 | `internal/repository` | Do sqlc sinh ra từ `sql/queries` |
 | `internal/papers` | Soạn hợp đồng, phụ lục hai thứ tiếng và xuất file Word |
+| `internal/tax` | Quy tắc thuế hộ kinh doanh: nhóm, ngưỡng, kỳ khai, ước tính, các dòng của mẫu 01/TKN-CNKD và file XML. Không đọc database |
 | `internal/web` | Phục vụ giao diện đã build, thẻ SEO, `sitemap.xml`, `robots.txt` |
 | `internal/cache` | Redis: giữ kết quả tính sẵn, đếm số lần gọi |
 | `internal/backup` | Sao lưu, kiểm tra, khôi phục |

@@ -1,6 +1,6 @@
 import {
   IconBed, IconBrush, IconBuilding, IconCalendarEvent, IconCalendarStats, IconCash, IconChartBar, IconChartPie, IconCheck, IconChecklist, IconChevronRight, IconDoorExit, IconFileCheck, IconFileInvoice, IconHourglass, IconHistory, IconId, IconInbox,
-  IconLock, IconLogin2, IconPackage, IconPigMoney, IconSun, IconTool, IconTrendingUp, type Icon,
+  IconLock, IconLogin2, IconPackage, IconPigMoney, IconSun, IconTool, IconTrendingUp, type Icon, IconReceiptTax, IconBolt,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -42,6 +42,8 @@ function todos(d: Dashboard) {
   for (const b of d.upcoming) if (b.type === "LONG_TERM" && b.status === "CHECKED_IN" && b.check_out >= d.today && nightsBetween(d.today, b.check_out) <= 30) out.push({ text: `${b.guest_name} (${b.room_number}): hợp đồng sắp hết hạn, ngày ${date(b.check_out)}`, icon: IconCalendarEvent, to: `/manage/bookings/${b.id}` });
   for (const p of d.permits ?? []) out.push({ text: `Nhắc ${p.full_name} (${p.room_number}): hạn tạm trú ${date(p.expiry)}`, icon: IconHourglass, to: "/manage/permits?status=REMIND", urgent: p.level === "LATE" || p.level === "URGENT" });
   for (const r of d.data_requests ?? []) out.push({ text: `Yêu cầu dữ liệu của ${r.person_name}: ${r.acked ? "làm xong" : "báo đã nhận"} trước ${date(r.step_due)}`, icon: IconFileCheck, to: "/manage/data-requests", urgent: r.late });
+  if (d.price_notice) out.push({ text: d.price_notice, icon: IconBolt, to: "/manage/expenses?view=bills", urgent: true });
+  if (d.tax_notice) out.push({ text: d.tax_notice, icon: IconReceiptTax, to: "/manage/reports", urgent: d.report?.tax.level === "OVER" });
   if (d.states.DIRTY) out.push({ text: `${d.states.DIRTY} phòng chờ dọn`, icon: IconBrush, to: "/manage/housekeeping" });
   for (const m of d.maintenance ?? []) if (m.issue_kind && !m.due_date) out.push({ text: `${m.room_number}: ${m.equipment}, ${assetWork[m.issue_kind]}`, icon: IconTool, to: "/manage/maintenance" }); else if (m.due_date && nightsBetween(d.today, m.due_date) <= 7) out.push({ text: `${m.room_number}: ${m.equipment}, hẹn ${date(m.due_date)}`, icon: IconTool, to: "/manage/maintenance", urgent: m.due_date < d.today });
   for (const p of d.low_stock ?? []) out.push({ text: `${p.name} chỉ còn ${p.stock} ${p.unit}`, icon: IconPackage, to: "/manage/inventory" });

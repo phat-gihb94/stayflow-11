@@ -25,12 +25,12 @@ Khách gửi yêu cầu thì yêu cầu nằm ở **Yêu cầu đặt phòng**, 
 
 ## Khách theo tháng
 1. Khi tạo đặt phòng, chọn **Theo tháng**. Tiền cọc mặc định bằng một tháng.
-2. **Nhận phòng**: ghi số điện, số nước, tiền cọc. Phiếu tháng đầu được lập ngay.
-3. Đầu mỗi tháng: **Chốt tháng**, nhập số mới, **Xem trước**, **Lập phiếu**, rồi gửi ảnh hóa đơn cho khách.
+2. **Nhận phòng**: ghi số điện, số nước, tiền cọc, chụp ảnh hai đồng hồ nếu muốn. Phiếu tháng đầu được lập ngay.
+3. Đầu mỗi tháng: **Chốt tháng**, nhập số mới (bấm hình máy ảnh để lưu ảnh đồng hồ), **Xem trước**, **Lập phiếu**, rồi gửi ảnh hóa đơn cho khách.
 4. Khi khách đi: **Kiểm tra tài sản**, ghi số cuối, trừ nợ vào cọc, hoàn phần còn lại.
 
 ## Cuối tháng
-1. Nhập hóa đơn điện nước của tòa nhà trong **Chi phí**. App cảnh báo nếu giá thu của khách cao hơn giá trên hóa đơn.
+1. Nhập hóa đơn điện nước của tòa nhà trong **Chi phí**. Nếu giá đang thu cao hơn hóa đơn thì khung đỏ hiện ra, bấm **Dùng giá** để hạ giá cho các phiếu sau. Cột **Đã tính cho khách** chỉ ra tháng nào thu dư.
 2. Xem **Báo cáo**, xuất Excel hoặc in.
 
 ## Đi vắng
@@ -66,7 +66,7 @@ Khách gửi yêu cầu thì yêu cầu nằm ở **Yêu cầu đặt phòng**, 
 - **Khách du lịch nước ngoài** không quét được VietQR, nên hóa đơn thuê theo đêm của họ hiện cách trả bằng tiếng Anh. Ghi những cách bạn nhận ở **Cấu hình → Thông số hệ thống → Hóa đơn → Cách trả tiền cho khách nước ngoài**. Khách nước ngoài thuê theo tháng vẫn thấy mã QR.
 - Phiếu báo tiền không thay cho hóa đơn điện tử. Cách ghi thuế và thuế suất chỉnh ở **Cấu hình**, tab **Thông số hệ thống**; mặc định là không ghi thuế.
 
-**Tiền điện:** tổng tiền điện thu của khách không được vượt hóa đơn điện lực. Xem mục 9 của `SPEC.md`.
+**Tiền điện:** tổng tiền điện thu của khách không được vượt hóa đơn điện lực. Xem mục 9 của `SPEC.md`. Khách hỏi lại số điện thì mở đặt phòng, mục **Chỉ số điện nước**, để xem ảnh đồng hồ; quên chụp thì thêm ảnh ở đó.
 
 ## Lịch sử kho
 
@@ -78,7 +78,21 @@ Khách gửi yêu cầu thì yêu cầu nằm ở **Yêu cầu đặt phòng**, 
 
 ## Khi cơ quan hỏi giấy tờ
 
-**Hồ sơ cho cơ quan**: chọn khoảng ngày, tìm nhóm (thuế, công an, thống kê), bấm **Tải Excel**. Trước lần đầu, điền tên hộ kinh doanh, mã số thuế và tỷ lệ thuế ở **Cấu hình → Thông số hệ thống**. Hỏi cơ quan thuế nên dùng S1a-HKD hay S2a-HKD và tỷ lệ bao nhiêu.
+**Hồ sơ cho cơ quan**: chọn khoảng ngày, tìm nhóm (thuế, công an, thống kê), bấm **Tải Excel**. Trước lần đầu, điền tên hộ kinh doanh, mã số thuế và tỷ lệ thuế ở **Cấu hình → Thông số hệ thống**. Hỏi cơ quan thuế nên dùng S1a-HKD hay S2a-HKD và tỷ lệ bao nhiêu. Doanh thu trong sổ ghi khi khách trả phòng hoặc theo phiếu tháng, nên có thể khác tiền thực thu ở **Báo cáo**.
+
+## Tờ khai thuế
+
+Dùng khi doanh thu kinh doanh cả năm từ 1 tỷ đồng trở xuống. App lập sẵn tờ khai, bạn tự nộp.
+
+1. Mở **Tờ khai thuế**. Lần đầu, điền **Thông tin người nộp thuế** ở cuối trang; các mã xem trong phần mềm HTKK.
+2. Chọn năm và kỳ. Nhà mở trong năm thì khai theo 6 tháng, các năm sau khai cả năm.
+3. Đọc các khung vàng, bấm vào từng dòng để xử lý khoản còn thiếu.
+4. So từng ô doanh thu với sổ sách. Muốn sửa thì gõ số đúng và ghi lý do; xóa trắng ô là quay lại số app tính.
+5. Có khách qua Airbnb, Booking.com, Agoda thì nhập số thuế kênh đã trừ.
+6. So hai bản ở đầu trang. **Bản gộp chung** cộng khách theo đêm và khách theo tháng thành một khoản. **Bản khai riêng** ghi khách theo đêm ở mục I, khách theo tháng ở mục II. Tổng doanh thu hai bản bằng nhau.
+7. Ở bản muốn nộp, bấm **Xem và in**, hoặc **Tải XML**. Mỗi kỳ chỉ nộp một bản. Bản khai riêng có tiền thuê theo tháng thì phải nhập tay trên cổng thuế theo bản in. Mở thử file XML bằng HTKK trước khi nộp; nếu bị báo lỗi thì nhập tay theo bản in.
+
+Vượt 1 tỷ đồng thì mẫu này không dùng được nữa. App báo đỏ và chỉ ra các quý phải khai, nhưng chưa lập mẫu đó. Nếu từng loại chưa vượt nhưng cộng lại thì vượt, chỉ bản gộp chung bị chặn. Hỏi cơ quan thuế nên nộp bản nào rồi chọn **Bản dùng để nộp** ở cuối trang.
 
 ## Thông số hệ thống
 

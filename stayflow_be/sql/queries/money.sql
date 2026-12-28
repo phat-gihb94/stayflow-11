@@ -12,8 +12,8 @@ INSERT INTO invoices (number, booking_id, kind, title, period_start, period_end,
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE((SELECT value FROM config_values WHERE key = 'tax.mode'), 'NONE')) RETURNING *;
 
 -- name: AddInvoiceItem :exec
-INSERT INTO invoice_items (invoice_id, type, description, quantity, unit_price, amount, old_reading, new_reading, tax_rate)
-VALUES (@invoice_id, @type, @description, @quantity, @unit_price, @amount, @old_reading, @new_reading,
+INSERT INTO invoice_items (invoice_id, type, description, quantity, unit_price, amount, old_reading, new_reading, goods, tax_rate)
+VALUES (@invoice_id, @type, @description, @quantity, @unit_price, @amount, @old_reading, @new_reading, @goods,
   CASE WHEN @no_tax::boolean THEN 0 ELSE COALESCE((SELECT value::double precision FROM config_values WHERE key = 'tax.rate.' || CASE WHEN @type::text = 'DISCOUNT' THEN 'ROOM' ELSE @type::text END), 0) END);
 
 -- name: DeleteRoomItems :many
@@ -223,7 +223,7 @@ FROM products p JOIN (SELECT s.*, (s.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')
 WHERE @product_id::bigint = 0 OR p.id = @product_id::bigint GROUP BY p.id ORDER BY p.name;
 
 -- name: AddCharge :one
-INSERT INTO booking_charges (booking_id, type, description, quantity, unit_price) VALUES ($1, $2, $3, $4, $5) RETURNING *;
+INSERT INTO booking_charges (booking_id, type, description, quantity, unit_price, goods) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *;
 
 -- name: PendingCharges :many
 SELECT * FROM booking_charges WHERE booking_id = $1 AND invoice_id IS NULL ORDER BY id;

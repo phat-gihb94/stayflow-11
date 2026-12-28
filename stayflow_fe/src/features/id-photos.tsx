@@ -4,27 +4,21 @@ import { toast } from "sonner";
 import type { Values } from "@/components/fields";
 import { Lightbox } from "@/components/lightbox";
 import { Button } from "@/components/ui/button";
-import { fileSize } from "@/lib/format";
+import { photoProblem, type Photo } from "@/features/photo-pick";
 import { api } from "@/services/api";
 
 const SIDES = ["ID_FRONT", "ID_BACK"] as const;
 /** Hộ chiếu không có mặt trước, mặt sau: hai ảnh cần là trang có ảnh và trang thị thực. */
 export const sideNames = (idType: string): Record<string, string> => idType === "PASSPORT" ? { ID_FRONT: "Trang có ảnh", ID_BACK: "Trang thị thực, dấu nhập cảnh" } : { ID_FRONT: "Mặt trước", ID_BACK: "Mặt sau" };
 
-/** Ảnh đã chọn, kèm link xem trước. Link được thu hồi khi đổi, bỏ hoặc đã gửi ảnh. */
-interface Photo { file: File; url: string }
-
 function Side({ name, photo, onChange, onView }: { name: string; photo?: Photo; onChange: (p?: Photo) => void; onView: (url: string) => void }) {
   const [problem, setProblem] = useState("");
   const change = (next?: Photo) => { if (photo) URL.revokeObjectURL(photo.url); onChange(next); };
   const pick = async (f?: File) => {
     if (!f) return;
-    // Máy chủ kiểm tra lại; ở đây báo sớm để không mất công nhập hết form.
-    if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) return setProblem("Chỉ nhận ảnh JPG, PNG hoặc WebP.");
-    if (f.size > 10 << 20) return setProblem(`Ảnh nặng ${fileSize(f.size)}, tối đa 10 MB.`);
-    try { (await createImageBitmap(f)).close(); } catch { return setProblem("Ảnh bị hỏng, không mở được."); }
-    setProblem("");
-    change({ file: f, url: URL.createObjectURL(f) });
+    const wrong = await photoProblem(f);
+    setProblem(wrong);
+    if (!wrong) change({ file: f, url: URL.createObjectURL(f) });
   };
   const input = <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={name} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void pick(f); }} />;
   return (

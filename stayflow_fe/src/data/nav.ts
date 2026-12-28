@@ -1,6 +1,6 @@
 import {
   IconArticle, IconBook2, IconHelpCircle, IconBrush, IconBuilding, IconBuildingBank, IconCalendarEvent, IconChartBar, IconClipboardList, IconDatabase, IconDoor, IconFileInvoice, IconFolder, IconGauge, IconHistory,
-  IconBellRinging, IconDoorEnter, IconFileCheck, IconHourglass, IconId, IconInbox, IconLanguage, IconListDetails, IconMessage2, IconPackage, IconReceipt, IconSettings, IconShieldLock, IconTool, IconUserCog, IconUsers, IconWorld, type Icon,
+  IconBellRinging, IconDoorEnter, IconFileCheck, IconHourglass, IconId, IconInbox, IconLanguage, IconListDetails, IconMessage2, IconPackage, IconReceipt, IconReceiptTax, IconSettings, IconShieldLock, IconTool, IconUserCog, IconUsers, IconWorld, type Icon,
 } from "@tabler/icons-react";
 import type { Tone } from "@/lib/labels";
 
@@ -31,6 +31,7 @@ export const nav: { title: string; tone: Tone; items: NavItem[] }[] = [
     { title: "Kho", url: "/manage/inventory", icon: IconPackage, permission: "inventory:view" },
     { title: "Dịch vụ", url: "/manage/services", icon: IconBellRinging, permission: "bookings:view" },
     { title: "Báo cáo", url: "/manage/reports", icon: IconChartBar, permission: "reports:view" },
+    { title: "Tờ khai thuế", url: "/manage/tax-form", icon: IconReceiptTax, permission: "tax:manage" },
     { title: "Hồ sơ cho cơ quan", url: "/manage/documents", icon: IconFolder, permission: "reports:view" },
   ] },
   { title: "Trang web", tone: "ready", items: [

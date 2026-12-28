@@ -49,10 +49,10 @@
 
 | Việc | Hiện trạng bản này | Tham khảo |
 |---|---|---|
-| Ảnh đồng hồ điện, nước lúc nhận phòng và chốt tháng | Chưa có | `src/server/readings.ts` |
-| Đổi nhanh giá điện theo hóa đơn điện lực, ghi rõ khi vẫn thu cao hơn | Đã cảnh báo, chưa có hai thao tác này | `src/server/electricity.ts` |
-| Doanh thu tính thuế và cảnh báo ngưỡng | Có sổ S1a, S2a. Cần so cách tính của hai bản trước khi sửa | `src/server/tax.ts` |
-| Tờ khai 01/TKN-CNKD: xem trước, in, file XML | Chưa có | `src/lib/tax.ts`, `src/lib/tax-xml.ts` |
+| Ảnh đồng hồ điện, nước lúc nhận phòng và chốt tháng | **Xong 28/12/2026.** Chưa thử chụp bằng điện thoại thật | `src/server/readings.ts` |
+| Đổi nhanh giá điện theo hóa đơn điện lực, ghi rõ khi vẫn thu cao hơn | **Xong 28/12/2026.** Thêm cột so tiền đã tính cho khách với hóa đơn từng tháng | `src/server/electricity.ts` |
+| Doanh thu tính thuế và cảnh báo ngưỡng | **Xong 28/12/2026.** Tính khi khách trả phòng hoặc theo phiếu tháng, như bản cũ. Sổ S1a, S2a đổi theo để khớp tờ khai | `src/server/tax.ts` |
+| Tờ khai 01/TKN-CNKD: xem trước, in, file XML | **Xong 28/12/2026.** Có hai bản: gộp chung và khai riêng. File XML chưa thử trên HTKK và cổng thuế, chưa có cho bản riêng khi có tiền thuê tháng; chưa in ra giấy | `src/lib/tax.ts`, `src/lib/tax-xml.ts` |
 
 ## Đợt 5. Màn hình dùng hằng ngày
 

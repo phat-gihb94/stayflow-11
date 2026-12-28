@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -17,7 +16,8 @@ import (
 
 type UtilityBillView struct {
 	repo.UtilityBill
-	Average int64 `json:"average"` // giá bình quân mỗi kWh hoặc m³ trên hóa đơn
+	Average int64      `json:"average"` // giá bình quân mỗi kWh hoặc m³ trên hóa đơn
+	Check   *BillCheck `json:"check"`   // chỉ hóa đơn điện đã có tiền điện tính cho khách trong tháng đó
 }
 
 type UtilityBills struct {
@@ -33,13 +33,17 @@ type UtilityBills struct {
 func (s *Service) UtilityBills(ctx context.Context, _ *Actor, in Query) (*UtilityBills, error) {
 	rows, e1 := s.q.ListUtilityBills(ctx)
 	c, e2 := s.q.GetSettings(ctx)
-	if err := errors.Join(e1, e2); err != nil {
+	charged, e3 := electricByMonth(ctx, s.q)
+	if err := errors.Join(e1, e2, e3); err != nil {
 		return nil, err
 	}
 	out := &UtilityBills{Items: []UtilityBillView{}, Latest: []UtilityBillView{}, Warnings: []string{}, ElectricPrice: c.ElectricUnitPrice, WaterPrice: c.WaterUnitPrice}
 	seen := map[string]bool{}
 	for _, r := range rows {
-		v := UtilityBillView{r, int64(math.Round(float64(r.Amount) / r.Usage))}
+		v := UtilityBillView{UtilityBill: r, Average: averageOf(r)}
+		if c, ok := charged[r.Month]; ok && r.Type == "ELECTRIC" {
+			v.Check = compareBill(r, c)
+		}
 		label := "điện"
 		if r.Type == "WATER" {
 			label = "nước"

@@ -60,6 +60,7 @@ type Booking struct {
 	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
 	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
 	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
+	CancelledOn      *day.Day   `json:"cancelled_on"`
 }
 
 type BookingAsset struct {
@@ -94,6 +95,7 @@ type BookingCharge struct {
 	UnitPrice   int64     `json:"unit_price"`
 	InvoiceID   *int64    `json:"invoice_id"`
 	CreatedAt   time.Time `json:"created_at"`
+	Goods       bool      `json:"goods"`
 }
 
 type BookingFee struct {
@@ -373,6 +375,7 @@ type InvoiceItem struct {
 	OldReading  *float64 `json:"old_reading"`
 	NewReading  *float64 `json:"new_reading"`
 	TaxRate     float64  `json:"tax_rate"`
+	Goods       bool     `json:"goods"`
 }
 
 type LoginAttempt struct {
@@ -436,14 +439,16 @@ type MessageTemplate struct {
 }
 
 type MeterReading struct {
-	ID        int64     `json:"id"`
-	RoomID    int64     `json:"room_id"`
-	BookingID int64     `json:"booking_id"`
-	ReadDate  day.Day   `json:"read_date"`
-	Kind      string    `json:"kind"`
-	Electric  float64   `json:"electric"`
-	Water     float64   `json:"water"`
-	CreatedAt time.Time `json:"created_at"`
+	ID            int64     `json:"id"`
+	RoomID        int64     `json:"room_id"`
+	BookingID     int64     `json:"booking_id"`
+	ReadDate      day.Day   `json:"read_date"`
+	Kind          string    `json:"kind"`
+	Electric      float64   `json:"electric"`
+	Water         float64   `json:"water"`
+	CreatedAt     time.Time `json:"created_at"`
+	ElectricPhoto *string   `json:"electric_photo"`
+	WaterPhoto    *string   `json:"water_photo"`
 }
 
 type Payment struct {
@@ -732,6 +737,38 @@ type StockMovement struct {
 	UserID    *int64    `json:"user_id"`
 	Notes     string    `json:"notes"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type TaxForm struct {
+	Year         int32     `json:"year"`
+	Period       string    `json:"period"`
+	Lodging      *int64    `json:"lodging"`
+	Goods        *int64    `json:"goods"`
+	PlatformSelf *int64    `json:"platform_self"`
+	PlatformPaid *int64    `json:"platform_paid"`
+	Rental       *int64    `json:"rental"`
+	WithheldVat  int64     `json:"withheld_vat"`
+	WithheldPit  int64     `json:"withheld_pit"`
+	Amend        int32     `json:"amend"`
+	Note         string    `json:"note"`
+	Version      int32     `json:"version"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type TaxProfile struct {
+	ID           int32    `json:"id"`
+	Address      string   `json:"address"`
+	WardCode     string   `json:"ward_code"`
+	WardName     string   `json:"ward_name"`
+	ProvinceCode string   `json:"province_code"`
+	ProvinceName string   `json:"province_name"`
+	OfficeCode   string   `json:"office_code"`
+	OfficeName   string   `json:"office_name"`
+	PlaceCode    string   `json:"place_code"`
+	PlaceName    string   `json:"place_name"`
+	StartDate    *day.Day `json:"start_date"`
+	LongTermAs   string   `json:"long_term_as"`
+	Version      int32    `json:"version"`
 }
 
 type Translation struct {

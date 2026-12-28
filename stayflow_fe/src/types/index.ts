@@ -29,7 +29,7 @@ export interface BookingDetail extends Booking {
   nights: { date: string; price: number }[];
   fees: { id: number; name: string; amount: number; quantity: number }[];
   changes: { id: number; type: string; old_value: string; new_value: string; notes: string; created_at: string }[];
-  readings: { id: number; read_date: string; kind: string; electric: number; water: number }[];
+  readings: Reading[];
   pending_charges: { id: number; type: string; description: string; quantity: number; unit_price: number }[];
   files: FileInfo[]; renewals: Renewal[]; confirm_sent_at: string | null; confirm_sent_via: "" | "EMAIL" | "HAND";
   money?: { invoices: Invoice[]; payments: Payment[]; deposits: Deposit[]; deposit_held: number; debt: number };
@@ -50,6 +50,8 @@ export interface DepositSlip { code: string; guest: string; room: string; requir
 export interface ContractSettings { owner_name: string; owner_id_number: string; owner_id_issued_on: string | null; owner_id_issued_by: string; owner_address: string; terms_vi: string; terms_en: string; version: number }
 export type ConfirmTexts = Record<`${"title" | "greeting" | "closing" | "cancel"}_${"vi" | "en"}`, string>;
 export interface ConfirmSettings extends ConfirmTexts { version: number; defaults: ConfirmTexts; placeholders: string[] }
+/** Mã ảnh chỉ có khi người xem có quyền xem giấy tờ của khách. */
+export interface Reading { id: number; read_date: string; kind: string; electric: number; water: number; electric_photo: string | null; water_photo: string | null }
 export interface FileInfo { id: string; kind: string; mime: string; size: number; created_at: string }
 export interface Quote { nights?: { date: string; price: number; label?: string }[]; total: number; tax_mode: TaxMode; monthly_price?: number; first_month?: number; first_nights?: number; first_percent?: number }
 export interface Guest {
@@ -84,7 +86,7 @@ export interface InvoiceDetail extends Invoice {
 }
 export interface MonthlyRow {
   booking_id: number; code: string; room_number: string; guest_name: string; last_electric: number; last_water: number; last_date: string; daily_electric: number; daily_water: number;
-  billed: boolean; items?: InvoiceItem[]; total: number; tax_mode?: TaxMode; tax_total: number; invoice_id?: number;
+  billed: boolean; items?: InvoiceItem[]; total: number; tax_mode?: TaxMode; tax_total: number; invoice_id?: number; reading_id?: number;
 }
 export interface Expense { id: number; date: string; category: string; amount: number; room_id: number | null; room_number: string | null; description: string }
 export interface Maintenance { id: number; room_id: number; room_number: string; equipment: string; description: string; status: string; due_date: string | null; interval_days: number | null; performed_date: string | null; cost: number; /** Khác rỗng khi việc này do kiểm tra tài sản lập ra. */ issue_kind?: "" | "DAMAGED" | "LOST"; booking_id?: number }
@@ -103,7 +105,25 @@ export interface PriceEvent { id: number; name: string; from_date: string; to_da
 export interface EventPreview { nights: number; rooms: { room_id: number; room_number: string; old_min: number; old_max: number; new_min: number; new_max: number; replaced: number; booked: number }[] }
 export interface Movement { id: number; type: string; quantity: number; balance: number; product_name: string; unit: string; unit_cost: number; notes: string; created_at: string; booking_code?: string | null; user_name?: string | null }
 export interface MonthRow { month: string; short_term: number; long_term: number; revenue: number; expense: number; profit: number; occupancy: number; expenses: Record<string, number> }
-export interface Report { from: string; to: string; months: MonthRow[]; rooms: { room_number: string; room_type: string; revenue: number; nights: number; occupancy: number }[]; sources: Record<string, number>; total: MonthRow; year_short: number; year_long: number; deposit_held: number; receivable: number; threshold: number }
+export interface Report { from: string; to: string; months: MonthRow[]; rooms: { room_number: string; room_type: string; revenue: number; nights: number; occupancy: number }[]; sources: Record<string, number>; total: MonthRow; tax: TaxState; deposit_held: number; receivable: number }
+/** Doanh thu tính thuế của năm nay so với ngưỡng: tính khi trả phòng hoặc theo tháng thuê, nên khác tiền thực thu. */
+export interface TaxState { year: number; short_term: number; long_term: number; total: number; threshold: number; level: "OK" | "NEAR" | "OVER" }
+export interface TaxAmounts { lodging: number; goods: number; platform_self: number; platform_paid: number; rental: number }
+export interface TaxProfile { tax_code: string; name: string; address: string; ward_code: string; ward_name: string; province_code: string; province_name: string; office_code: string; office_name: string; place_code: string; place_name: string; start_date: string | null; long_term_as: "SEPARATE" | "IN_FORM" | "LODGING"; version: number }
+interface TaxDue { vat: number; pit: number; total: number }
+export interface TaxForm extends TaxVersion {
+  year: number; period: "Y" | "H1" | "H2"; fits: string[]; range: { from: string; to: string }; label: string; deadline: string; ended: boolean; today: string; threshold: number; profile: TaxProfile; shown: TaxProfile;
+  app: TaxAmounts; amounts: TaxAmounts; input: { [K in keyof TaxAmounts]: number | null } & { withheld_vat: number; withheld_pit: number; amend: number; note: string }; version: number; utilities: number;
+  rows: { date: string; booking_id: number; room: string; guest: string; what: string; ref: string; amounts: TaxAmounts; total: number }[]; missing: { booking_id: number; text: string }[];
+  groups: { key: number; range: string; duties: string[] }[]; absent: string[]; versions: TaxVersion[];
+}
+/** Phần khác nhau giữa bản gộp chung và bản khai riêng, lập từ cùng số liệu. */
+export interface TaxVersion {
+  kind: "MERGED" | "SPLIT"; chosen: boolean; figures: TaxAmounts; /** Tiền thuê phải khai ở mẫu 01/BĐS, không nằm trong tờ này. */ outside: number;
+  estimate: { business: number; rental: number; total: number; group: number; over: boolean; rental_over: boolean; unclear: boolean; separate: TaxDue; combined: TaxDue; cut: number; on_profit: { rate: number; cost: number; pit: number; required: boolean } | null };
+  quarters: { quarter: number; amount: number; deadline: string }[];
+  section: { fixed: { code: string; group: string; name: string; cells: number[] }[]; c08: number[]; c09: number[]; c13: number[]; c18: number; c19: number[] }; blocked: string; xml_blocked: string;
+}
 export interface Totals {
   revenue: number; expense: number; profit: number; nights: number; short_nights: number; long_nights: number; available: number; occupancy: number; night_price: number; per_available: number;
   made: number; cancelled: number; no_show: number; cancel_rate: number; lead_days: number; stay_nights: number; arrivals: number; foreign_percent: number;
@@ -120,7 +140,7 @@ export interface Analytics {
 export interface Dashboard {
   today: string; rooms: Room[]; states: Record<string, number>; overdue_stays: number; undeclared: number; new_requests?: number;
   upcoming: { id: number; code: string; type: string; status: string; check_in: string; check_out: string; room_number: string; guest_name: string }[];
-  permits?: Permit[]; data_requests?: DataRequest[];
+  permits?: Permit[]; data_requests?: DataRequest[]; tax_notice?: string; price_notice?: string;
   maintenance?: Maintenance[]; low_stock?: Product[]; receivables?: { amount: number; invoices: number; overdue: number }; deposit_held?: number; report?: Report; forecast?: { date: string; short_term: number; long_term: number }[];
 }
 export interface Settings {
@@ -139,7 +159,7 @@ export interface PublicInfo {
   name: string; address: string; phone: string; zalo: string; email: string; check_in_time: string; check_out_time: string; map_url: string;
   cover: PublicPhoto | null; site: SiteContent; channels: PublicLink[]; socials: PublicLink[]; languages: { code: string; country: string }[]; i18n: Record<string, Texts | undefined>; contacts: { code: string; name: PublicName; input: ContactInput }[]; faqs: { question: PublicName; answer: PublicName }[]; has_posts: boolean; tax_mode: TaxMode; request_keep_days: number; logo_id: string; photos: { slot: string; photo_id?: string; small_id?: string; more?: { id: string; small_id: string }[] }[];
 }
-export interface UtilityBill { id: number; month: string; type: "ELECTRIC" | "WATER"; usage: number; amount: number; average: number; expense_id: number | null }
+export interface UtilityBill { id: number; month: string; type: "ELECTRIC" | "WATER"; usage: number; amount: number; average: number; expense_id: number | null; /** Tiền điện đã tính cho khách trong tháng đó, so với giá trên hóa đơn. */ check: { usage: number; amount: number; allowed: number; over: number; too_much: boolean } | null }
 export interface UtilityBills extends List<UtilityBill> { latest: UtilityBill[]; electric_price: number | null; water_price: number | null; warnings: string[] }
 export interface LostItem { id: number; room_id: number; room_number: string; description: string; found_date: string; returned_at: string | null; return_note: string; guest_name: string | null; booking_code: string | null }
 export interface CleaningLog { id: number; cleaned_at: string; room_number: string; user_name: string | null }

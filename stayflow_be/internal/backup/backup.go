@@ -34,11 +34,11 @@ import (
 // Tables theo thứ tự khóa ngoại: bảng được tham chiếu đứng trước. Test so danh sách này với database thật.
 var Tables = []string{"permissions", "roles", "role_permissions", "users", "role_grants", "settings", "audit_logs", "counters", "lookups", "rooms", "room_assets", "room_amenities", "room_specs", "price_events", "room_rates", "room_blocks",
 	"cleaning_logs", "guests", "bookings", "booking_guests", "booking_nights", "booking_changes", "booking_fees", "visitors", "data_requests", "posts", "files", "booking_renewals", "post_photos", "room_photos", "site_content", "meter_readings", "invoices", "invoice_items",
-	"payments", "deposit_entries", "maintenances", "expenses", "products", "stock_movements", "booking_charges", "booking_assets", "asset_issues", "utility_bills", "lost_items",
+	"payments", "deposit_entries", "maintenances", "expenses", "products", "stock_movements", "booking_charges", "booking_assets", "asset_issues", "utility_bills", "lost_items", "tax_profile", "tax_forms",
 	"guest_info", "guest_links", "message_templates", "services", "booking_requests", "translations", "config_values", "site_photos", "site_slides", "faqs", "contract_settings", "confirm_template"}
 
 // Initial: bảng có sẵn nội dung ban đầu do migration tạo. Khôi phục bản sao lưu cũ chưa có các bảng này thì giữ nguyên nội dung đang có.
-var Initial = []string{"lookups", "site_content", "guest_info", "message_templates", "translations", "config_values", "site_photos", "faqs", "contract_settings", "confirm_template"}
+var Initial = []string{"lookups", "site_content", "guest_info", "message_templates", "translations", "config_values", "site_photos", "faqs", "contract_settings", "confirm_template", "tax_profile"}
 
 // Skipped: dữ liệu tạm, không đưa vào bản sao lưu.
 var Skipped = []string{"sessions", "login_attempts", "goose_db_version"}

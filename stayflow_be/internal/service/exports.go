@@ -599,7 +599,7 @@ func (s *Service) ExportReport(ctx context.Context, actor *Actor, from, to day.D
 	from1 := func(col int) string { return fmt.Sprintf("'Theo tháng'!%s%d", colName(col), mp.total) }
 	b.kpis(overview, row, []kpi{{"TỔNG THU", from1(4), r.Total.Revenue, fmtMoney, "Tiền thực thu trong kỳ"}, {"TỔNG CHI", from1(costCol + 1), r.Total.Expense, fmtMoney, "Mọi khoản đã ghi sổ chi"},
 		{"LỢI NHUẬN", from1(costCol + 2), r.Total.Profit, fmtMoney, "Tổng thu trừ tổng chi"}, {"CÔNG SUẤT", from1(costCol + 3), r.Total.Occupancy / 100, fmtPercent, "Đêm có khách / đêm bán được"}}, true)
-	b.kpis(overview, row+4, []kpi{{"THU THEO ĐÊM, NĂM NAY", "", r.YearShort, fmtMoney, "Lũy kế từ 01/01 đến hôm nay"}, {"THU THEO THÁNG, NĂM NAY", "", r.YearLong, fmtMoney, "Lũy kế từ 01/01 đến hôm nay"},
+	b.kpis(overview, row+4, []kpi{{fmt.Sprintf("TÍNH THUẾ %d, THEO ĐÊM", r.Tax.Year), "", r.Tax.ShortTerm, fmtMoney, "Tính khi khách trả phòng"}, {fmt.Sprintf("TÍNH THUẾ %d, THEO THÁNG", r.Tax.Year), "", r.Tax.LongTerm, fmtMoney, "Tính theo phiếu tháng đã lập"},
 		{"CỌC ĐANG GIỮ", "", r.DepositHeld, fmtMoney, "Không phải doanh thu"}, {"CÒN PHẢI THU", "", r.Receivable, fmtMoney, "Khách chưa trả đến hôm nay"}}, false)
 	for i := row + 8; i < row+44; i++ {
 		b.height(overview, i, 15)

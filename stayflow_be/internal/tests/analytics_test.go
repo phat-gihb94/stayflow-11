@@ -92,7 +92,7 @@ func TestAnalytics(t *testing.T) {
 		t.Error("sổ thu chi không được có tên khách")
 	}
 
-	// Sổ thuế: thuế suất lấy từ Thông số hệ thống.
+	// Sổ thuế: thuế suất lấy từ Thông số hệ thống. Tính theo ngày trả phòng nên đủ 1.200.000 của hóa đơn, dù sau đó có hoàn tiền.
 	e.must("PUT", "/config", e.config("tax.ledger.short.vat", "0", "5"))
 	e.must("PUT", "/config", e.config("tax.ledger.short.pit", "0", "2.5"))
 	e.must("PUT", "/config", e.config("tax.code", "", "0123456789"))
@@ -102,20 +102,20 @@ func TestAnalytics(t *testing.T) {
 	for _, r := range rows {
 		text += strings.Join(r, "|") + "\n"
 	}
-	for _, want := range []string{"Mẫu số S2a-HKD", "Mã số thuế: 0123456789", "|Tổng cộng (1)|1,000,000", "|Thuế GTGT (5%)|50,000", "|Thuế TNCN (2.5%)|25,000", "|Tổng cộng (2)|300,000", "|Tổng số thuế GTGT phải nộp|50,000", "|Tổng số thuế TNCN phải nộp|25,000"} {
+	for _, want := range []string{"Mẫu số S2a-HKD", "Mã số thuế: 0123456789", "|Tổng cộng (1)|1,200,000", "|Thuế GTGT (5%)|60,000", "|Thuế TNCN (2.5%)|30,000", "|Tổng cộng (2)|300,000", "|Tổng số thuế GTGT phải nộp|60,000", "|Tổng số thuế TNCN phải nộp|30,000"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("S2a thiếu %q trong:\n%s", want, text)
 		}
 	}
 	for i := range rows {
 		if len(rows[i]) == 4 && strings.HasPrefix(rows[i][2], "Tổng số thuế GTGT") {
-			if v, err := x.CalcCellValue("S2a-HKD", fmt.Sprintf("D%d", i+1)); err != nil || v != "50,000" {
+			if v, err := x.CalcCellValue("S2a-HKD", fmt.Sprintf("D%d", i+1)); err != nil || v != "60,000" {
 				t.Error("công thức S2a tính ra", v, err)
 			}
 		}
 	}
 	rows, _ = e.xlsx("/tax-book/export?form=S1A&from=2025-03-01&to=2025-03-10").GetRows("S1a-HKD")
-	if s := fmt.Sprint(rows); !strings.Contains(s, "Tổng cộng 1,300,000") {
+	if s := fmt.Sprint(rows); !strings.Contains(s, "Tổng cộng 1,500,000") {
 		t.Error("S1a sai tổng:", s)
 	}
 	e.expect(400, "INVALID", "GET", "/tax-book/export?form=XYZ&from=2025-03-01&to=2025-03-10", nil)

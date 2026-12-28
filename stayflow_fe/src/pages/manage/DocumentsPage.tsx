@@ -11,9 +11,9 @@ import { api } from "@/services/api";
 
 interface Doc { name: string; text: string; url: string; params?: Record<string, string>; needs: string[]; print?: string; word?: boolean }
 const groups: { title: string; text: string; basis?: string; docs: Doc[]; link?: { to: string; label: string } }[] = [
-  { title: "Khi cơ quan thuế hỏi", text: "Các sổ thu chi của tòa nhà. Hai sổ doanh thu chỉ dùng một, tùy cách bạn nộp thuế; chưa chắc thì hỏi cơ quan thuế.", basis: "Mẫu sổ theo Thông tư 152/2025/TT-BTC, áp dụng từ 01/01/2026.", link: { to: "/manage/settings?tab=system", label: "Tên hộ kinh doanh, mã số thuế, tỷ lệ thuế" }, docs: [
+  { title: "Khi cơ quan thuế hỏi", text: "Các sổ thu chi của tòa nhà. Hai sổ doanh thu chỉ dùng một, tùy cách bạn nộp thuế; chưa chắc thì hỏi cơ quan thuế. Tờ khai năm lập ở màn Tờ khai thuế, cùng số liệu với hai sổ này.", basis: "Mẫu sổ theo Thông tư 152/2025/TT-BTC, áp dụng từ 01/01/2026.", link: { to: "/manage/settings?tab=system", label: "Tên hộ kinh doanh, mã số thuế, tỷ lệ thuế" }, docs: [
     { name: "Sổ doanh thu S1a-HKD", text: "Dành cho hộ không phải nộp thuế GTGT và TNCN.", url: "/tax-book/export", params: { form: "S1A" }, needs: ["reports:view"] },
-    { name: "Sổ doanh thu S2a-HKD", text: "Dành cho hộ nộp thuế theo tỷ lệ trên doanh thu. Tách lưu trú theo đêm và cho thuê theo tháng.", url: "/tax-book/export", params: { form: "S2A" }, needs: ["reports:view"] },
+    { name: "Sổ doanh thu S2a-HKD", text: "Dành cho hộ nộp thuế theo tỷ lệ trên doanh thu. Tách lưu trú, cho thuê theo tháng và bán hàng.", url: "/tax-book/export", params: { form: "S2A" }, needs: ["reports:view"] },
     { name: "Danh sách hóa đơn", text: "Từng hóa đơn và từng khoản, có cột thuế. Lọc theo ngày lập.", url: "/invoices/export", needs: ["invoices:view"] },
     { name: "Sổ chi phí", text: "Mọi khoản chi, kèm bảng cộng theo loại.", url: "/expenses/export", needs: ["expenses:view"] },
     { name: "Xuất nhập tồn kho", text: "Đầu kỳ, nhập, bán, dùng, cuối kỳ và từng lần nhập xuất.", url: "/inventory/export", needs: ["inventory:view"] },

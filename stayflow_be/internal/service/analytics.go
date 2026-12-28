@@ -12,6 +12,7 @@ import (
 
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/cache"
 	repo "github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/repository"
+	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/tax"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/apperr"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/day"
 )
@@ -448,6 +449,7 @@ func (c configMap) rate(key string) float64 {
 func (q TaxBookQuery) FileSuffix() string { return "-" + strings.ToLower(q.Form) }
 
 // ExportTaxBook xuất sổ doanh thu S1a-HKD (không phải nộp GTGT, TNCN) hoặc S2a-HKD (nộp theo tỷ lệ % doanh thu).
+// Cùng nguồn với tờ khai thuế. Không ghi tên khách vì người chỉ xem báo cáo cũng tải được.
 func (s *Service) ExportTaxBook(ctx context.Context, actor *Actor, in TaxBookQuery) ([]byte, error) {
 	if err := in.check(); err != nil {
 		return nil, err
@@ -455,10 +457,14 @@ func (s *Service) ExportTaxBook(ctx context.Context, actor *Actor, in TaxBookQue
 	if in.From == "" || in.To == "" {
 		return nil, apperr.Field("from", "Hãy chọn đủ hai ngày.")
 	}
-	rows, e1 := s.q.RevenueEntries(ctx, repo.RevenueEntriesParams{FromDate: in.From, ToDate: in.To.Add(1)})
+	profile, e1 := s.q.GetTaxProfile(ctx)
 	cfg, e2 := s.config(ctx)
 	b, e3 := s.newBook(ctx, actor)
-	if err := errors.Join(e1, e2, e3, tooMany(rows, maxExportRows)); err != nil {
+	if err := errors.Join(e1, e2, e3); err != nil {
+		return nil, err
+	}
+	rows, err := s.taxRows(ctx, tax.Range{From: in.From, To: in.To.Add(1)}, profile.LongTermAs)
+	if err := errors.Join(err, tooMany(rows, maxExportRows)); err != nil {
 		return nil, err
 	}
 	if in.Form == "S1A" {
@@ -513,7 +519,7 @@ func (b *book) taxSign(name string, widths []float64, row int) {
 	b.page(name, false, 9, 10)
 }
 
-func (b *book) s1a(rows []repo.RevenueEntriesRow, in Range, cfg configMap) {
+func (b *book) s1a(rows []TaxRow, in Range, cfg configMap) {
 	const name = "S1a-HKD"
 	widths := []float64{16, 56, 24}
 	row := b.taxHead(name, name, cfg, in, widths)
@@ -525,9 +531,9 @@ func (b *book) s1a(rows []repo.RevenueEntriesRow, in Range, cfg configMap) {
 	row = first
 	for _, r := range rows {
 		b.put(name, 1, row, r.Date.Start(), taxDay)
-		b.put(name, 2, row, entryText(Entry{Kind: r.Kind, Type: r.Type, Room: r.RoomNumber})+" ("+r.Number+")", taxCell)
-		b.put(name, 3, row, r.Amount, taxMoney)
-		total += r.Amount
+		b.put(name, 2, row, r.What+", phòng "+r.Room+" ("+r.Ref+")", taxCell)
+		b.put(name, 3, row, r.Total, taxMoney)
+		total += r.Total
 		row++
 	}
 	b.put(name, 1, row, nil, taxMid)
@@ -545,7 +551,7 @@ func (b *book) sumRow(name string, col, first, row int, total int64) {
 	b.formula(name, col, row, fmt.Sprintf("SUM(%s%d:%s%d)", colName(col), first, colName(col), row-1), total, strongLook(taxMoney))
 }
 
-func (b *book) s2a(rows []repo.RevenueEntriesRow, in Range, cfg configMap) {
+func (b *book) s2a(rows []TaxRow, in Range, cfg configMap) {
 	const name = "S2a-HKD"
 	widths := []float64{17, 15, 50, 22}
 	row := b.taxHead(name, name, cfg, in, widths)
@@ -567,36 +573,44 @@ func (b *book) s2a(rows []repo.RevenueEntriesRow, in Range, cfg configMap) {
 		b.put(name, 3, row, label, l)
 	}
 	vatAt, pitAt, vatSum, pitSum := "", "", int64(0), int64(0)
-	for i, g := range []struct{ stay, name, key string }{{"SHORT_TERM", "Dịch vụ lưu trú theo đêm", "tax.ledger.short."}, {"LONG_TERM", "Cho thuê phòng theo tháng", "tax.ledger.long."}} {
+	for i, g := range []struct {
+		name, key string
+		of        func(tax.Amounts) int64
+	}{
+		{"Dịch vụ lưu trú", "tax.ledger.short.", func(a tax.Amounts) int64 { return a.Business() - a.Goods }},
+		{"Cho thuê phòng theo tháng", "tax.ledger.long.", func(a tax.Amounts) int64 { return a.Rental }},
+		{"Bán hàng hóa", "tax.ledger.goods.", func(a tax.Amounts) int64 { return a.Goods }},
+	} {
 		line(fmt.Sprintf("%d. Ngành nghề: %s", i+1, g.name), strongLook(taxCell))
 		b.put(name, 4, row, nil, taxMoney)
 		row++
 		first, total := row, int64(0)
 		for _, r := range rows {
-			if r.Type != g.stay {
+			amount := g.of(r.Amounts)
+			if amount == 0 {
 				continue
 			}
-			b.put(name, 1, row, r.Number, taxMid)
+			b.put(name, 1, row, r.Ref, taxMid)
 			b.put(name, 2, row, r.Date.Start(), taxDay)
-			b.put(name, 3, row, entryText(Entry{Kind: r.Kind, Type: r.Type, Room: r.RoomNumber}), taxCell)
-			b.put(name, 4, row, r.Amount, taxMoney)
-			total += r.Amount
+			b.put(name, 3, row, r.What+", phòng "+r.Room, taxCell)
+			b.put(name, 4, row, amount, taxMoney)
+			total += amount
 			row++
 		}
 		line(fmt.Sprintf("Tổng cộng (%d)", i+1), strongLook(taxCell))
 		b.sumRow(name, 4, first, row, total)
 		sumAt := row
 		row++
-		tax := func(label string, rate float64) (string, int64) {
+		due := func(label string, rate float64) (string, int64) {
 			v := int64(math.Round(float64(total) * rate / 100))
 			line(fmt.Sprintf("%s (%s%%)", label, strconv.FormatFloat(rate, 'f', -1, 64)), taxCell)
 			b.formula(name, 4, row, fmt.Sprintf("ROUND(D%d*%s/100,0)", sumAt, strconv.FormatFloat(rate, 'f', -1, 64)), v, taxMoney)
 			row++
 			return fmt.Sprintf("+D%d", row-1), v
 		}
-		at, v := tax("Thuế GTGT", cfg.rate(g.key+"vat"))
+		at, v := due("Thuế GTGT", cfg.rate(g.key+"vat"))
 		vatAt, vatSum = vatAt+at, vatSum+v
-		at, v = tax("Thuế TNCN", cfg.rate(g.key+"pit"))
+		at, v = due("Thuế TNCN", cfg.rate(g.key+"pit"))
 		pitAt, pitSum = pitAt+at, pitSum+v
 	}
 	line("Tổng số thuế GTGT phải nộp", strongLook(taxCell))

@@ -33,6 +33,8 @@ func (d Day) utc() time.Time { t, _ := time.Parse(layout, string(d)); return t }
 func (d Day) Add(n int) Day       { return Day(d.utc().AddDate(0, 0, n).Format(layout)) }
 func (d Day) AddMonths(n int) Day { return Day(d.utc().AddDate(0, n, 0).Format(layout)) }
 
+func (d Day) Year() int { return d.utc().Year() }
+
 // YearStart là ngày 1 tháng 1 của năm.
 func (d Day) YearStart() Day { return d[:4] + "-01-01" }
 

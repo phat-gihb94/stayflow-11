@@ -170,6 +170,7 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.post("/bookings/:id/guests", constants.GuestsUpdate, ct.PostIDData(s.AddGuestToBooking))
 	r.post("/bookings/:id/meter", constants.InvoicesCreate, ct.PostID(s.ReplaceMeter))
 	r.post("/bookings/:id/deposits", constants.PaymentsCreate, ct.PostID(s.AddDeposit))
+	r.post("/readings/:id/photo", constants.InvoicesCreate, h.UploadMeterPhoto)
 	r.post("/bookings/:id/files", constants.GuestsSensitive, h.UploadContract)
 
 	// Hợp đồng, phụ lục và phiếu cho khách. Bản có số giấy tờ thì cần thêm quyền xem số giấy tờ.
@@ -275,6 +276,7 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.del("/expenses/:id", constants.ExpensesManage, ct.Do(s.DeleteExpense))
 	r.get("/utility-bills", constants.ExpensesView, ct.ReadQuery(s.UtilityBills))
 	r.post("/utility-bills", constants.ExpensesManage, ct.Post(s.CreateUtilityBill))
+	r.post("/utility-bills/use-price", constants.SettingsManage, ct.Post(s.UseBillPrice))
 	r.del("/utility-bills/:id", constants.ExpensesManage, ct.Do(s.DeleteUtilityBill))
 	r.get("/lost-items", constants.RoomsView, ct.ReadQuery(s.ListLostItems))
 	r.get("/cleaning-logs", constants.RoomsView, ct.ReadQuery(s.ListCleaningLogs))
@@ -305,6 +307,10 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.get("/analytics/entries", constants.ReportsView, ct.ReadQuery(s.ListEntries))
 	r.get("/analytics/export", constants.ReportsView, ct.Export("phan-tich", s.ExportAnalytics))
 	r.get("/tax-book/export", constants.ReportsView, ct.Export("so-doanh-thu", s.ExportTaxBook))
+	r.get("/tax-form", constants.TaxManage, ct.ReadQuery(s.TaxForm))
+	r.put("/tax-form", constants.TaxManage, ct.Post(s.SaveTaxForm))
+	r.get("/tax-form/xml", constants.TaxManage, ct.XML("01-TKN-CNKD", s.ExportTaxForm))
+	r.put("/tax-profile", constants.SettingsManage, ct.Post(s.SaveTaxProfile))
 
 	// Hệ thống
 	r.get("/settings", constants.SettingsManage, ct.Read(func(c ctx, _ actor) (any, error) { return s.Settings(c) }))

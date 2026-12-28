@@ -43,5 +43,14 @@ export const assetIssue = { DAMAGED: { vi: "Hỏng", en: "Damaged" }, LOST: { vi
 export const assetWork: Record<string, string> = { DAMAGED: "đang hỏng, cần sửa", LOST: "đang thiếu, cần mua bù" };
 export const readingKind: Record<string, string> = { MOVE_IN: "Nhận phòng", MONTHLY: "Chốt tháng", MOVE_OUT: "Trả phòng", OLD_END: "Đồng hồ cũ, số cuối", NEW_START: "Đồng hồ mới, số đầu" };
 
+export const taxPeriod: Record<string, string> = { Y: "Cả năm", H1: "6 tháng đầu năm", H2: "6 tháng cuối năm" };
+export const longTermAs: Record<string, string> = { IN_FORM: "Khai riêng, trên cùng tờ khai", SEPARATE: "Khai riêng, ở mẫu 01/BĐS", LODGING: "Gộp chung với khách theo đêm" };
+export const taxKind: Record<string, string> = { MERGED: "Bản gộp chung", SPLIT: "Bản khai riêng" };
+/** Nơi ghi từng khoản doanh thu trên tờ khai thuế. */
+export const taxBucket = {
+  lodging: { label: "Lưu trú và dịch vụ", short: "Tại nhà" }, goods: { label: "Bán đồ uống, hàng hóa", short: "Hàng hóa" }, platform_self: { label: "Khách trả tiền tại nhà", short: "Qua kênh, trả tại nhà" },
+  platform_paid: { label: "Kênh thu tiền hộ", short: "Kênh thu hộ" }, rental: { label: "Tiền thuê nhà", short: "Cho thuê" },
+};
+
 export const options = (labels: Record<string, string>, ...skip: string[]) =>
   Object.entries(labels).filter(([value]) => !skip.includes(value)).map(([value, label]) => ({ value, label }));

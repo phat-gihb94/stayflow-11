@@ -13,7 +13,7 @@ import (
 )
 
 const addCharge = `-- name: AddCharge :one
-INSERT INTO booking_charges (booking_id, type, description, quantity, unit_price) VALUES ($1, $2, $3, $4, $5) RETURNING id, booking_id, type, description, quantity, unit_price, invoice_id, created_at
+INSERT INTO booking_charges (booking_id, type, description, quantity, unit_price, goods) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, booking_id, type, description, quantity, unit_price, invoice_id, created_at, goods
 `
 
 type AddChargeParams struct {
@@ -22,6 +22,7 @@ type AddChargeParams struct {
 	Description string `json:"description"`
 	Quantity    int32  `json:"quantity"`
 	UnitPrice   int64  `json:"unit_price"`
+	Goods       bool   `json:"goods"`
 }
 
 func (q *Queries) AddCharge(ctx context.Context, arg AddChargeParams) (BookingCharge, error) {
@@ -31,6 +32,7 @@ func (q *Queries) AddCharge(ctx context.Context, arg AddChargeParams) (BookingCh
 		arg.Description,
 		arg.Quantity,
 		arg.UnitPrice,
+		arg.Goods,
 	)
 	var i BookingCharge
 	err := row.Scan(
@@ -42,6 +44,7 @@ func (q *Queries) AddCharge(ctx context.Context, arg AddChargeParams) (BookingCh
 		&i.UnitPrice,
 		&i.InvoiceID,
 		&i.CreatedAt,
+		&i.Goods,
 	)
 	return i, err
 }
@@ -76,9 +79,9 @@ func (q *Queries) AddDeposit(ctx context.Context, arg AddDepositParams) (int64, 
 }
 
 const addInvoiceItem = `-- name: AddInvoiceItem :exec
-INSERT INTO invoice_items (invoice_id, type, description, quantity, unit_price, amount, old_reading, new_reading, tax_rate)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-  CASE WHEN $9::boolean THEN 0 ELSE COALESCE((SELECT value::double precision FROM config_values WHERE key = 'tax.rate.' || CASE WHEN $2::text = 'DISCOUNT' THEN 'ROOM' ELSE $2::text END), 0) END)
+INSERT INTO invoice_items (invoice_id, type, description, quantity, unit_price, amount, old_reading, new_reading, goods, tax_rate)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+  CASE WHEN $10::boolean THEN 0 ELSE COALESCE((SELECT value::double precision FROM config_values WHERE key = 'tax.rate.' || CASE WHEN $2::text = 'DISCOUNT' THEN 'ROOM' ELSE $2::text END), 0) END)
 `
 
 type AddInvoiceItemParams struct {
@@ -90,6 +93,7 @@ type AddInvoiceItemParams struct {
 	Amount      int64    `json:"amount"`
 	OldReading  *float64 `json:"old_reading"`
 	NewReading  *float64 `json:"new_reading"`
+	Goods       bool     `json:"goods"`
 	NoTax       bool     `json:"no_tax"`
 }
 
@@ -103,6 +107,7 @@ func (q *Queries) AddInvoiceItem(ctx context.Context, arg AddInvoiceItemParams) 
 		arg.Amount,
 		arg.OldReading,
 		arg.NewReading,
+		arg.Goods,
 		arg.NoTax,
 	)
 	return err
@@ -461,7 +466,7 @@ func (q *Queries) ExpensesByMonth(ctx context.Context, arg ExpensesByMonthParams
 }
 
 const exportInvoiceItems = `-- name: ExportInvoiceItems :many
-SELECT it.id, it.invoice_id, it.type, it.description, it.quantity, it.unit_price, it.amount, it.old_reading, it.new_reading, it.tax_rate FROM invoice_items it WHERE it.invoice_id = ANY($1::bigint[]) ORDER BY it.invoice_id DESC, it.id LIMIT $2
+SELECT it.id, it.invoice_id, it.type, it.description, it.quantity, it.unit_price, it.amount, it.old_reading, it.new_reading, it.tax_rate, it.goods FROM invoice_items it WHERE it.invoice_id = ANY($1::bigint[]) ORDER BY it.invoice_id DESC, it.id LIMIT $2
 `
 
 type ExportInvoiceItemsParams struct {
@@ -489,6 +494,7 @@ func (q *Queries) ExportInvoiceItems(ctx context.Context, arg ExportInvoiceItems
 			&i.OldReading,
 			&i.NewReading,
 			&i.TaxRate,
+			&i.Goods,
 		); err != nil {
 			return nil, err
 		}
@@ -577,7 +583,7 @@ func (q *Queries) GetInvoice(ctx context.Context, id int64) (GetInvoiceRow, erro
 }
 
 const insertReading = `-- name: InsertReading :one
-INSERT INTO meter_readings (room_id, booking_id, read_date, kind, electric, water) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, room_id, booking_id, read_date, kind, electric, water, created_at
+INSERT INTO meter_readings (room_id, booking_id, read_date, kind, electric, water) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, room_id, booking_id, read_date, kind, electric, water, created_at, electric_photo, water_photo
 `
 
 type InsertReadingParams struct {
@@ -608,6 +614,8 @@ func (q *Queries) InsertReading(ctx context.Context, arg InsertReadingParams) (M
 		&i.Electric,
 		&i.Water,
 		&i.CreatedAt,
+		&i.ElectricPhoto,
+		&i.WaterPhoto,
 	)
 	return i, err
 }
@@ -762,7 +770,7 @@ func (q *Queries) ListExpenses(ctx context.Context, arg ListExpensesParams) ([]L
 }
 
 const listInvoiceItems = `-- name: ListInvoiceItems :many
-SELECT id, invoice_id, type, description, quantity, unit_price, amount, old_reading, new_reading, tax_rate FROM invoice_items WHERE invoice_id = $1 ORDER BY id
+SELECT id, invoice_id, type, description, quantity, unit_price, amount, old_reading, new_reading, tax_rate, goods FROM invoice_items WHERE invoice_id = $1 ORDER BY id
 `
 
 func (q *Queries) ListInvoiceItems(ctx context.Context, invoiceID int64) ([]InvoiceItem, error) {
@@ -785,6 +793,7 @@ func (q *Queries) ListInvoiceItems(ctx context.Context, invoiceID int64) ([]Invo
 			&i.OldReading,
 			&i.NewReading,
 			&i.TaxRate,
+			&i.Goods,
 		); err != nil {
 			return nil, err
 		}
@@ -1127,7 +1136,7 @@ func (q *Queries) ListProducts(ctx context.Context) ([]ListProductsRow, error) {
 }
 
 const listReadings = `-- name: ListReadings :many
-SELECT id, room_id, booking_id, read_date, kind, electric, water, created_at FROM meter_readings WHERE booking_id = $1 ORDER BY id
+SELECT id, room_id, booking_id, read_date, kind, electric, water, created_at, electric_photo, water_photo FROM meter_readings WHERE booking_id = $1 ORDER BY id
 `
 
 func (q *Queries) ListReadings(ctx context.Context, bookingID int64) ([]MeterReading, error) {
@@ -1148,6 +1157,8 @@ func (q *Queries) ListReadings(ctx context.Context, bookingID int64) ([]MeterRea
 			&i.Electric,
 			&i.Water,
 			&i.CreatedAt,
+			&i.ElectricPhoto,
+			&i.WaterPhoto,
 		); err != nil {
 			return nil, err
 		}
@@ -1338,7 +1349,7 @@ func (q *Queries) LockProduct(ctx context.Context, id int64) (Product, error) {
 }
 
 const longTermInMonth = `-- name: LongTermInMonth :many
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, r.room_number, g.full_name AS guest_name FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, b.cancelled_on, r.room_number, g.full_name AS guest_name FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
 WHERE b.type = 'LONG_TERM' AND b.status = 'CHECKED_IN' AND b.check_in < $1 AND b.check_out > $2 ORDER BY r.floor, r.position
 `
 
@@ -1375,6 +1386,7 @@ type LongTermInMonthRow struct {
 	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
 	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
 	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
+	CancelledOn      *day.Day   `json:"cancelled_on"`
 	RoomNumber       string     `json:"room_number"`
 	GuestName        string     `json:"guest_name"`
 }
@@ -1416,6 +1428,7 @@ func (q *Queries) LongTermInMonth(ctx context.Context, arg LongTermInMonthParams
 			&i.ConfirmSentBy,
 			&i.AssetsCheckedAt,
 			&i.AssetsCheckedBy,
+			&i.CancelledOn,
 			&i.RoomNumber,
 			&i.GuestName,
 		); err != nil {
@@ -1564,7 +1577,7 @@ func (q *Queries) OccupiedNights(ctx context.Context, arg OccupiedNightsParams) 
 }
 
 const pendingCharges = `-- name: PendingCharges :many
-SELECT id, booking_id, type, description, quantity, unit_price, invoice_id, created_at FROM booking_charges WHERE booking_id = $1 AND invoice_id IS NULL ORDER BY id
+SELECT id, booking_id, type, description, quantity, unit_price, invoice_id, created_at, goods FROM booking_charges WHERE booking_id = $1 AND invoice_id IS NULL ORDER BY id
 `
 
 func (q *Queries) PendingCharges(ctx context.Context, bookingID int64) ([]BookingCharge, error) {
@@ -1585,6 +1598,7 @@ func (q *Queries) PendingCharges(ctx context.Context, bookingID int64) ([]Bookin
 			&i.UnitPrice,
 			&i.InvoiceID,
 			&i.CreatedAt,
+			&i.Goods,
 		); err != nil {
 			return nil, err
 		}

@@ -107,13 +107,13 @@ export const guides = make({
   },
   monthly: {
     title: "Chốt tháng", intro: "Ghi số điện nước và lập phiếu tháng cho tất cả khách dài hạn trong một lần.",
-    steps: ["Chọn tháng và hạn thanh toán.", "Nhập số điện, số nước mới của từng phòng. Số cũ đã hiện sẵn.", "Bấm Xem trước để kiểm tra từng phòng.", "Đúng rồi thì bấm Lập phiếu."],
-    notes: ["Phải nhập đơn giá điện nước trong Cấu hình trước.", "Số mới nhỏ hơn số cũ sẽ bị chặn. Nếu đã thay đồng hồ, vào đặt phòng và chọn Thay đồng hồ.", "Có dòng nhắc mỗi ngày dùng gấp nhiều lần kỳ trước thì xem lại đồng hồ. Đúng số rồi vẫn lập phiếu được.", "Có khung đỏ báo giá cao hơn hóa đơn thì sửa đơn giá trong Cấu hình trước khi lập phiếu.", "Phiếu gồm tiền phòng của tháng chọn, điện nước dùng từ lần chốt trước, phí hằng tháng và khoản phát sinh đang chờ."],
+    steps: ["Chọn tháng và hạn thanh toán.", "Nhập số điện, số nước mới của từng phòng. Số cũ đã hiện sẵn.", "Bấm hình máy ảnh cạnh ô số để lưu ảnh đồng hồ, dùng khi khách hỏi lại.", "Bấm Xem trước để kiểm tra từng phòng.", "Đúng rồi thì bấm Lập phiếu."],
+    notes: ["Phải nhập đơn giá điện nước trong Cấu hình trước.", "Số mới nhỏ hơn số cũ sẽ bị chặn. Nếu đã thay đồng hồ, vào đặt phòng và chọn Thay đồng hồ.", "Có dòng nhắc mỗi ngày dùng gấp nhiều lần kỳ trước thì xem lại đồng hồ. Đúng số rồi vẫn lập phiếu được.", "Có khung đỏ báo giá cao hơn hóa đơn thì bấm Dùng giá ngay trong khung để hạ giá. Vẫn lập phiếu với giá cao thì app hỏi lại và ghi vào nhật ký.", "Phiếu gồm tiền phòng của tháng chọn, điện nước dùng từ lần chốt trước, phí hằng tháng và khoản phát sinh đang chờ."],
   },
   expenses: {
     title: "Chi phí", intro: "Sổ chi của tòa nhà, dùng để tính lợi nhuận.",
     steps: ["Bấm Ghi chi phí, chọn loại, ngày và số tiền.", "Chọn phòng nếu chi cho một phòng cụ thể.", "Lọc theo khoảng ngày và loại để xem tổng.", "Mỗi tháng mở Hóa đơn điện nước tòa nhà, bấm Nhập hóa đơn để ghi lượng dùng và tổng tiền trên hóa đơn điện, nước."],
-    notes: ["Hoàn thành bảo trì có chi phí và nhập kho có giá nhập sẽ tự ghi vào đây, không cần ghi lại.", "Không được thu tiền điện của khách cao hơn hóa đơn điện lực. App so giá đang thu với giá bình quân trên hóa đơn mới nhất và báo đỏ khi cao hơn.", "Nhập hóa đơn có chọn Ghi luôn vào sổ chi thì xóa hóa đơn cũng xóa khoản chi đó."],
+    notes: ["Hoàn thành bảo trì có chi phí và nhập kho có giá nhập sẽ tự ghi vào đây, không cần ghi lại.", "Không được thu tiền điện của khách cao hơn hóa đơn điện lực. App so giá đang thu với giá bình quân trên hóa đơn mới nhất và báo đỏ khi cao hơn. Bấm Dùng giá để lấy đúng giá trên hóa đơn.", "Cột Đã tính cho khách so tiền điện trên các phiếu với hóa đơn của tháng đó và chỉ ra phần thu dư.", "Nhập hóa đơn có chọn Ghi luôn vào sổ chi thì xóa hóa đơn cũng xóa khoản chi đó."],
   },
   inventory: {
     title: "Kho", intro: "Đồ uống, đồ dùng để bán hoặc phục vụ khách.",
@@ -128,12 +128,17 @@ export const guides = make({
   reports: {
     title: "Báo cáo", intro: "Thu, chi, lợi nhuận và công suất phòng theo tháng, theo phòng và theo kênh.",
     steps: ["Chọn khoảng tháng.", "Đọc biểu đồ để thấy xu hướng, xem bảng bên dưới để lấy số chính xác.", "Bấm Xuất Excel để lưu hoặc gửi kế toán, bấm In để in giấy hoặc lưu PDF."],
-    notes: ["Doanh thu là tiền thực thu, tính theo ngày thu tiền.", "Mục Từ đầu năm giúp theo dõi mức doanh thu năm đặt trong Thông số hệ thống. App không tính thuế ở đây; hãy hỏi cơ quan thuế xem thu theo đêm và theo tháng có cộng gộp hay không.", "Công suất là số đêm có khách chia cho số đêm có thể bán, không tính đêm phòng đang khóa để bảo trì.", "Tháng đang chạy chỉ tính công suất tới hôm nay."],
+    notes: ["Doanh thu là tiền thực thu, tính theo ngày thu tiền.", "Riêng mục Doanh thu tính thuế tính khi khách trả phòng hoặc theo phiếu từng tháng, dù đã thu tiền hay chưa. App nhắc khi tới 80% ngưỡng và khi vượt ngưỡng.", "Ngưỡng doanh thu năm sửa trong Thông số hệ thống. Hãy hỏi cơ quan thuế xem khách theo đêm và theo tháng có cộng gộp hay không.", "Công suất là số đêm có khách chia cho số đêm có thể bán, không tính đêm phòng đang khóa để bảo trì.", "Tháng đang chạy chỉ tính công suất tới hôm nay."],
+  },
+  taxForm: {
+    title: "Tờ khai thuế", intro: "Lập Thông báo doanh thu, tờ khai thuế năm mẫu 01/TKN-CNKD cho hộ có doanh thu từ ngưỡng trở xuống. App không tự nộp.",
+    steps: ["Lần đầu: điền Thông tin người nộp thuế ở cuối trang. Các mã lấy trong phần mềm HTKK.", "Chọn năm và kỳ khai. Nhà mở trong năm thì khai theo 6 tháng.", "Đọc các dòng nhắc, bấm vào từng dòng để lập phiếu tháng hoặc trả phòng còn thiếu.", "So từng ô doanh thu với sổ sách. Số nào khác thì gõ số đúng và ghi lý do.", "Có khách qua Airbnb, Booking.com, Agoda thì nhập số thuế kênh đã trừ.", "So hai bản ở đầu trang: Bản gộp chung cộng hai loại khách, Bản khai riêng tách khách theo đêm và khách theo tháng.", "Ở bản muốn nộp, bấm Xem và in để kiểm tra, hoặc Tải XML để nộp trên cổng thuế."],
+    notes: ["Doanh thu tính khi khách trả phòng hoặc theo từng tháng thuê, dù đã thu tiền hay chưa. Tiền cọc không tính, trừ khi giữ lại.", "File XML chưa được cổng thuế xác nhận. Hãy mở thử bằng HTKK trước khi nộp.", "Vượt ngưỡng thì không dùng mẫu này nữa, phải khai theo quý mẫu 01/CNKD. App chỉ ra các quý phải khai nhưng chưa lập mẫu đó.", "Mỗi kỳ chỉ nộp một trong hai bản. Hỏi cơ quan thuế rồi chọn Bản dùng để nộp ở cuối trang.", "Bản khai riêng có tiền thuê theo tháng thì chưa tải được XML, phải nhập tay trên cổng thuế theo bản in."],
   },
   documents: {
     title: "Hồ sơ cho cơ quan", intro: "Lấy đúng file khi thuế, công an hoặc cơ quan thống kê hỏi, theo khoảng ngày họ yêu cầu.",
     steps: ["Chọn khoảng ngày, ví dụ Quý trước.", "Tìm nhóm cơ quan đang hỏi, đọc dòng giải thích dưới tên file.", "Bấm Tải Excel. Với sổ khách lưu trú có thể bấm In để in giấy."],
-    notes: ["Lần đầu dùng: vào Cấu hình, mục Thông số hệ thống, điền tên hộ kinh doanh, mã số thuế và tỷ lệ thuế. App để tỷ lệ là 0 vì con số này phải hỏi cơ quan thuế.", "S1a-HKD và S2a-HKD chỉ dùng một: không phải nộp GTGT, TNCN thì S1a; nộp theo tỷ lệ doanh thu thì S2a. Hộ nộp TNCN trên thu nhập còn cần các sổ khác, hãy hỏi kế toán.", "Doanh thu trong sổ là tiền thực thu theo ngày thu.", "Khai báo lưu trú vẫn phải làm trên cổng của Bộ Công an. Muốn nhập nhiều khách bằng file thì dùng file mẫu tải trong tài khoản của cơ sở trên cổng."],
+    notes: ["Lần đầu dùng: vào Cấu hình, mục Thông số hệ thống, điền tên hộ kinh doanh, mã số thuế và tỷ lệ thuế. App để tỷ lệ là 0 vì con số này phải hỏi cơ quan thuế.", "S1a-HKD và S2a-HKD chỉ dùng một: không phải nộp GTGT, TNCN thì S1a; nộp theo tỷ lệ doanh thu thì S2a. Hộ nộp TNCN trên thu nhập còn cần các sổ khác, hãy hỏi kế toán.", "Doanh thu trong sổ tính khi khách trả phòng hoặc theo phiếu từng tháng, dù đã thu tiền hay chưa, để khớp với tờ khai thuế. Vì vậy có thể khác màn Báo cáo.", "Khai báo lưu trú vẫn phải làm trên cổng của Bộ Công an. Muốn nhập nhiều khách bằng file thì dùng file mẫu tải trong tài khoản của cơ sở trên cổng."],
   },
   users: {
     title: "Tài khoản", intro: "Người được dùng hệ thống và ủy quyền tạm thời khi bạn đi vắng.",

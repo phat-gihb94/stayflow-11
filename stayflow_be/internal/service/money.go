@@ -14,7 +14,7 @@ import (
 )
 
 func itemParams(invoiceID int64, i item) repo.AddInvoiceItemParams {
-	return repo.AddInvoiceItemParams{InvoiceID: invoiceID, Type: i.Type, Description: i.Description, Quantity: i.Quantity, UnitPrice: i.UnitPrice, Amount: i.Amount, OldReading: i.Old, NewReading: i.New, NoTax: i.NoTax}
+	return repo.AddInvoiceItemParams{InvoiceID: invoiceID, Type: i.Type, Description: i.Description, Quantity: i.Quantity, UnitPrice: i.UnitPrice, Amount: i.Amount, OldReading: i.Old, NewReading: i.New, NoTax: i.NoTax, Goods: i.Goods}
 }
 
 type invoiceDraft struct {
@@ -55,7 +55,7 @@ func (s *Service) createInvoice(ctx context.Context, q *repo.Queries, bookingID 
 }
 
 func chargeItem(c repo.BookingCharge) item {
-	return item{Type: c.Type, Description: c.Description, Quantity: float64(c.Quantity), UnitPrice: c.UnitPrice, Amount: int64(c.Quantity) * c.UnitPrice}
+	return item{Type: c.Type, Description: c.Description, Quantity: float64(c.Quantity), UnitPrice: c.UnitPrice, Amount: int64(c.Quantity) * c.UnitPrice, Goods: c.Goods}
 }
 
 // addCharge: ngắn hạn cộng thẳng vào hóa đơn đang mở; dài hạn chờ tới phiếu kế tiếp.
@@ -63,7 +63,7 @@ func (s *Service) addCharge(ctx context.Context, q *repo.Queries, b repo.Booking
 	if in.Type == "DISCOUNT" {
 		in.UnitPrice = -in.UnitPrice
 	}
-	c, err := q.AddCharge(ctx, repo.AddChargeParams{BookingID: b.ID, Type: in.Type, Description: in.Description, Quantity: in.Quantity, UnitPrice: in.UnitPrice})
+	c, err := q.AddCharge(ctx, repo.AddChargeParams{BookingID: b.ID, Type: in.Type, Description: in.Description, Quantity: in.Quantity, UnitPrice: in.UnitPrice, Goods: in.goods})
 	if err != nil || b.Type == "LONG_TERM" {
 		return c, err
 	}
@@ -103,23 +103,23 @@ func activeBooking(ctx context.Context, q *repo.Queries, id int64) (repo.Booking
 	return b, err
 }
 
-// addReading chặn chỉ số nhỏ hơn lần trước.
-func (s *Service) addReading(ctx context.Context, q *repo.Queries, b repo.Booking, date day.Day, kind string, electric, water float64) error {
+// addReading chặn chỉ số nhỏ hơn lần trước. Trả về mã lần ghi, để ảnh đồng hồ gắn vào đúng chỗ.
+func (s *Service) addReading(ctx context.Context, q *repo.Queries, b repo.Booking, date day.Day, kind string, electric, water float64) (int64, error) {
 	list, err := q.ListReadings(ctx, b.ID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if len(list) > 0 {
 		last := list[len(list)-1]
 		if electric < last.Electric {
-			return apperr.Field("electric", fmt.Sprintf("Số điện mới nhỏ hơn số cũ (%g). Nếu đã thay đồng hồ, hãy dùng mục Thay đồng hồ.", last.Electric))
+			return 0, apperr.Field("electric", fmt.Sprintf("Số điện mới nhỏ hơn số cũ (%g). Nếu đã thay đồng hồ, hãy dùng mục Thay đồng hồ.", last.Electric))
 		}
 		if water < last.Water {
-			return apperr.Field("water", fmt.Sprintf("Số nước mới nhỏ hơn số cũ (%g). Nếu đã thay đồng hồ, hãy dùng mục Thay đồng hồ.", last.Water))
+			return 0, apperr.Field("water", fmt.Sprintf("Số nước mới nhỏ hơn số cũ (%g). Nếu đã thay đồng hồ, hãy dùng mục Thay đồng hồ.", last.Water))
 		}
 	}
-	_, err = q.InsertReading(ctx, repo.InsertReadingParams{RoomID: b.RoomID, BookingID: b.ID, ReadDate: date, Kind: kind, Electric: electric, Water: water})
-	return err
+	r, err := q.InsertReading(ctx, repo.InsertReadingParams{RoomID: b.RoomID, BookingID: b.ID, ReadDate: date, Kind: kind, Electric: electric, Water: water})
+	return r.ID, err
 }
 
 type MeterInput struct {
@@ -138,7 +138,7 @@ func (s *Service) ReplaceMeter(ctx context.Context, actor *Actor, bookingID int6
 		if b.Type != "LONG_TERM" || b.Status != "CHECKED_IN" {
 			return Log{}, apperr.Bad("Chỉ ghi thay đồng hồ cho khách dài hạn đang ở.")
 		}
-		if err := s.addReading(ctx, q, b, day.Today(), "OLD_END", in.OldElectric, in.OldWater); err != nil {
+		if _, err := s.addReading(ctx, q, b, day.Today(), "OLD_END", in.OldElectric, in.OldWater); err != nil {
 			return Log{}, err
 		}
 		_, err = q.InsertReading(ctx, repo.InsertReadingParams{RoomID: b.RoomID, BookingID: b.ID, ReadDate: day.Today(), Kind: "NEW_START", Electric: in.NewElectric, Water: in.NewWater})
@@ -260,6 +260,7 @@ type MonthlyRow struct {
 	TaxMode       string             `json:"tax_mode,omitempty"`
 	TaxTotal      int64              `json:"tax_total"`
 	InvoiceID     int64              `json:"invoice_id,omitempty"`
+	ReadingID     int64              `json:"reading_id,omitempty"` // lần ghi vừa lập, để gửi ảnh đồng hồ
 }
 
 func (s *Service) monthlyRows(ctx context.Context, q *repo.Queries, month day.Day) ([]MonthlyRow, error) {
@@ -301,15 +302,20 @@ type MonthlyInput struct {
 		Electric  float64 `json:"electric" binding:"min=0,max=10000000"`
 		Water     float64 `json:"water" binding:"min=0,max=10000000"`
 	} `json:"readings" binding:"required,min=1,max=200,dive"`
-	DryRun bool `json:"dry_run"`
+	DryRun  bool `json:"dry_run"`
+	Confirm bool `json:"confirm"` // đã đọc cảnh báo giá điện cao hơn hóa đơn mà vẫn lập
 }
 
 func (s *Service) BillMonthly(ctx context.Context, actor *Actor, in MonthlyInput) ([]MonthlyRow, error) {
 	var out []MonthlyRow
 	err := s.write(ctx, actor, func(q *repo.Queries) (Log, error) {
-		rows, err := s.monthlyRows(ctx, q, in.Month)
-		if err != nil {
+		over, e1 := electricOver(ctx, q)
+		rows, e2 := s.monthlyRows(ctx, q, in.Month)
+		if err := errors.Join(e1, e2); err != nil {
 			return Log{}, err
+		}
+		if over != nil && !in.DryRun && !in.Confirm {
+			return Log{}, apperr.Confirm("confirm", over.text()+" Thu cao hơn hóa đơn điện lực có thể bị phạt và phải trả lại phần thu dư. Vẫn lập phiếu?")
 		}
 		for _, r := range in.Readings {
 			for _, row := range rows {
@@ -320,7 +326,7 @@ func (s *Service) BillMonthly(ctx context.Context, actor *Actor, in MonthlyInput
 				if err != nil {
 					return Log{}, err
 				}
-				if err := s.addReading(ctx, q, b, day.Today(), "MONTHLY", r.Electric, r.Water); err != nil {
+				if row.ReadingID, err = s.addReading(ctx, q, b, day.Today(), "MONTHLY", r.Electric, r.Water); err != nil {
 					var e *apperr.Error
 					if errors.As(err, &e) {
 						return Log{}, apperr.Field(fmt.Sprintf("booking_%d", b.ID), "Phòng "+row.RoomNumber+": "+e.Message)
@@ -344,11 +350,15 @@ func (s *Service) BillMonthly(ctx context.Context, actor *Actor, in MonthlyInput
 		if in.DryRun {
 			return Log{}, errDryRun
 		}
-		return Log{Action: "BILL_MONTH", Entity: "invoices", Summary: fmt.Sprintf("Lập %d phiếu tháng %s", len(out), in.Month.VN()[3:])}, nil
+		note := fmt.Sprintf("Lập %d phiếu tháng %s", len(out), in.Month.VN()[3:])
+		if over != nil {
+			note += ". Đã xác nhận vẫn thu: " + over.text()
+		}
+		return Log{Action: "BILL_MONTH", Entity: "invoices", Summary: note}, nil
 	})
 	if errors.Is(err, errDryRun) {
 		for i := range out {
-			out[i].InvoiceID = 0
+			out[i].InvoiceID, out[i].ReadingID = 0, 0
 		}
 		err = nil
 	}
@@ -809,7 +819,7 @@ func (s *Service) MoveStock(ctx context.Context, actor *Actor, productID int64, 
 			_, err = q.CreateExpense(ctx, repo.CreateExpenseParams{Date: day.Today(), Category: "AMENITIES", Amount: cost, Description: fmt.Sprintf("Nhập %d %s %s", delta, p.Unit, p.Name)})
 		}
 		if in.Type == "SALE" {
-			_, err = s.addCharge(ctx, q, b, ChargeInput{Type: "EXTRA", Description: p.Name, Quantity: in.Quantity, UnitPrice: p.SalePrice})
+			_, err = s.addCharge(ctx, q, b, ChargeInput{Type: "EXTRA", Description: p.Name, Quantity: in.Quantity, UnitPrice: p.SalePrice, goods: true})
 		}
 		return Log{Action: "STOCK_" + kind, Entity: "products", EntityID: productID, Summary: fmt.Sprintf("%s: %+d %s %s", word, delta, p.Unit, p.Name)}, err
 	})

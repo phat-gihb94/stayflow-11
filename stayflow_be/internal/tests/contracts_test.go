@@ -42,9 +42,10 @@ func (e *env) word(path string) string {
 	return string(data)
 }
 
-func (e *env) upload(path string, data []byte) (int, map[string]any) {
+func (e *env) upload(path string, data []byte, kind ...string) (int, map[string]any) {
 	var b bytes.Buffer
 	w := multipart.NewWriter(&b)
+	_ = w.WriteField("kind", strings.Join(kind, ""))
 	f, _ := w.CreateFormFile("file", "a")
 	_, _ = f.Write(data)
 	_ = w.Close()

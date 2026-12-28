@@ -352,7 +352,11 @@ func (s *Service) GetBooking(ctx context.Context, actor *Actor, id int64) (*Book
 	d.Changes, errs[3] = s.q.ListBookingChanges(ctx, id)
 	d.Readings, errs[4] = s.q.ListReadings(ctx, id)
 	d.Charges, errs[5] = s.q.PendingCharges(ctx, id)
-	if actor.Can("guests:sensitive") {
+	if !actor.Can("guests:sensitive") {
+		for i := range d.Readings {
+			d.Readings[i].ElectricPhoto, d.Readings[i].WaterPhoto = nil, nil
+		}
+	} else {
 		d.Files, errs[6] = s.q.ListFiles(ctx, repo.ListFilesParams{BookingID: &id})
 	}
 	if actor.Can("invoices:view") {
@@ -486,6 +490,7 @@ type ChargeInput struct {
 	Description string `json:"description" binding:"required,max=200"`
 	Quantity    int32  `json:"quantity" binding:"min=1,max=10000"`
 	UnitPrice   int64  `json:"unit_price" binding:"min=0,max=1000000000"`
+	goods       bool   // chỉ kho đặt: hàng hóa có tỷ lệ thuế khác dịch vụ
 }
 
 type CheckOutInput struct {
@@ -540,7 +545,7 @@ func (s *Service) CheckOut(ctx context.Context, actor *Actor, id int64, in Check
 			if in.Electric == nil || in.Water == nil {
 				return Log{}, apperr.Field("electric", "Bắt buộc ghi chỉ số điện và nước lúc trả phòng.")
 			}
-			if err := s.addReading(ctx, q, b, today, "MOVE_OUT", *in.Electric, *in.Water); err != nil {
+			if _, err := s.addReading(ctx, q, b, today, "MOVE_OUT", *in.Electric, *in.Water); err != nil {
 				return Log{}, err
 			}
 			final, err := s.billFinal(ctx, q, b, day.Max(today, b.CheckIn.Add(1)))
@@ -728,7 +733,7 @@ func (s *Service) MoveRoom(ctx context.Context, actor *Actor, id int64, in MoveI
 				if in.OldElectric == nil || in.OldWater == nil || in.NewElectric == nil || in.NewWater == nil {
 					return Log{}, apperr.Field("old_electric", "Khách dài hạn: hãy ghi chỉ số điện nước của cả phòng cũ và phòng mới.")
 				}
-				if err := s.addReading(ctx, q, b, today, "OLD_END", *in.OldElectric, *in.OldWater); err != nil {
+				if _, err := s.addReading(ctx, q, b, today, "OLD_END", *in.OldElectric, *in.OldWater); err != nil {
 					return Log{}, err
 				}
 				if _, err := q.InsertReading(ctx, repo.InsertReadingParams{RoomID: in.RoomID, BookingID: id, ReadDate: today, Kind: "NEW_START", Electric: *in.NewElectric, Water: *in.NewWater}); err != nil {

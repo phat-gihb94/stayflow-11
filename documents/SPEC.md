@@ -124,7 +124,10 @@ Hai loại này tách riêng hoàn toàn:
 - Số mới nhỏ hơn số cũ thì chặn, trừ khi đánh dấu thay đồng hồ và nhập đủ chỉ số của hai đồng hồ.
 - Mức dùng tăng bất thường so với kỳ trước thì cảnh báo.
 - Không điền sẵn đơn giá điện. ADMIN nhập trước lần chốt đầu tiên.
-- Hằng tháng nhập tổng kWh và tổng tiền trên hóa đơn EVN. App cảnh báo khi đơn giá thu của khách cao hơn giá bình quân trên hóa đơn (mục 9).
+- Hằng tháng nhập tổng kWh và tổng tiền trên hóa đơn EVN. App cảnh báo khi đơn giá thu của khách cao hơn giá bình quân trên hóa đơn (mục 9). Giá bình quân bỏ phần lẻ dưới 1 đồng.
+- Nút **Dùng giá** hạ đơn giá xuống đúng giá trên hóa đơn điện mới nhất, không dùng để tăng giá. Vẫn lập phiếu khi giá đang cao thì phải xác nhận, và nhật ký ghi rõ.
+- Mỗi hóa đơn điện được so với tiền điện trên các phiếu của tháng đó. Mỗi phiếu xếp vào tháng chứa ngày giữa kỳ dùng điện. Dòng giảm giá nhập tay không được trừ trong phép so này.
+- Mỗi lần ghi chỉ số kèm được một ảnh đồng hồ điện, một ảnh đồng hồ nước, không bắt buộc. Ảnh được mã hóa; chỉ người có quyền xem giấy tờ khách mới mở được.
 
 ### 4.6. Tình trạng phòng
 Tách thành hai thông tin độc lập:
@@ -241,10 +244,11 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Theo tháng và năm: thực thu (ngắn hạn, dài hạn), chi phí theo danh mục, lợi nhuận, công nợ, tiền cọc đang giữ.
 - Thực thu = khoản thu − hoàn tiền + phần cọc cấn trừ hoặc giữ lại. Tiền cọc nhận vào không phải doanh thu.
 - Tỷ lệ lấp đầy = số đêm có khách / số đêm có thể bán, trừ ngày khóa phòng.
-- Doanh thu lũy kế năm theo từng loại thuê, để theo dõi ngưỡng thuế. App không tính số thuế phải nộp.
+- **Doanh thu tính thuế** khác thực thu: ghi vào ngày khách trả phòng (theo đêm) hoặc theo tháng của phiếu (theo tháng), dù đã thu tiền hay chưa. Tiền cọc chỉ tính khi giữ lại. App nhắc ở Tổng quan và Báo cáo khi tổng của năm từ 80% ngưỡng và khi vượt ngưỡng.
+- **Tờ khai thuế** (quyền `tax:manage`): mẫu 01/TKN-CNKD theo năm hoặc 6 tháng. App điền số, người dùng sửa được từng ô và phải ghi lý do. Có bản xem trước, in A4 ngang, file XML, danh sách khoản đã cộng, những khoản có thể còn thiếu, ước tính thuế cả năm. Luôn lập hai bản từ cùng số liệu: bản gộp chung (tiền thuê theo tháng cộng vào dịch vụ lưu trú ở mục I) và bản khai riêng (tiền thuê theo tháng ở mục II, hoặc để ngoài nếu chọn khai mẫu 01/BĐS). `tax_profile.long_term_as` là bản chọn để nộp. File XML chưa ghi được mục II. Doanh thu kinh doanh vượt ngưỡng thì app dừng lập bản đó và báo phải dùng mẫu 01/CNKD theo quý. App không tự nộp.
 - Xuất Excel.
 - **Phân tích** (trong Tổng quan): chọn khoảng ngày, 12 chỉ số so với kỳ liền trước dài bằng nhau, biểu đồ theo ngày (tới 62 ngày) hoặc theo tháng, theo kênh, phòng, quốc tịch, tuổi nợ, và lịch sử từng khoản thu chi.
-- **Hồ sơ cho cơ quan:** sổ doanh thu S1a-HKD, S2a-HKD, hóa đơn, chi phí, kho, sổ khách lưu trú, thống kê khách. Tỷ lệ thuế nằm ở Thông số hệ thống, để 0 tới khi chủ nhà hỏi cơ quan thuế.
+- **Hồ sơ cho cơ quan:** sổ doanh thu S1a-HKD, S2a-HKD, hóa đơn, chi phí, kho, sổ khách lưu trú, thống kê khách. Hai sổ dùng chung số liệu với tờ khai thuế nên không theo ngày thu tiền; S2a tách lưu trú, cho thuê theo tháng và bán hàng. Tỷ lệ thuế nằm ở Thông số hệ thống, để 0 tới khi chủ nhà hỏi cơ quan thuế.
 
 ### 6.7. Sao lưu mã hóa lên Google Drive
 
@@ -324,6 +328,7 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 - Nguồn: [ehotel](https://ehotel.vn/thue-homestay-airbnb-2026), [ehkd](https://ehkd.xyz/bai-viet/vua-cho-thue-nha-vua-kinh-doanh-luu-tru-tinh-thue-2026).
 
 - Sổ kế toán hộ kinh doanh: [Thông tư 152/2025/TT-BTC](https://luatvietan.vn/tai-tron-bo-mau-so-ke-toan-ho-kinh-doanh-pdf-tu-2026-theo-thong-tu-152-2025-tt-btc.html), mẫu S1a-HKD và S2a-HKD. Cột đã so với file mẫu tải về.
+- Tờ khai thuế: mẫu 01/TKN-CNKD kèm Thông tư 89/2026/TT-BTC, trách nhiệm tự khai theo Điều 13 Nghị định 68/2026/NĐ-CP, tra cứu ngày 27/12/2026. File XML làm theo cấu trúc tag của mẫu nhưng chưa thử trên HTKK hay cổng thuế.
 - Các nguồn còn nói khác nhau về ngưỡng (500 triệu hay 1 tỷ). App để sẵn 1 tỷ, sửa ở Thông số hệ thống.
 
 **Chưa tra cứu:** đăng ký kinh doanh, phòng cháy chữa cháy, điều kiện an ninh trật tự, quy định của địa phương về cho thuê ngắn ngày, thời hạn được giữ ảnh giấy tờ.
@@ -359,4 +364,5 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 - Khách: đặt phòng bắt buộc họ tên và số điện thoại hoặc email; nhận phòng cảnh báo khi thiếu thông tin khai báo lưu trú. Ảnh giấy tờ chọn ngay trong form, không bắt buộc; mã QR căn cước và hai dòng mã cuối trang hộ chiếu đọc trong trình duyệt, ảnh không gửi đi đâu. Mã hộ chiếu chỉ được nhận khi khớp cả bốn mã kiểm tra; ô nào mới đọc được một lần thì nhắc người dùng nhìn lại.
 - Thêm: trang Về chúng tôi, Câu hỏi thường gặp (`faqs`), Blog (`posts`), nhiều ảnh cho mỗi vị trí (`site_slides`), kênh liên lạc khách chọn khi hỏi phòng (`lookups` loại `CONTACT`).
 - Thêm: mở bản sao lưu ra Excel, SQL và ảnh (`scripts/open-backup.sh`).
-- Chưa làm: hóa đơn điện tử, báo yêu cầu mới qua Zalo, ảnh đồng hồ điện nước, nhật ký ghi giá trị trước và sau, đồng bộ iCal (Phase 6), đưa lên VPS (Phase 5).
+- Thêm: tờ khai thuế (`tax_profile`, `tax_forms`), ảnh đồng hồ (`meter_readings.electric_photo`, `water_photo`), cột `goods` đánh dấu dòng bán hàng hóa trên hóa đơn. Sổ S1a, S2a chuyển từ tiền thực thu sang doanh thu tính thuế.
+- Chưa làm: hóa đơn điện tử, báo yêu cầu mới qua Zalo, tờ khai 01/CNKD và 01/BĐS, nhật ký ghi giá trị trước và sau, đồng bộ iCal (Phase 6), đưa lên VPS (Phase 5).

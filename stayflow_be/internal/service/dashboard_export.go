@@ -52,6 +52,12 @@ func (d *Dashboard) jobs() []job {
 		}
 		add(r.Late, "Yêu cầu dữ liệu của %s: %s trước %s", r.PersonName, what, r.StepDue.VN())
 	}
+	if d.PriceNotice != "" {
+		add(true, "%s", d.PriceNotice)
+	}
+	if d.TaxNotice != "" {
+		add(d.Report.Tax.Level == "OVER", "%s", d.TaxNotice)
+	}
 	if n := d.States["DIRTY"]; n > 0 {
 		add(false, "%d phòng chờ dọn", n)
 	}

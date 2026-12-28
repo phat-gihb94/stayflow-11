@@ -61,7 +61,8 @@ SELECT count(*) FROM bookings WHERE room_id = @room_id AND id <> @except_id AND 
 -- name: SetBookingStatus :exec
 UPDATE bookings SET status = @status, version = version + 1, updated_at = now(),
   actual_check_in_at  = CASE WHEN @status = 'CHECKED_IN'  THEN now() ELSE actual_check_in_at END,
-  actual_check_out_at = CASE WHEN @status = 'CHECKED_OUT' THEN now() ELSE actual_check_out_at END
+  actual_check_out_at = CASE WHEN @status = 'CHECKED_OUT' THEN now() ELSE actual_check_out_at END,
+  cancelled_on        = CASE WHEN @status IN ('CANCELLED','NO_SHOW') THEN (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date ELSE cancelled_on END
 WHERE id = @id;
 
 -- name: SetBookingDates :exec

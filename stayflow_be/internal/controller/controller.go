@@ -324,6 +324,27 @@ func Word[Q any](name string, fn func(ctx context.Context, a *service.Actor, q Q
 	}
 }
 
+// XML như Word nhưng trả file .xml.
+func XML[Q any](name string, fn func(ctx context.Context, a *service.Actor, q Q) ([]byte, error)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var q Q
+		if err := c.ShouldBindQuery(&q); err != nil {
+			response.Fail(c, bindError(err))
+			return
+		}
+		data, err := fn(c, ActorOf(c), q)
+		if err != nil {
+			response.Fail(c, err)
+			return
+		}
+		if n, ok := any(q).(interface{ FileSuffix() string }); ok {
+			name += n.FileSuffix()
+		}
+		c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.xml"`, name))
+		c.Data(http.StatusOK, "application/xml; charset=utf-8", data)
+	}
+}
+
 // Export dựng handler tải file Excel, điều kiện lọc đọc từ query như màn hình danh sách.
 func Export[Q any](name string, fn func(ctx context.Context, a *service.Actor, q Q) ([]byte, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -396,6 +417,20 @@ func (h *Controller) UploadRenewal(c *gin.Context) {
 	}
 	defer f.Close()
 	send(c, done, h.s.UploadRenewal(c, ActorOf(c), id, f))
+}
+
+func (h *Controller) UploadMeterPhoto(c *gin.Context) {
+	id, ok := paramID(c)
+	if !ok {
+		return
+	}
+	f, _, err := c.Request.FormFile("file")
+	if err != nil {
+		response.Fail(c, apperr.Bad(fmt.Sprintf("Hãy chọn ảnh, tối đa %d MB.", h.cfg.Storage.MaxUploadMB)))
+		return
+	}
+	defer f.Close()
+	send(c, done, h.s.UploadMeterPhoto(c, ActorOf(c), id, c.PostForm("kind"), f))
 }
 
 func (h *Controller) UploadVisitorFile(c *gin.Context) {

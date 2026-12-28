@@ -114,7 +114,7 @@ func (q *Queries) GetAssetIssue(ctx context.Context, id int64) (GetAssetIssueRow
 }
 
 const getCharge = `-- name: GetCharge :one
-SELECT id, booking_id, type, description, quantity, unit_price, invoice_id, created_at FROM booking_charges WHERE id = $1
+SELECT id, booking_id, type, description, quantity, unit_price, invoice_id, created_at, goods FROM booking_charges WHERE id = $1
 `
 
 func (q *Queries) GetCharge(ctx context.Context, id int64) (BookingCharge, error) {
@@ -129,6 +129,7 @@ func (q *Queries) GetCharge(ctx context.Context, id int64) (BookingCharge, error
 		&i.UnitPrice,
 		&i.InvoiceID,
 		&i.CreatedAt,
+		&i.Goods,
 	)
 	return i, err
 }

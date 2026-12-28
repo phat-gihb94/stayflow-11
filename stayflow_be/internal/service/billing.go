@@ -30,6 +30,7 @@ type item struct {
 	UnitPrice, Amount int64
 	Old, New          *float64
 	NoTax             bool // số tiền cuối cùng, không tính thêm thuế
+	Goods             bool // hàng bán từ kho, khai thuế riêng với dịch vụ
 }
 
 func sum(items []item) (total int64) {

@@ -12,6 +12,7 @@ import { addDays, date, money, today } from "@/lib/format";
 import { chargeType, depositType, method, options } from "@/lib/labels";
 import { GuestPicker } from "@/pages/manage/NewBookingPage";
 import { api } from "@/services/api";
+import { MeterPhotoPair, uploadMeterPhotos } from "@/features/meter-photos";
 import type { BookingDetail, ExtraService, Product, Room } from "@/types";
 
 const meter = (note: string): Field[] => [
@@ -39,8 +40,8 @@ export function useBookingForms(b: BookingDetail) {
     checkIn: () => open({
       title: "Nhận phòng", description: long ? "Ghi số điện nước đang hiện trên đồng hồ. Phiếu tiền tháng đầu được lập ngay." : `Xác nhận ${b.guest_name} đã nhận phòng ${b.room_number}. Nhớ kiểm tra giấy tờ của tất cả khách.`, action: "Nhận phòng", done: "Đã nhận phòng. Nhớ khai báo lưu trú cho khách.",
       initial: { deposit: Math.max(b.deposit_required - held, 0) || "", deposit_method: "TRANSFER" },
-      fields: [...(long ? [...meter("Đọc trên đồng hồ của phòng"), { name: "deposit", label: "Tiền cọc nhận hôm nay", type: "money", half: true, hint: held ? `Đã nhận trước ${money(held)}` : undefined }, { name: "deposit_method", label: "Cách trả", type: "select", options: options(method, "DEPOSIT", "OTA"), half: true }] as Field[] : []), ...(can("rooms:door-code") ? [{ name: "door_code", label: "Mã cửa mới", hint: "Đặt mã riêng cho khách này. Để trống nếu giữ mã cũ." }] : [])],
-      submit: async (v, confirm) => { const r = await api.post(`${url}/check-in`, { confirm, ...(long && { electric: v.electric, water: v.water, ...(v.deposit && { deposit: { amount: v.deposit, method: v.deposit_method } }) }) }); await setDoorCode(b.room_id, v.door_code); return r; },
+      fields: [...(long ? [...meter("Đọc trên đồng hồ của phòng"), { name: "deposit", label: "Tiền cọc nhận hôm nay", type: "money", half: true, hint: held ? `Đã nhận trước ${money(held)}` : undefined }, { name: "deposit_method", label: "Cách trả", type: "select", options: options(method, "DEPOSIT", "OTA"), half: true }, ...(can("invoices:create") ? [{ name: "photos", label: "Ảnh đồng hồ", type: "custom", render: (v: Values, set: (patch: Values) => void) => <MeterPhotoPair value={v.photos} onChange={(photos) => set({ photos })} /> }] : [])] as Field[] : []), ...(can("rooms:door-code") ? [{ name: "door_code", label: "Mã cửa mới", hint: "Đặt mã riêng cho khách này. Để trống nếu giữ mã cũ." }] : [])],
+      submit: async (v, confirm) => { const r = await api.post(`${url}/check-in`, { confirm, ...(long && { electric: v.electric, water: v.water, ...(v.deposit && { deposit: { amount: v.deposit, method: v.deposit_method } }) }) }); if (Object.values(v.photos ?? {}).some(Boolean)) { const now = await api.get<BookingDetail>(url).catch(() => null); await uploadMeterPhotos(now?.readings.filter((x) => x.kind === "MOVE_IN").at(-1)?.id, v.photos, `Phòng ${b.room_number}`); } await setDoorCode(b.room_id, v.door_code); return r; },
     }),
     charge: async () => {
       const get = <T,>(url: string) => client.fetchQuery({ queryKey: [url, undefined], queryFn: () => api.get<T[]>(url) }).catch((): T[] => []);

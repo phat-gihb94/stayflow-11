@@ -39,6 +39,7 @@ const routes: [string, ComponentType, string][] = [
   ["inventory", page("InventoryPage"), "inventory:view"],
   ["services", page("ServicesPage"), "bookings:view"],
   ["reports", page("ReportsPage"), "reports:view"],
+  ["tax-form", page("TaxFormPage"), "tax:manage"],
   ["documents", page("DocumentsPage"), "reports:view"],
   ["users", page("UsersPage"), "users:manage"],
   ["roles", page("RolesPage"), "roles:manage"],
@@ -69,6 +70,7 @@ const prints: [string, ComponentType, string][] = [
   ["register", lazy(() => import("@/print/RegisterPrint")), "guests:view"],
   ["official-form", lazy(() => import("@/print/OfficialFormPrint")), "guests:declare"],
   ["report", lazy(() => import("@/print/ReportPrint")), "reports:view"],
+  ["tax-form", lazy(() => import("@/print/TaxFormPrint")), "tax:manage"],
   ["cleaning", lazy(() => import("@/print/CleaningPrint")), "rooms:view"],
 ];
 const GuidePage = page("GuidePage");

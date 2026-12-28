@@ -37,12 +37,10 @@ type Report struct {
 	Rooms   []RoomRow        `json:"rooms"`
 	Sources map[string]int64 `json:"sources"`
 	Total   MonthRow         `json:"total"`
-	// Lũy kế từ đầu năm tới nay theo loại thuê, để theo dõi ngưỡng thuế. App không tính số thuế phải nộp.
-	YearShort   int64 `json:"year_short"`
-	YearLong    int64 `json:"year_long"`
-	DepositHeld int64 `json:"deposit_held"`
-	Receivable  int64 `json:"receivable"`
-	Threshold   int64 `json:"threshold"` // mức doanh thu năm cần theo dõi, sửa trong Thông số hệ thống
+	// Doanh thu tính thuế của năm nay so với ngưỡng, cùng cách tính với sổ doanh thu và tờ khai.
+	Tax         TaxState `json:"tax"`
+	DepositHeld int64    `json:"deposit_held"`
+	Receivable  int64    `json:"receivable"`
 }
 
 func percent(part, whole int64) float64 {
@@ -81,22 +79,15 @@ func (s *Service) loadReport(ctx context.Context, from, to day.Day) (*Report, er
 	today := day.Today()
 	held, e5 := s.q.DepositHeld(ctx, 0)
 	owed, e6 := s.q.Receivables(ctx, today)
-	year, e7 := s.q.RevenueByMonth(ctx, repo.RevenueByMonthParams{FromDate: today.YearStart(), ToDate: today.Add(1)})
+	cfg, e7 := s.config(ctx)
 	if err := errors.Join(e1, e2, e3, e4, e5, e6, e7); err != nil {
 		return nil, err
 	}
-	cfg, err := s.config(ctx)
+	state, err := s.taxState(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	r := &Report{Threshold: int64(cfg.days("tax.year_threshold")), DepositHeld: held, Receivable: owed.Amount, From: from, To: to.Add(-1), Sources: map[string]int64{}, Total: MonthRow{Expenses: map[string]int64{}}, Rooms: []RoomRow{}}
-	for _, v := range year {
-		if v.Type == "LONG_TERM" {
-			r.YearLong += v.Amount
-		} else {
-			r.YearShort += v.Amount
-		}
-	}
+	r := &Report{Tax: state, DepositHeld: held, Receivable: owed.Amount, From: from, To: to.Add(-1), Sources: map[string]int64{}, Total: MonthRow{Expenses: map[string]int64{}}, Rooms: []RoomRow{}}
 	for m := from; m < to; m = m.NextMonth() {
 		row := MonthRow{Month: m, Expenses: map[string]int64{}}
 		for _, v := range revenue {
@@ -161,7 +152,9 @@ type Dashboard struct {
 	Receivables *repo.ReceivablesRow       `json:"receivables,omitempty"`
 	DepositHeld *int64                     `json:"deposit_held,omitempty"`
 	Report      *Report                    `json:"report,omitempty"`
-	Forecast    []BookedDay                `json:"forecast,omitempty"` // số phòng đã có người đặt, 30 ngày tới kể từ hôm nay
+	TaxNotice   string                     `json:"tax_notice,omitempty"`   // gần hoặc đã vượt ngưỡng doanh thu năm
+	PriceNotice string                     `json:"price_notice,omitempty"` // giá điện đang thu cao hơn hóa đơn điện lực
+	Forecast    []BookedDay                `json:"forecast,omitempty"`     // số phòng đã có người đặt, 30 ngày tới kể từ hôm nay
 }
 
 type BookedDay struct {
@@ -251,6 +244,16 @@ func (s *Service) GetDashboard(ctx context.Context, actor *Actor) (*Dashboard, e
 	if actor.Can("reports:view") {
 		d.Report, err = s.Report(ctx, today.MonthStart().AddMonths(-11), today)
 		keep(err)
+		if d.Report != nil {
+			d.TaxNotice = d.Report.Tax.notice()
+		}
+	}
+	if actor.Can("invoices:create") {
+		over, err := electricOver(ctx, s.q)
+		keep(err)
+		if over != nil {
+			d.PriceNotice = over.text() + " Hãy hạ giá trước khi lập phiếu"
+		}
 	}
 	return d, errors.Join(errs...)
 }
