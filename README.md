@@ -1,63 +1,72 @@
 # StayFlow 11
 
-Phần mềm quản lý căn hộ 11 phòng. Yêu cầu và lộ trình: [SPEC.md](SPEC.md).
+Hệ thống quản lý tòa căn hộ 11 phòng: thuê theo đêm và theo tháng, khách lưu trú và khai báo, hóa đơn, điện nước, thu chi, kho, bảo trì, báo cáo, sao lưu.
 
-**Đã xong:** Phase 0 và 1 (tài khoản, phân quyền, ủy quyền tạm thời, cấu hình, sao lưu mã hóa, màn hình tổng quan chỉ xem).
-**Chưa có:** tạo booking, nhận/trả phòng, hóa đơn, báo cáo. Xem Phase 2–4 trong SPEC.
-
-## Chạy app
-
-Cần Node.js 24. Lần đầu:
-
-```powershell
-npm install
-npm run setup
-npm run build
-```
-
-Mỗi lần dùng:
-
-```powershell
-npm start
-```
-
-Mở `http://localhost:3000`. Mật khẩu ban đầu của 4 tài khoản nằm trong `data/mat-khau-ban-dau.txt`; mỗi người phải đổi ở lần đăng nhập đầu. Xong thì xóa file đó.
-
-## Vào bằng điện thoại cùng Wi-Fi
-
-1. Khi `npm start`, app in ra dòng `Network: http://<địa chỉ>:3000`. Mở địa chỉ đó trên điện thoại.
-2. Trên máy chạy app, vào Settings → Network & internet → Wi-Fi → tên mạng, chọn **Private network**. Chỉ làm vậy với Wi-Fi nhà.
-3. Nếu vẫn không vào được, mở PowerShell bằng quyền quản trị và cho phép cổng 3000 trong mạng riêng:
-
-```powershell
-New-NetFirewallRule -DisplayName "StayFlow 11" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private
-```
-
-Wi-Fi của khách phải tách khỏi Wi-Fi này.
-
-## Việc cần làm một lần
-
-- **Sao lưu → Hiện khóa để in.** In ra giấy, cất 2 nơi, không lưu trên Google Drive. Mất khóa và hỏng máy cùng lúc thì không ai lấy lại được dữ liệu.
-- **Sao lưu → Thư mục Google Drive.** Cài Google Drive for Desktop, rồi nhập một thư mục trong Drive.
-- Trước khi dùng thật: `npm run db:clear-sample` để xóa dữ liệu mẫu.
-
-## Lệnh khác
-
-| Lệnh | Việc |
+| Thư mục | Nội dung |
 |---|---|
-| `npm run backup` | Sao lưu ngay |
-| `npm run restore` | Xem danh sách bản sao lưu và cách khôi phục (tắt app trước) |
-| `npm run user:reset-password -- quanly1` | Đặt lại mật khẩu khi cả hai quản lý đều quên |
-| `npm test` | Chạy kiểm thử, dùng dữ liệu tạm |
+| `scripts/stayflow.sh` | Cài, chạy, sao lưu bằng một lệnh |
+| `scripts/open-backup.sh` | Giải mã bản sao lưu ra file Excel, file SQL và ảnh |
+| `scripts/README.md` | Giới thiệu từng script |
+| `stayflow_be/` | API viết bằng Go, dữ liệu trong PostgreSQL, ảnh và file trong MinIO, bộ nhớ tạm Redis |
+| `stayflow_fe/` | Giao diện React: trang giới thiệu và trang quản lý |
+| `documents/` | Tài liệu |
+| `.claude/`, `CLAUDE.md` | Quy tắc và trợ lý cho Claude Code |
 
-## Máy hỏng, chuyển sang máy mới
+## Chạy trên máy mình
 
-Cài app như trên, vào **Sao lưu**, nhập thư mục Google Drive, chọn bản mới nhất, rồi nhập khóa đã in.
+Cần Go, Node.js 22 trở lên, make và Docker. Xem máy còn thiếu gì:
 
-## Cấu trúc
+```bash
+./scripts/stayflow.sh doctor
+```
 
-- `data/`: toàn bộ dữ liệu thật. Không đưa lên git.
-- `prisma/schema.prisma`: cấu trúc database.
-- `src/server/`: nghiệp vụ. Mọi hàm kiểm tra quyền bằng `assertCan` và ghi nhật ký.
-- `src/lib/backup/`: mã hóa, sao lưu, khôi phục, lịch chạy.
-- `src/app/`: giao diện.
+Cách cài từng phần mềm và lỗi hay gặp: [Cài đặt và chạy](documents/SETUP.md). Đủ rồi thì cài một lần:
+
+```bash
+./scripts/stayflow.sh setup
+```
+
+Rồi chạy:
+
+```bash
+./scripts/stayflow.sh start
+```
+
+| Địa chỉ | Trang |
+|---|---|
+| http://127.0.0.1:8080 | Trang giới thiệu cho khách |
+| http://127.0.0.1:8080/manage | Trang quản lý, đăng nhập `manage` / `manage@12345` |
+
+**Đổi mật khẩu này trước khi cho máy khác truy cập.** Đang sửa code thì dùng `./scripts/stayflow.sh dev` và mở http://localhost:5173. Các lệnh khác: `./scripts/stayflow.sh help`.
+
+Muốn có dữ liệu để xem thử, chạy `make sample` trong `stayflow_be`. Xóa bằng `make clear-sample`.
+
+## Cấu hình
+
+- **Máy chủ (BE):** mọi thứ nằm trong `stayflow_be/config/local.yaml`, gồm cả mật khẩu PostgreSQL, Redis, MinIO. `setup` tự tạo file này. Không dùng `.env`. File không lên git.
+- **Giao diện (FE):** không cần file cấu hình. Khi chạy dev, địa chỉ API đặt trong `stayflow_fe/vite.config.ts`.
+- **Bật database và kho ảnh:** `make db` trong `stayflow_be`, hoặc `./scripts/stayflow.sh start`. Đừng gọi thẳng `docker compose`, vì mật khẩu lấy từ `local.yaml`.
+- **Trang quản trị MinIO:** http://127.0.0.1:9101, tên `stayflow`, mật khẩu là `secret_key` ở mục `s3`.
+
+Cất một bản `encryption_key` (mục `security`) ở nơi khác máy này. Mất khóa là không mở được ảnh giấy tờ và bản sao lưu.
+
+## Sao lưu
+
+App tự sao lưu sau mỗi đợt thay đổi và ít nhất mỗi ngày một bản. Sao lưu ngay: `./scripts/stayflow.sh backup`. Mở bản mới nhất ra xem:
+
+```bash
+./scripts/open-backup.sh
+```
+
+Mở bản đã tải về, mở ảnh lấy từ MinIO, dùng trên máy khác: xem [Mở bản sao lưu ra xem](documents/BACKUP_GUIDE.md).
+
+## Tài liệu
+
+- [Cài đặt và chạy](documents/SETUP.md)
+- [Yêu cầu và quy tắc nghiệp vụ](documents/SPEC.md)
+- [Kiến trúc](documents/ARCHITECTURE.md)
+- [Hướng dẫn viết code](documents/CODING_GUIDE.md)
+- [Vận hành: cài đặt, sao lưu, khôi phục, đưa lên máy chủ](documents/OPERATIONS.md)
+- [Mở bản sao lưu ra xem](documents/BACKUP_GUIDE.md)
+- [Hướng dẫn sử dụng](documents/USER_GUIDE.md)
+- [Đưa trang giới thiệu lên Google và thu hút khách](documents/SEO.md)

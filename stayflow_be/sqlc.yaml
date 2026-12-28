@@ -1,0 +1,47 @@
+version: "2"
+sql:
+  - engine: postgresql
+    queries: sql/queries
+    schema: sql/schema
+    gen:
+      go:
+        package: repository
+        out: internal/repository
+        sql_package: pgx/v5
+        emit_json_tags: true
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
+        json_tags_case_style: snake
+        overrides:
+          - db_type: date
+            go_type: { import: github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/day, package: day, type: Day }
+          - db_type: date
+            nullable: true
+            go_type: { import: github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/day, package: day, type: Day, pointer: true }
+          - db_type: timestamptz
+            go_type: { import: time, type: Time }
+          - db_type: timestamptz
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }
+          - db_type: uuid
+            go_type: string
+          - db_type: uuid
+            nullable: true
+            go_type: { type: string, pointer: true }
+          # Cột bí mật không bao giờ được tuần tự hóa ra JSON.
+          - column: users.password_hash
+            go_struct_tag: 'json:"-"'
+          - column: rooms.door_code_enc
+            go_struct_tag: 'json:"-"'
+          - column: guests.id_number_enc
+            go_struct_tag: 'json:"-"'
+          - column: guests.visa_number_enc
+            go_struct_tag: 'json:"-"'
+          - column: guests.id_number_hash
+            go_struct_tag: 'json:"-"'
+          - column: guests.phone
+            go_struct_tag: 'json:"-"'
+          - column: guests.email
+            go_struct_tag: 'json:"-"'
+          - column: guests.date_of_birth
+            go_struct_tag: 'json:"-"'

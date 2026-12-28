@@ -1,0 +1,70 @@
+# Mẫu cấu hình. KHÔNG điền bí mật vào file này.
+# Chạy `make init` để tạo config/local.yaml với mật khẩu và khóa ngẫu nhiên.
+app:
+  env: local                 # local | prod
+
+server:
+  host: 127.0.0.1            # chỉ nghe trong máy; Nginx/Caddy đứng trước
+  port: 8080
+  trusted_proxies: []        # IP của Nginx/Caddy, VD: ["127.0.0.1"]
+  public_reads_per_minute: 600   # mỗi địa chỉ IP được đọc trang công khai chừng này lần một phút, kể cả ảnh. 0 = không giới hạn
+  public_writes_per_minute: 30   # đăng nhập, gửi yêu cầu đặt phòng
+  user_calls_per_minute: 600     # mỗi tài khoản đã đăng nhập, kể cả ảnh. Chặn bấm liên tục hay công cụ tự động. 0 = không giới hạn
+  web_dir: ../stayflow_fe/dist  # giao diện đã build. API phục vụ luôn, kèm sitemap và thẻ SEO
+  cors_origins: []           # để trống khi FE và API cùng tên miền; không được dùng "*"
+
+postgres:
+  host: 127.0.0.1
+  port: 5440
+  user: stayflow
+  password: ""
+  dbname: stayflow
+  sslmode: disable
+  max_conns: 10
+
+security:
+  encryption_key: ""  # 32 byte ngẫu nhiên dạng base64, do `make init` tạo (như: openssl rand -base64 32). ĐỪNG ĐỔI khi đã có dữ liệu: mất khóa = mất số giấy tờ, ảnh và mọi bản sao lưu
+  session_days: 14
+  cookie_secure: false       # BẮT BUỘC true khi chạy HTTPS
+  max_login_attempts: 5
+  login_lock_minutes: 15
+  min_password_length: 10
+
+storage:
+  upload_dir: data/uploads   # chỉ dùng khi s3.endpoint để trống
+  max_upload_mb: 10
+
+# Kho file MinIO: ảnh giấy tờ, hợp đồng, bản sao lưu (đều đã mã hóa trước khi gửi).
+# Dùng được với mọi dịch vụ theo chuẩn S3. Để trống endpoint thì file nằm trong máy.
+s3:
+  endpoint: ""
+  access_key: stayflow
+  secret_key: ""
+  use_ssl: false             # true khi kho nằm ở máy khác
+  bucket_files: stayflow-files
+  bucket_backups: stayflow-backups
+
+# Bộ nhớ tạm cho trang công khai, báo cáo và phân tích. Để trống addr thì không dùng; Redis tắt thì app vẫn chạy.
+redis:
+  addr: ""                   # 127.0.0.1:6390
+  password: ""
+  db: 0
+  ttl_seconds: 300           # dữ liệu đổi là bỏ bản cũ ngay, đây chỉ là hạn giữ tối đa
+
+backup:
+  enabled: true
+  dir: data/backups
+  remote_dir: ""             # thư mục Google Drive hoặc thư mục rclone đồng bộ
+  quiet_minutes: 15          # sao lưu sau khi ngừng sửa chừng này phút
+
+# Thư báo khi có khách hỏi phòng. Gmail: dùng "mật khẩu ứng dụng", không dùng mật khẩu đăng nhập.
+email:
+  from_email_smtp: ""        # smtp.gmail.com
+  from_email_port: 587
+  from_email_user: ""
+  from_email_password: ""
+  test_to: ""                # đang thử thì điền địa chỉ của mình, mọi thư chỉ tới đây. Chạy thật thì để trống
+
+logger:
+  level: info
+  filename: ""               # để trống = in ra màn hình

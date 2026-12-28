@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "stayflow", "runtimeExecutable": "npm", "runtimeArgs": ["run", "start"], "port": 3000 }
+    { "name": "stayflow_fe", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "stayflow_fe", "run", "dev"], "port": 5173 }
   ]
 }
