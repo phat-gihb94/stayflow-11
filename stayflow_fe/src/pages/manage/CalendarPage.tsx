@@ -40,7 +40,7 @@ export default function CalendarPage() {
       <Panel flush className="overflow-hidden">
         <Loaded query={query}>{(c) => (
           <div className="overflow-x-auto pb-1">
-            <div className="min-w-[1050px]">
+            <div className="min-w-[1030px]">
               <div className="flex border-b text-center text-xs">
                 <div className="sticky left-0 z-20 w-20 shrink-0 bg-card" />
                 {days.map((d) => <div key={d} className={cn("flex-1 py-1.5", d === now ? "font-semibold text-primary" : weekday(d) % 6 === 0 ? "text-foreground" : "text-muted-foreground")}>{weekdayName(d)}<span className={cn("mx-auto mt-0.5 block w-7 rounded-full tabular-nums", d === now && "bg-primary text-primary-foreground")}>{Number(d.slice(8))}</span></div>)}

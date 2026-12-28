@@ -15,7 +15,7 @@ export default function CleaningPrint() {
   const info = (r: Room) => {
     const arriving = r.next_arrival?.check_in === day, leaving = r.stay && r.stay.check_out <= day;
     const rank = r.state === "MAINTENANCE" ? 9 : r.state === "DIRTY" ? (arriving ? 0 : 1) : leaving ? (arriving ? 2 : 3) : arriving ? 4 : r.state === "OCCUPIED" ? 5 : 6;
-    const tag = roomTag(r);
+    const tag = roomTag({ ...r, reserved: false }); // người dọn cần biết phòng sạch hay chưa, khách sắp đến có dòng riêng
     const why = r.state === "MAINTENANCE" ? r.block_reason : tag.note;
     const text = [leaving && r.state === "OCCUPIED" ? "Khách trả hôm nay" : r.state === "OCCUPIED" ? `${tag.label}, trả ${shortDate(r.stay!.check_out)}` : `${tag.label}${why ? `: ${why}` : ""}`];
     if (tag.extra) text.push(`${tag.extra.label}${tag.note ? `: ${tag.note}` : ""}`);

@@ -43,9 +43,18 @@ var colorTone = map[string]string{"green": "ready", "teal": "ready", "blue": "oc
 
 // tag là tình trạng hiện ra cho người đọc: phòng trống thì ưu tiên tình trạng nhân viên đặt.
 func (r RoomView) tag(states []repo.Lookup) tag {
+	code := r.State
+	if r.Reserved {
+		code = "RESERVED"
+	}
 	for _, l := range states {
-		if l.Code == r.State && l.IsSystem {
-			if r.Status != nil && (r.State == "READY" || r.State == "DIRTY") {
+		if l.Code == code && l.IsSystem {
+			if r.Reserved { // giữ cả tình trạng dọn dẹp, vì còn phải dọn trước khi khách tới
+				r.Reserved = false
+				if r.State == "DIRTY" || r.Status != nil {
+					l.NameVi += ", " + r.tag(states).text
+				}
+			} else if r.Status != nil && r.empty() {
 				l = *r.Status
 			}
 			tone := colorTone[l.Color]
@@ -55,8 +64,15 @@ func (r RoomView) tag(states []repo.Lookup) tag {
 			return tag{l.NameVi, tone}
 		}
 	}
+	if r.Reserved { // danh mục khôi phục từ bản sao lưu cũ chưa có mục này
+		r.Reserved = false
+		return tag{"Đã đặt trước, " + r.tag(states).text, "occupied"}
+	}
 	return tag{r.State, "neutral"}
 }
+
+// bookingTabs là tên các tab ở màn Đặt phòng gộp từ nhiều trạng thái.
+var bookingTabs = map[string]string{"ARRIVING": "Chờ nhận phòng tới hôm nay", "UPCOMING": "Sắp đến", "ENDED": "Lịch sử"}
 
 // describe ghép điều kiện lọc thành dòng phụ đề, để người nhận file biết file gồm những gì.
 func describe(parts ...string) string {
@@ -200,20 +216,25 @@ func (s *Service) ExportBookings(ctx context.Context, actor *Actor, f BookingFil
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.q.ListBookings(ctx, repo.ListBookingsParams{Status: f.Status, Type: f.Type, Search: f.Search, Lim: maxExportRows + 1})
+	p, err := f.params(actor)
+	if err != nil {
+		return nil, err
+	}
+	p.Lim = maxExportRows + 1
+	rows, err := s.q.ListBookings(ctx, p)
 	if err = errors.Join(err, tooMany(rows, maxExportRows)); err != nil {
 		return nil, err
 	}
 	money, private := actor.Can("invoices:view"), actor.Can("guests:sensitive")
-	t := sheet{name: "Đặt phòng", title: "DANH SÁCH ĐẶT PHÒNG", subtitle: describe(count(len(rows), "đặt phòng"), bookingTags[f.Status].text, stayTypeVN[f.Type], searched(f.Search)),
+	t := sheet{name: "Đặt phòng", title: "DANH SÁCH ĐẶT PHÒNG", subtitle: describe(count(len(rows), "đặt phòng"), cmp.Or(bookingTabs[f.Status], bookingTags[f.Status].text), stayTypeVN[f.Type], f.period(), searched(f.Search)),
 		cols: []column{{name: "STT", width: 6, center: true}, {name: "Mã", width: 12, center: true}, {name: "Khách chính", width: 25}, {name: "Quốc tịch", width: 10, center: true}, {name: "Phòng", width: 9, center: true},
 			{name: "Loại", width: 12, center: true}, {name: "Kênh", width: 13, center: true}, {name: "Nhận phòng", width: 12}, {name: "Trả phòng", width: 12}, {name: "Số đêm", width: 9, center: true},
 			{name: "Trạng thái", width: 17}, {name: "Giá thuê tháng", width: 15, fmt: fmtMoney}, {name: "Mục đích", width: 13}, {name: "Mã đoàn", width: 12, center: true}}}
 	if money {
-		t.cols = append(t.cols, column{name: "Còn nợ", width: 15, fmt: fmtMoney, sum: true})
+		t.cols = append(t.cols, column{name: "Tổng tiền", width: 15, fmt: fmtMoney, sum: true}, column{name: "Đã trả", width: 15, fmt: fmtMoney, sum: true}, column{name: "Còn nợ", width: 15, fmt: fmtMoney, sum: true})
 	}
 	if private { // ghi chú tự do hay có SĐT của khách
-		t.cols = append(t.cols, column{name: "Ghi chú", width: 26})
+		t.cols = append(t.cols, column{name: "Mã trên kênh", width: 18}, column{name: "Ghi chú", width: 26})
 	}
 	for i, r := range rows {
 		var monthly any
@@ -222,10 +243,10 @@ func (s *Service) ExportBookings(ctx context.Context, actor *Actor, f BookingFil
 		}
 		row := []any{i + 1, r.Code, r.GuestName, r.Nationality, r.RoomNumber, stayTypeVN[r.Type], sources[r.Source], r.CheckIn, r.CheckOut, day.Between(r.CheckIn, r.CheckOut), bookingTags[r.Status], monthly, r.StayPurpose, r.GroupCode}
 		if money {
-			row = append(row, r.Debt)
+			row = append(row, r.Billed, r.Paid, r.Debt)
 		}
 		if private {
-			row = append(row, r.Notes)
+			row = append(row, r.ExternalID, r.Notes)
 		}
 		t.rows = append(t.rows, row)
 	}

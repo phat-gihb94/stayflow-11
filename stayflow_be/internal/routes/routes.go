@@ -96,6 +96,12 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.put("/rooms/:id/photos", constants.RoomsUpdate, ct.PostID(s.SaveRoomPhotos))
 	r.get("/room-photos/:id", constants.RoomsView, h.RoomPhoto(false))
 	r.del("/room-photos/:id", constants.RoomsUpdate, h.DeleteRoomPhoto)
+	// Ghi chú chung ở Tổng quan
+	r.get("/notes", constants.DashboardView, ct.Read(s.ListNotes))
+	r.post("/notes", constants.NotesManage, ct.Post(s.CreateNote))
+	r.put("/notes/:id", constants.NotesManage, ct.PostID(s.UpdateNote))
+	r.post("/notes/:id/done", constants.NotesManage, ct.PostID(s.FinishNote))
+	r.del("/notes/:id", constants.NotesManage, ct.Do(s.DeleteNote))
 	// Danh mục: tình trạng phòng, tiện ích, thông số, kênh đặt, loại chi...
 	r.get("/site", constants.SettingsManage, ct.Read(s.GetSite))
 	r.get("/site-photos", constants.SettingsManage, ct.Read(s.ListSitePhotos))
@@ -148,6 +154,7 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 
 	// Đặt phòng
 	r.get("/bookings", constants.BookingsView, ct.ReadQuery(s.ListBookings))
+	r.put("/bookings/:id/external-id", constants.BookingsUpdate, ct.PostID(s.SetExternalID))
 	r.get("/bookings/export", constants.BookingsView, ct.Export("dat-phong", s.ExportBookings))
 	r.get("/bookings/:id", constants.BookingsView, ct.ReadID(s.GetBooking))
 	r.post("/bookings", constants.BookingsCreate, ct.PostData(s.CreateBooking))

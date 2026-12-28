@@ -32,6 +32,7 @@ const (
 	MaintenanceWrite = "maintenance:manage"
 	ReportsView      = "reports:view"
 	TaxManage        = "tax:manage"
+	NotesManage      = "notes:manage"
 	SettingsManage   = "settings:manage"
 	UsersManage      = "users:manage"
 	RolesManage      = "roles:manage"
@@ -47,6 +48,7 @@ const (
 
 var Permissions = []Permission{
 	{DashboardView, "Tổng quan", "Xem tổng quan"},
+	{NotesManage, "Tổng quan", "Viết ghi chú chung"},
 	{RoomsView, "Phòng", "Xem sơ đồ tòa nhà và phòng, không thấy tên khách"},
 	{RoomsUpdate, "Phòng", "Sửa thông tin và giá phòng"},
 	{RoomsClean, "Phòng", "Dọn phòng, ghi đồ thất lạc"},
@@ -85,7 +87,7 @@ var Permissions = []Permission{
 var (
 	ViewerPermissions   = []string{DashboardView, RoomsView, BookingsView, GuestsView, InvoicesView, ExpensesView, InventoryView, MaintenanceView, ReportsView}
 	OperatorPermissions = append([]string{RoomsClean, RoomsBlock, RoomsDoorCode, BookingsCreate, BookingsUpdate, BookingsCheckin, BookingsCancel,
-		GuestsUpdate, GuestsSensitive, GuestsDeclare, InvoicesCreate, PaymentsCreate, ExpensesManage, InventoryManage, MaintenanceWrite, TaxManage}, ViewerPermissions...)
+		GuestsUpdate, GuestsSensitive, GuestsDeclare, InvoicesCreate, PaymentsCreate, ExpensesManage, InventoryManage, MaintenanceWrite, TaxManage, NotesManage}, ViewerPermissions...)
 )
 
 // Banks: mã BIN theo danh mục ngân hàng tham gia Napas 247.

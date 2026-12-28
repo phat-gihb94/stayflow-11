@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	repo "github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/repository"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/apperr"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/day"
@@ -85,6 +87,7 @@ type BookingInput struct {
 	RoomIDs         []int64           `json:"room_ids" binding:"required,min=1,max=20"` // nhiều phòng = đặt theo đoàn
 	Type            string            `json:"type" binding:"required,oneof=SHORT_TERM LONG_TERM"`
 	Source          string            `json:"source" binding:"required,max=40"`
+	ExternalID      string            `json:"external_id" binding:"max=100"` // mã đặt phòng trên Agoda, Booking.com...
 	CheckIn         day.Day           `json:"check_in" binding:"required"`
 	CheckOut        day.Day           `json:"check_out" binding:"required"`
 	GuestID         int64             `json:"guest_id"`
@@ -119,6 +122,10 @@ func (s *Service) CreateBooking(ctx context.Context, actor *Actor, in BookingInp
 	}
 	err = s.write(ctx, actor, func(q *repo.Queries) (Log, error) {
 		if err := useLookup(ctx, q, "SOURCE", in.Source, "source"); err != nil {
+			return Log{}, err
+		}
+		in.ExternalID = strings.TrimSpace(in.ExternalID)
+		if err := assertExternalID(ctx, q, in.Source, in.ExternalID, 0, ""); err != nil {
 			return Log{}, err
 		}
 		guestID, guestName := in.GuestID, ""
@@ -179,12 +186,56 @@ func (s *Service) assertRoomFree(ctx context.Context, q *repo.Queries, roomID, e
 	return room, nil
 }
 
+// assertExternalID chặn nhập hai lần cùng một mã của kênh. Khóa trước khi tìm để hai người lưu cùng lúc không cùng lọt.
+func assertExternalID(ctx context.Context, q *repo.Queries, source, externalID string, except int64, group string) error {
+	if externalID == "" {
+		return nil
+	}
+	if err := q.LockExternalID(ctx, repo.LockExternalIDParams{Source: source, ExternalID: externalID}); err != nil {
+		return err
+	}
+	code, err := q.BookingByExternalID(ctx, repo.BookingByExternalIDParams{Source: source, ExternalID: externalID, ExceptID: except, ExceptGroup: group})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return apperr.Field("external_id", "Mã này đã nhập ở đặt phòng "+code+".")
+}
+
+type ExternalIDInput struct {
+	ExternalID string `json:"external_id" binding:"max=100"`
+	Version    int32  `json:"version"`
+}
+
+// SetExternalID ghi hoặc sửa mã của kênh. Đặt theo đoàn thì cả đoàn dùng chung một mã.
+func (s *Service) SetExternalID(ctx context.Context, actor *Actor, id int64, in ExternalIDInput) error {
+	if !actor.Can("guests:sensitive") {
+		return apperr.Forbidden
+	}
+	return s.write(ctx, actor, func(q *repo.Queries) (Log, error) {
+		b, err := q.LockBooking(ctx, id)
+		if err != nil {
+			return Log{}, err
+		}
+		if b.Version != in.Version {
+			return Log{}, apperr.Stale
+		}
+		in.ExternalID = strings.TrimSpace(in.ExternalID)
+		if err := assertExternalID(ctx, q, b.Source, in.ExternalID, id, b.GroupCode); err != nil {
+			return Log{}, err
+		}
+		return Log{Action: "UPDATE", Entity: "bookings", EntityID: id, Summary: "Sửa mã trên kênh của đặt phòng " + b.Code}, q.SetExternalID(ctx, repo.SetExternalIDParams{ID: id, GroupCode: b.GroupCode, ExternalID: in.ExternalID})
+	})
+}
+
 func (s *Service) createOne(ctx context.Context, q *repo.Queries, actor *Actor, in BookingInput, roomID, guestID int64, group string) (b repo.Booking, room repo.Room, err error) {
 	if room, err = s.assertRoomFree(ctx, q, roomID, 0, in.CheckIn, in.CheckOut); err != nil {
 		return
 	}
 	p := repo.CreateBookingParams{RoomID: roomID, PrimaryGuestID: guestID, Type: in.Type, Source: in.Source, CheckIn: in.CheckIn, CheckOut: in.CheckOut,
-		Notes: in.Notes, GroupCode: group, StayPurpose: in.StayPurpose}
+		Notes: in.Notes, GroupCode: group, StayPurpose: in.StayPurpose, ExternalID: in.ExternalID}
 	if in.Type == "LONG_TERM" {
 		price := in.MonthlyPrice
 		if price == 0 {
@@ -199,11 +250,13 @@ func (s *Service) createOne(ctx context.Context, q *repo.Queries, actor *Actor, 
 			return
 		}
 	}
-	n, err := q.NextCounter(ctx, "booking")
-	if err != nil {
+	// Ký tự đầu theo kênh, số thứ tự chạy chung cho mọi kênh: đổi ký tự đầu cũng không bao giờ trùng mã cũ.
+	n, e1 := q.NextCounter(ctx, "booking")
+	source, e2 := q.GetLookupByCode(ctx, repo.GetLookupByCodeParams{Kind: "SOURCE", Code: in.Source})
+	if err = errors.Join(e1, e2); err != nil {
 		return
 	}
-	p.Code = fmt.Sprintf("BK%05d", n)
+	p.Code = fmt.Sprintf("%s%05d", cmp.Or(source.CodePrefix, defaultPrefix), n)
 	if b, err = q.CreateBooking(ctx, p); err != nil {
 		return
 	}
@@ -290,19 +343,31 @@ func stayInvoice(ctx context.Context, q *repo.Queries, bookingID int64) (repo.In
 
 type BookingFilter struct {
 	Page
-	Status string `form:"status"`
+	Range         // có ở ít nhất một ngày trong khoảng, tính cả ngày trả phòng
+	Status string `form:"status"` // một trạng thái, hoặc ARRIVING, UPCOMING, ENDED
 	Type   string `form:"type"`
 	Search string `form:"search" binding:"max=60"`
 }
 
+func (f BookingFilter) params(actor *Actor) (repo.ListBookingsParams, error) {
+	return repo.ListBookingsParams{Status: f.Status, Type: f.Type, Search: f.Search, Today: day.Today(), FromDate: cmp.Or(f.From, "1900-01-01"), ToDate: cmp.Or(f.To, "2199-12-31"), Private: actor.Can("guests:sensitive")}, f.check()
+}
+
 func (s *Service) ListBookings(ctx context.Context, actor *Actor, f BookingFilter) (*List[repo.ListBookingsRow], error) {
-	limit, offset := f.bounds()
-	rows, err := s.q.ListBookings(ctx, repo.ListBookingsParams{Status: f.Status, Type: f.Type, Search: f.Search, Lim: limit, Off: offset})
+	p, err := f.params(actor)
+	if err != nil {
+		return nil, err
+	}
+	p.Lim, p.Off = f.bounds()
+	rows, err := s.q.ListBookings(ctx, p)
 	out := &List[repo.ListBookingsRow]{Items: rows}
 	for i := range rows {
 		out.Total = rows[i].TotalCount
 		if !actor.Can("invoices:view") {
-			rows[i].Debt = 0
+			rows[i].Debt, rows[i].Billed, rows[i].Paid = 0, 0, 0
+		}
+		if !p.Private {
+			rows[i].ExternalID = ""
 		}
 	}
 	return out, err
@@ -342,6 +407,9 @@ func (s *Service) GetBooking(ctx context.Context, actor *Actor, id int64) (*Book
 	b, err := s.q.GetBooking(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if !actor.Can("guests:sensitive") {
+		b.ExternalID = ""
 	}
 	d := &BookingDetail{GetBookingRow: b, Files: []repo.File{}}
 	var errs [13]error
@@ -391,7 +459,7 @@ func (s *Service) CheckIn(ctx context.Context, actor *Actor, id int64, in CheckI
 			return Log{}, apperr.Bad("Chỉ nhận phòng cho booking đang chờ.")
 		}
 		if b.CheckIn > today {
-			return Log{}, apperr.Bad("Chưa tới ngày nhận phòng (" + b.CheckIn.VN() + ").")
+			return Log{}, apperr.Bad("Chưa tới ngày nhận phòng (" + b.CheckIn.VN() + "). Khách đến sớm thì đổi ngày nhận trước.")
 		}
 		if b.CheckOut <= today {
 			return Log{}, apperr.Bad("Đã qua ngày trả phòng. Hãy gia hạn, hoặc hủy và đánh dấu khách không tới.")
@@ -636,6 +704,7 @@ func (s *Service) settleDeposit(ctx context.Context, q *repo.Queries, actor *Act
 // ───────────── Gia hạn, chuyển phòng, hủy ─────────────
 
 type ChangeDatesInput struct {
+	CheckIn  day.Day `json:"check_in"` // bỏ trống thì giữ nguyên; chỉ đổi được khi khách chưa nhận phòng
 	CheckOut day.Day `json:"check_out" binding:"required"`
 	Notes    string  `json:"notes" binding:"max=300"`
 	Confirm  bool    `json:"confirm"`
@@ -650,50 +719,70 @@ func (s *Service) ChangeDates(ctx context.Context, actor *Actor, id int64, in Ch
 		if b.Status != "CONFIRMED" && b.Status != "CHECKED_IN" {
 			return Log{}, apperr.Bad("Booking này đã kết thúc.")
 		}
-		if err := checkRange(b.Type, b.CheckIn, in.CheckOut); err != nil {
+		from := cmp.Or(in.CheckIn, b.CheckIn)
+		if from != b.CheckIn && b.Status != "CONFIRMED" {
+			return Log{}, apperr.Field("check_in", "Khách đã nhận phòng nên không đổi được ngày nhận.")
+		}
+		if err := checkRange(b.Type, from, in.CheckOut); err != nil {
 			return Log{}, err
 		}
-		if in.CheckOut == b.CheckOut {
-			return Log{}, apperr.Field("check_out", "Ngày trả mới trùng ngày cũ.")
+		if from == b.CheckIn && in.CheckOut == b.CheckOut {
+			return Log{}, apperr.Field("check_out", "Ngày chưa thay đổi.")
 		}
-		kind, word := "SHORTEN", "Rút ngắn"
+		kind, word, before, after := "SHORTEN", "Rút ngắn", string(b.CheckOut), string(in.CheckOut)
 		if in.CheckOut > b.CheckOut {
 			kind, word = "EXTEND", "Gia hạn"
 			if err := assertPermit(ctx, q, b, in.CheckOut, in.Confirm); err != nil {
 				return Log{}, err
 			}
-			if _, err := s.assertRoomFree(ctx, q, b.RoomID, b.ID, b.CheckOut, in.CheckOut); err != nil {
+		}
+		free := b.CheckOut // phần thêm vào phải còn trống
+		if from != b.CheckIn {
+			kind, word, free = "DATES", "Đổi ngày", from
+			before, after = b.CheckIn.VN()+" – "+b.CheckOut.VN(), from.VN()+" – "+in.CheckOut.VN()
+		}
+		if kind != "SHORTEN" {
+			if _, err := s.assertRoomFree(ctx, q, b.RoomID, b.ID, free, in.CheckOut); err != nil {
 				return Log{}, err
 			}
 		}
-		if err := q.SetBookingDates(ctx, repo.SetBookingDatesParams{ID: id, CheckOut: in.CheckOut}); err != nil {
+		if err := q.SetBookingDates(ctx, repo.SetBookingDatesParams{ID: id, CheckIn: from, CheckOut: in.CheckOut}); err != nil {
 			return Log{}, err
 		}
 		if b.Type == "SHORT_TERM" {
-			if err := q.DeleteNightsFrom(ctx, repo.DeleteNightsFromParams{BookingID: id, FromDate: in.CheckOut}); err != nil {
+			if err := q.KeepNights(ctx, repo.KeepNightsParams{BookingID: id, FromDate: from, ToDate: in.CheckOut}); err != nil {
 				return Log{}, err
 			}
-			if kind == "EXTEND" {
-				nights, err := s.quoteNights(ctx, q, b.RoomID, b.CheckOut, in.CheckOut)
-				if err != nil {
-					return Log{}, err
+			nights, err := s.quoteNights(ctx, q, b.RoomID, from, in.CheckOut)
+			if err != nil {
+				return Log{}, err
+			}
+			for _, n := range nights {
+				if n.Date >= b.CheckIn && n.Date < b.CheckOut {
+					continue // đêm đã thỏa thuận giá thì giữ nguyên giá
 				}
-				for _, n := range nights {
-					if err := q.UpsertNight(ctx, repo.UpsertNightParams{BookingID: id, Date: n.Date, Price: n.Price}); err != nil {
-						return Log{}, err
-					}
+				if err := q.UpsertNight(ctx, repo.UpsertNightParams{BookingID: id, Date: n.Date, Price: n.Price}); err != nil {
+					return Log{}, err
 				}
 			}
 			inv, err := stayInvoice(ctx, q, id)
 			if err != nil {
 				return Log{}, err
 			}
+			if kind == "DATES" {
+				if err := q.MoveStayPeriod(ctx, repo.MoveStayPeriodParams{ID: inv.ID, CheckIn: from, CheckOut: in.CheckOut}); err != nil {
+					return Log{}, err
+				}
+			}
 			if err := s.syncStay(ctx, q, inv.ID, id, in.CheckOut); err != nil {
 				return Log{}, err
 			}
 		}
-		err = q.InsertBookingChange(ctx, repo.InsertBookingChangeParams{BookingID: id, Type: kind, OldValue: string(b.CheckOut), NewValue: string(in.CheckOut), Notes: in.Notes})
-		return Log{Action: kind, Entity: "bookings", EntityID: id, Summary: fmt.Sprintf("%s booking %s: %s → %s", word, b.Code, b.CheckOut.VN(), in.CheckOut.VN())}, err
+		err = q.InsertBookingChange(ctx, repo.InsertBookingChangeParams{BookingID: id, Type: kind, OldValue: before, NewValue: after, Notes: in.Notes})
+		if kind != "DATES" {
+			before, after = b.CheckOut.VN(), in.CheckOut.VN()
+		}
+		return Log{Action: kind, Entity: "bookings", EntityID: id, Summary: fmt.Sprintf("%s booking %s: %s → %s", word, b.Code, before, after)}, err
 	})
 }
 

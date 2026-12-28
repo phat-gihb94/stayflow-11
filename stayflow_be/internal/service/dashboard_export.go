@@ -108,7 +108,7 @@ func (s *Service) ExportDashboard(ctx context.Context, actor *Actor) ([]byte, er
 		charts = append(charts, func(row int) {
 			slice := series(roomSheet, at, 2, green)
 			slice.DataLabel.Font = excelize.Font{Size: 11, Bold: true, Color: "FFFFFF"}
-			for i, color := range []string{"1D4E89", "17805C", "C98A1B", "A3261B"} {
+			for i, color := range []string{"1D4E89", "6B4FA0", "17805C", "C98A1B", "A3261B"} {
 				slice.DataPoint = append(slice.DataPoint, excelize.ChartDataPoint{Index: i, Fill: solid(color)})
 			}
 			b.chart(home, chart{left, row, half, tall, "Tình trạng phòng lúc này", excelize.Doughnut, "0", "", 0}, slice)
@@ -204,12 +204,20 @@ func (b *book) roomsNow(name, subtitle string, d *Dashboard, states []repo.Looku
 	b.put(name, 1, head, "Tình trạng", style)
 	b.put(name, 2, head, "Số phòng", style)
 	b.height(name, head, 24)
-	for i, x := range []struct{ code, label string }{{"OCCUPIED", "Có khách"}, {"READY", "Trống, đã dọn"}, {"DIRTY", "Chờ dọn"}, {"MAINTENANCE", "Đang khóa, sửa"}} {
+	// Phòng trống đã có người đặt đếm riêng, nên năm dòng cộng lại đúng bằng số phòng.
+	n := map[string]int{}
+	for _, r := range d.Rooms {
+		if r.Reserved {
+			r.State = "RESERVED"
+		}
+		n[r.State]++
+	}
+	for i, x := range []struct{ code, label string }{{"OCCUPIED", "Có khách"}, {"RESERVED", "Đã đặt trước"}, {"READY", "Trống, đã dọn"}, {"DIRTY", "Chờ dọn"}, {"MAINTENANCE", "Đang khóa, sửa"}} {
 		b.put(name, 1, head+1+i, x.label, look{h: "left", edge: "cell"})
-		b.put(name, 2, head+1+i, d.States[x.code], look{h: "center", edge: "cell", fmt: fmtInt})
+		b.put(name, 2, head+1+i, n[x.code], look{h: "center", edge: "cell", fmt: fmtInt})
 		b.height(name, head+1+i, 19)
 	}
-	return placed{head: head, first: head + 1, last: head + 4}
+	return placed{head: head, first: head + 1, last: head + 5}
 }
 
 func (s *Service) openInvoices(ctx context.Context, b *book, subtitle string, today day.Day) error {

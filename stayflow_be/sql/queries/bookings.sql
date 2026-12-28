@@ -29,8 +29,19 @@ FROM booking_guests bg JOIN bookings b ON b.id = bg.booking_id JOIN rooms r ON r
 WHERE bg.guest_id = $1 ORDER BY b.check_in DESC;
 
 -- name: CreateBooking :one
-INSERT INTO bookings (code, room_id, primary_guest_id, type, source, check_in, check_out, monthly_price, deposit_required, notes, group_code, stay_purpose)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *;
+INSERT INTO bookings (code, room_id, primary_guest_id, type, source, check_in, check_out, monthly_price, deposit_required, notes, group_code, stay_purpose, external_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *;
+
+-- name: LockExternalID :exec
+SELECT pg_advisory_xact_lock(hashtext(upper(@source::text || '/' || @external_id::text)));
+
+-- name: BookingByExternalID :one
+-- Cac phong cung doan dung chung mot ma. Dat phong da huy thi ma do nhap lai duoc.
+SELECT code FROM bookings WHERE source = @source AND external_id <> '' AND upper(external_id) = upper(@external_id::text) AND status NOT IN ('CANCELLED','NO_SHOW')
+  AND id <> @except_id AND (group_code = '' OR group_code <> @except_group::text) ORDER BY id LIMIT 1;
+
+-- name: SetExternalID :exec
+UPDATE bookings SET external_id = @external_id, version = version + 1, updated_at = now() WHERE id = @id OR (group_code <> '' AND group_code = @group_code::text);
 
 -- name: LockBooking :one
 SELECT * FROM bookings WHERE id = $1 FOR UPDATE;
@@ -40,12 +51,18 @@ SELECT b.*, r.room_number, r.max_guests, g.full_name AS guest_name, g.nationalit
 FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id WHERE b.id = $1;
 
 -- name: ListBookings :many
-SELECT b.*, r.room_number, g.full_name AS guest_name, g.nationality, count(*) OVER () AS total_count,
-  COALESCE((SELECT sum(i.total - i.paid) FROM invoices i WHERE i.booking_id = b.id AND i.status IN ('UNPAID','PARTIAL')), 0)::bigint AS debt
+-- ARRIVING: toi ngay nhan ma chua nhan phong. UPCOMING: con cho toi. ENDED: da ket thuc. Con lai la dung mot trang thai.
+SELECT b.*, r.room_number, r.clean_status, g.full_name AS guest_name, g.nationality, count(*) OVER () AS total_count,
+  (SELECT count(*) FROM booking_guests bg WHERE bg.booking_id = b.id) AS people,
+  COALESCE(m.billed, 0)::bigint AS billed, COALESCE(m.paid, 0)::bigint AS paid, COALESCE(m.debt, 0)::bigint AS debt
 FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
-WHERE (@status::text = '' OR b.status = @status::text) AND (@type::text = '' OR b.type = @type::text)
-  AND strpos(fold_text(concat_ws(' ', b.code, g.full_name, r.room_number)), fold_text(@search::text)) > 0
-ORDER BY b.check_in DESC, b.id DESC LIMIT @lim OFFSET @off;
+LEFT JOIN LATERAL (SELECT sum(i.total) FILTER (WHERE i.status <> 'VOID') AS billed, sum(i.paid) FILTER (WHERE i.status <> 'VOID') AS paid,
+  sum(i.total - i.paid) FILTER (WHERE i.status IN ('UNPAID','PARTIAL')) AS debt FROM invoices i WHERE i.booking_id = b.id) m ON true
+WHERE CASE @status::text WHEN '' THEN true WHEN 'ARRIVING' THEN b.status = 'CONFIRMED' AND b.check_in <= @today WHEN 'UPCOMING' THEN b.status = 'CONFIRMED' AND b.check_in > @today
+    WHEN 'ENDED' THEN b.status IN ('CHECKED_OUT','CANCELLED','NO_SHOW') ELSE b.status = @status::text END
+  AND (@type::text = '' OR b.type = @type::text) AND b.check_out >= @from_date AND b.check_in <= @to_date
+  AND strpos(fold_text(concat_ws(' ', b.code, g.full_name, r.room_number, CASE WHEN @private::bool THEN b.external_id END)), fold_text(@search::text)) > 0
+ORDER BY CASE WHEN @status::text IN ('ARRIVING','UPCOMING') THEN b.check_in WHEN @status::text = 'CHECKED_IN' THEN b.check_out END, b.check_in DESC, b.id DESC LIMIT @lim OFFSET @off;
 
 -- name: CalendarBookings :many
 SELECT b.id, b.code, b.room_id, b.type, b.status, b.check_in, b.check_out, g.full_name AS guest_name
@@ -66,7 +83,7 @@ UPDATE bookings SET status = @status, version = version + 1, updated_at = now(),
 WHERE id = @id;
 
 -- name: SetBookingDates :exec
-UPDATE bookings SET check_out = $2, version = version + 1, updated_at = now() WHERE id = $1;
+UPDATE bookings SET check_in = @check_in, check_out = @check_out, version = version + 1, updated_at = now() WHERE id = @id;
 
 -- name: SetBookingRoom :exec
 UPDATE bookings SET room_id = $2, version = version + 1, updated_at = now() WHERE id = $1;
@@ -80,8 +97,8 @@ SELECT * FROM booking_changes WHERE booking_id = $1 ORDER BY id;
 -- name: UpsertNight :exec
 INSERT INTO booking_nights (booking_id, date, price) VALUES ($1, $2, $3) ON CONFLICT (booking_id, date) DO UPDATE SET price = excluded.price;
 
--- name: DeleteNightsFrom :exec
-DELETE FROM booking_nights WHERE booking_id = @booking_id AND date >= @from_date;
+-- name: KeepNights :exec
+DELETE FROM booking_nights WHERE booking_id = @booking_id AND (date < @from_date OR date >= @to_date);
 
 -- name: ListNights :many
 SELECT * FROM booking_nights WHERE booking_id = $1 ORDER BY date;

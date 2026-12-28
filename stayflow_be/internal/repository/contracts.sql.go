@@ -323,6 +323,47 @@ func (q *Queries) SetSignedRenewal(ctx context.Context, arg SetSignedRenewalPara
 	return err
 }
 
+const stayingRenewals = `-- name: StayingRenewals :many
+SELECT r.id, r.booking_id, r.number, r.sign_date, r.room_number, r.old_check_out, r.new_check_out, r.old_price, r.new_price, r.price_from, r.old_deposit, r.new_deposit, r.signed_file_id, r.created_by, r.created_at, r.cancelled_at FROM booking_renewals r JOIN bookings b ON b.id = r.booking_id WHERE b.status = 'CHECKED_IN' ORDER BY r.booking_id, r.number DESC
+`
+
+func (q *Queries) StayingRenewals(ctx context.Context) ([]BookingRenewal, error) {
+	rows, err := q.db.Query(ctx, stayingRenewals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BookingRenewal{}
+	for rows.Next() {
+		var i BookingRenewal
+		if err := rows.Scan(
+			&i.ID,
+			&i.BookingID,
+			&i.Number,
+			&i.SignDate,
+			&i.RoomNumber,
+			&i.OldCheckOut,
+			&i.NewCheckOut,
+			&i.OldPrice,
+			&i.NewPrice,
+			&i.PriceFrom,
+			&i.OldDeposit,
+			&i.NewDeposit,
+			&i.SignedFileID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.CancelledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const userName = `-- name: UserName :one
 SELECT full_name FROM users WHERE id = $1
 `

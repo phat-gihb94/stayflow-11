@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,27 +24,37 @@ type RoomView struct {
 	Cover       string                `json:"cover,omitempty"`
 	Stay        *StayView             `json:"stay,omitempty"`
 	NextArrival *repo.NextArrivalsRow `json:"next_arrival,omitempty"`
+	Reserved    bool                  `json:"reserved"` // phòng trống nhưng đã có người đặt, xem NextArrival
+	Tonight     Night                 `json:"tonight"`  // giá niêm yết đêm nay, có tính cuối tuần và giá riêng
 }
+
+// empty là phòng không có khách và không bị khóa.
+func (r RoomView) empty() bool { return r.State == "READY" || r.State == "DIRTY" }
 
 type StayView struct {
 	repo.ActiveStaysRow
-	Overdue bool `json:"overdue"`
+	Overdue bool  `json:"overdue"`
+	Price   int64 `json:"price"` // giá khách đang trả: mỗi tháng, hoặc đêm nay
 }
 
 func (s *Service) ListRooms(ctx context.Context, actor *Actor) ([]RoomView, error) {
 	today := day.Today()
 	rooms, e1 := s.q.ListRooms(ctx)
-	stays, e2 := s.q.ActiveStays(ctx)
+	stays, e2 := s.q.ActiveStays(ctx, today)
 	blocks, e3 := s.q.ListBlocks(ctx, repo.ListBlocksParams{FromDate: today, ToDate: today.Add(1)})
 	next, e4 := s.q.NextArrivals(ctx)
 	lookups, e5 := s.q.ListLookups(ctx)
 	covers, e6 := s.q.ListCovers(ctx)
-	if err := errors.Join(e1, e2, e3, e4, e5, e6); err != nil {
+	renewals, e7 := s.q.StayingRenewals(ctx)
+	rates, e8 := s.q.ListRates(ctx, repo.ListRatesParams{FromDate: today, ToDate: today.Add(1)})
+	settings, e9 := s.q.GetSettings(ctx)
+	if err := errors.Join(e1, e2, e3, e4, e5, e6, e7, e8, e9); err != nil {
 		return nil, err
 	}
 	out := make([]RoomView, len(rooms))
 	for i, r := range rooms {
-		v := RoomView{Room: r, State: "READY"}
+		own := slices.DeleteFunc(slices.Clone(rates), func(x repo.RoomRate) bool { return x.RoomID != r.ID })
+		v := RoomView{Room: r, State: "READY", Tonight: nightPrices(r, own, settings.WeekendDays, today, today.Add(1))[0]}
 		if r.CleanStatus == "DIRTY" {
 			v.State = "DIRTY"
 		}
@@ -59,13 +70,18 @@ func (s *Service) ListRooms(ctx context.Context, actor *Actor) ([]RoomView, erro
 		}
 		for _, st := range stays {
 			if st.RoomID == r.ID {
+				price := st.NightPrice
+				if st.MonthlyPrice != nil {
+					signed := slices.DeleteFunc(slices.Clone(renewals), func(x repo.BookingRenewal) bool { return x.BookingID != st.ID })
+					price = rentAt(repo.Booking{MonthlyPrice: st.MonthlyPrice}, signed, today)
+				}
 				if !actor.Can("invoices:view") {
-					st.Debt = 0
+					st.Debt, st.NightPrice, st.MonthlyPrice, price = 0, 0, nil, 0
 				}
 				if !actor.SeesNames() {
 					st.GuestName, st.Nationality = "", ""
 				}
-				v.Stay, v.State = &StayView{st, st.CheckOut < today}, "OCCUPIED"
+				v.Stay, v.State = &StayView{st, st.CheckOut < today, price}, "OCCUPIED"
 			}
 		}
 		for _, b := range blocks {
@@ -81,6 +97,7 @@ func (s *Service) ListRooms(ctx context.Context, actor *Actor) ([]RoomView, erro
 				v.NextArrival = &n
 			}
 		}
+		v.Reserved = v.NextArrival != nil && v.empty()
 		out[i] = v
 	}
 	return out, nil

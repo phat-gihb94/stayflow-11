@@ -1349,7 +1349,7 @@ func (q *Queries) LockProduct(ctx context.Context, id int64) (Product, error) {
 }
 
 const longTermInMonth = `-- name: LongTermInMonth :many
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, b.cancelled_on, r.room_number, g.full_name AS guest_name FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, b.cancelled_on, b.external_id, r.room_number, g.full_name AS guest_name FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
 WHERE b.type = 'LONG_TERM' AND b.status = 'CHECKED_IN' AND b.check_in < $1 AND b.check_out > $2 ORDER BY r.floor, r.position
 `
 
@@ -1387,6 +1387,7 @@ type LongTermInMonthRow struct {
 	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
 	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
 	CancelledOn      *day.Day   `json:"cancelled_on"`
+	ExternalID       string     `json:"external_id"`
 	RoomNumber       string     `json:"room_number"`
 	GuestName        string     `json:"guest_name"`
 }
@@ -1429,6 +1430,7 @@ func (q *Queries) LongTermInMonth(ctx context.Context, arg LongTermInMonthParams
 			&i.AssetsCheckedAt,
 			&i.AssetsCheckedBy,
 			&i.CancelledOn,
+			&i.ExternalID,
 			&i.RoomNumber,
 			&i.GuestName,
 		); err != nil {
@@ -1510,6 +1512,21 @@ func (q *Queries) MonthlyUtilities(ctx context.Context, month day.Day) ([]Monthl
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveStayPeriod = `-- name: MoveStayPeriod :exec
+UPDATE invoices SET period_start = $1, due_date = $1, period_end = $2 WHERE id = $3
+`
+
+type MoveStayPeriodParams struct {
+	CheckIn  day.Day `json:"check_in"`
+	CheckOut day.Day `json:"check_out"`
+	ID       int64   `json:"id"`
+}
+
+func (q *Queries) MoveStayPeriod(ctx context.Context, arg MoveStayPeriodParams) error {
+	_, err := q.db.Exec(ctx, moveStayPeriod, arg.CheckIn, arg.CheckOut, arg.ID)
+	return err
 }
 
 const nightsByRoom = `-- name: NightsByRoom :many

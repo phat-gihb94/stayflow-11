@@ -10,18 +10,22 @@ Mỗi màn hình có nút **Hướng dẫn** ở góc trên. Menu **Hướng d�
 5. **Tài khoản**: mỗi người một tài khoản, chọn đúng vai trò.
 
 ## Mỗi sáng
-Mở **Tổng quan**, làm hết mục **Cần làm** từ trên xuống.
+Mở **Tổng quan**, làm hết mục **Cần làm** từ trên xuống, rồi đọc **Ghi chú chung**. Muốn nhắn cho người khác thì bấm **Thêm ghi chú**; việc xong thì bấm **Xong**. Mọi người dùng app đều đọc được, nên đừng ghi mật khẩu, mã cửa hay số giấy tờ của khách.
+
+Ở **Sơ đồ tòa nhà** và **Các phòng lúc này**, ô tím là phòng trống đã có người đặt. Số tiền trên mỗi phòng là giá khách đang trả, hoặc giá đêm nay nếu phòng trống.
 
 ## Khách hỏi từ trang giới thiệu
 Khách gửi yêu cầu thì yêu cầu nằm ở **Yêu cầu đặt phòng**, và hiện trong **Cần làm** ở Tổng quan. Gọi hoặc nhắn lại cho khách, rồi bấm tạo đặt phòng từ yêu cầu đó. Yêu cầu không thành đặt phòng tự xóa sau 90 ngày. Người quản lý cũng nhận được một thư báo (địa chỉ nhận đặt ở **Cấu hình**). Thư chỉ ghi ngày, số người và ngôn ngữ của khách; tên và số liên hệ xem trong app. Chưa có báo qua Zalo hay SMS.
 
 ## Khách theo đêm
-1. **Đặt phòng**: chọn ngày, phòng, nhập khách (quét mã QR trên căn cước nếu có), ghi tiền trả trước.
-2. Khách tới: mở đặt phòng, **Nhận phòng**, thêm đủ người ở cùng. Khách nào còn thiếu số giấy tờ, ngày sinh, giới tính (khách nước ngoài thêm ngày được tạm trú) thì app nhắc trước khi cho nhận phòng.
+1. **Đặt phòng**: chọn ngày, phòng, nhập khách (quét mã QR trên căn cước nếu có), ghi tiền trả trước. Khách từ Agoda, Booking.com, Airbnb thì chọn đúng kênh và chép mã của kênh vào ô bên cạnh; mã đã nhập rồi app sẽ báo.
+2. Khách tới: vào **Đặt phòng**, tab **Nhận phòng**, bấm **Nhận phòng** ở dòng của khách (khách tới trước ngày hẹn thì ở tab **Sắp đến**, bấm **Khách đến sớm**), thêm đủ người ở cùng. Khách nào còn thiếu số giấy tờ, ngày sinh, giới tính (khách nước ngoài thêm ngày được tạm trú) thì app nhắc trước khi cho nhận phòng.
 3. **Khai báo lưu trú**: khách nước ngoài khai ngay khi tới; khách Việt trước 23 giờ.
 4. Khách dùng nước, giặt ủi: **Thêm khoản**, hoặc bán từ **Kho**.
 5. Khách đi: **Kiểm tra tài sản**, rồi **Trả phòng**, xem quyết toán, thu tiền.
 6. Dọn xong: **Dọn phòng → Đã dọn xong**.
+
+Mã đặt phòng cho biết khách từ đâu: `AG` là Agoda, `BC` là Booking.com, `AB` là Airbnb, còn lại là `BK`. Đổi các chữ này ở **Danh mục → Khách đến từ**; mã cũ giữ nguyên.
 
 ## Khách theo tháng
 1. Khi tạo đặt phòng, chọn **Theo tháng**. Tiền cọc mặc định bằng một tháng.

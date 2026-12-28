@@ -8,12 +8,13 @@ SELECT * FROM lookups WHERE id = $1;
 SELECT * FROM lookups WHERE kind = $1 AND code = $2;
 
 -- name: CreateLookup :one
-INSERT INTO lookups (kind, code, parent_id, name_vi, name_en, unit, icon, color, position, is_active, is_public, warn_check_in, clear_on_clean, url, input, quantity)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id;
+INSERT INTO lookups (kind, code, parent_id, name_vi, name_en, unit, icon, color, position, is_active, is_public, warn_check_in, clear_on_clean, url, input, quantity, code_prefix, asks_code)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id;
 
 -- name: UpdateLookup :exec
 UPDATE lookups SET parent_id = @parent_id, name_vi = @name_vi, name_en = @name_en, unit = @unit, icon = @icon, color = @color, position = @position,
-  is_active = @is_active, is_public = @is_public, warn_check_in = @warn_check_in, clear_on_clean = @clear_on_clean, url = @url, input = @input, quantity = @quantity WHERE id = @id;
+  is_active = @is_active, is_public = @is_public, warn_check_in = @warn_check_in, clear_on_clean = @clear_on_clean, url = @url, input = @input, quantity = @quantity,
+  code_prefix = @code_prefix, asks_code = @asks_code WHERE id = @id;
 
 -- name: DeleteLookup :exec
 DELETE FROM lookups WHERE id = $1;

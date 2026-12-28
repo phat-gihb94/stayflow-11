@@ -134,7 +134,11 @@ Tách thành hai thông tin độc lập:
 - **Có khách hay không:** suy ra từ booking, không nhập tay.
 - **Dọn dẹp:** `CLEAN` hoặc `DIRTY`.
 
-Bảo trì là khoảng ngày khóa phòng, hiện trên lịch. Màu hiển thị theo thứ tự ưu tiên: Đỏ (bảo trì), Xanh dương (đang ở), Vàng (trống, chờ dọn), Xanh lá (trống, sạch).
+Bảo trì là khoảng ngày khóa phòng, hiện trên lịch. Màu hiển thị theo thứ tự ưu tiên: Đỏ (bảo trì), Xanh dương (đang ở), Tím (trống, đã có người đặt), Vàng (trống, chờ dọn), Xanh lá (trống, sạch).
+
+**Đã đặt trước** (`RoomView.Reserved`) là phòng không có khách, không bị khóa, và có đặt phòng chưa nhận. App tự suy ra. Phòng đó chưa dọn hoặc đang có tình trạng đặt tay thì hiện thêm nhãn thứ hai và đếm ở cả hai mục trong chú giải; riêng biểu đồ tròn đếm một lần.
+
+**Giá cạnh phòng:** phòng có khách là giá khách đang trả (tháng này, có tính phụ lục; hoặc đêm nay, ở quá ngày thì đêm cuối), chỉ người xem được tiền mới thấy. Phòng trống là giá niêm yết đêm nay.
 
 ### 4.7. Ví dụ bắt buộc đúng (dùng làm kiểm thử tự động)
 1. **Nhận phòng dài hạn 20/01/2027, giá 8.000.000 ₫/tháng, cọc 1 tháng.** Tháng 1 có 12 đêm, tính 50% là 4.000.000 ₫. Thu khi nhận phòng: 12.000.000 ₫, trong đó doanh thu là 4.000.000 ₫.
@@ -197,8 +201,13 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - Việc hôm nay: khách đến, khách đi, **khách chưa khai báo**, hóa đơn quá hạn, hợp đồng hết hạn trong 30 ngày, bảo trì đến hạn, giấy tờ tạm trú sắp hết hạn.
 - Lưới 11 phòng: số phòng, màu trạng thái, tên khách, loại thuê, ngày trả, biểu tượng cảnh báo.
 - Lịch timeline: 11 phòng theo ngày trong tháng, có cả khoảng bảo trì. Bấm ô trống để tạo booking.
+- **Ghi chú chung** (`shared_notes`): ai xem được Tổng quan đều đọc được; viết, sửa, đánh dấu xong, xóa cần quyền `notes:manage`. Tối đa 500 ký tự. Hiện mọi ghi chú chưa xong và 10 ghi chú xong gần nhất. Nhật ký chỉ ghi 60 ký tự đầu.
 
 ### 6.2. Booking
+- **Mã đặt phòng:** ký tự đầu theo kênh (`lookups.code_prefix`, 2 đến 4 chữ cái, mặc định `BK`) cộng số thứ tự chạy chung cho mọi kênh, như `AG00012`. Đổi ký tự đầu không đổi mã cũ. Không dùng được `MAU` vì lệnh xóa dữ liệu mẫu tìm theo chữ này.
+- **Mã trên kênh** (`bookings.external_id`): mã của Agoda, Booking.com, Airbnb. Mỗi kênh không nhập trùng, không phân biệt hoa thường; các phòng cùng đoàn dùng chung một mã; đặt phòng đã hủy thì mã nhập lại được. Chỉ người có quyền xem thông tin riêng của khách mới thấy và tìm được.
+- **Các tab:** Nhận phòng (tới hoặc quá ngày nhận), Sắp đến, Đang ở, Lịch sử (đã trả, đã hủy, không tới), Tất cả. Còn người chờ nhận phòng thì mở tab Nhận phòng trước. Tìm kiếm thì tìm trong mọi tab.
+- **Khách đến sớm:** đổi được ngày nhận khi khách chưa nhận phòng. Kiểm tra lại phòng trống, đêm giữ lại giữ giá đã thỏa thuận, đêm thêm vào tính giá niêm yết, hóa đơn đổi theo. Lịch sử thay đổi ghi loại `DATES`.
 - Tạo nhanh: chọn phòng, ngày, loại, khách cũ hoặc mới. Xem ngay giá từng đêm và sửa được.
 - **Check-in:** nhập đủ người ở, chụp giấy tờ, thu tiền, đặt mã cửa. Dài hạn thêm chỉ số điện nước và tiền cọc. Kết thúc bằng màn hình khai báo lưu trú.
 - **Check-out:** kiểm tra công nợ, nhắc đổi mã cửa, chuyển phòng sang `DIRTY`. Dài hạn thêm chỉ số cuối và quyết toán cọc. Còn nợ thì cảnh báo, vẫn cho trả phòng nếu xác nhận.
@@ -365,4 +374,5 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 - Thêm: trang Về chúng tôi, Câu hỏi thường gặp (`faqs`), Blog (`posts`), nhiều ảnh cho mỗi vị trí (`site_slides`), kênh liên lạc khách chọn khi hỏi phòng (`lookups` loại `CONTACT`).
 - Thêm: mở bản sao lưu ra Excel, SQL và ảnh (`scripts/open-backup.sh`).
 - Thêm: tờ khai thuế (`tax_profile`, `tax_forms`), ảnh đồng hồ (`meter_readings.electric_photo`, `water_photo`), cột `goods` đánh dấu dòng bán hàng hóa trên hóa đơn. Sổ S1a, S2a chuyển từ tiền thực thu sang doanh thu tính thuế.
+- Thêm: ký tự đầu của mã đặt phòng theo kênh, mã trên kênh, ghi chú chung, tình trạng Đã đặt trước, giá cạnh từng phòng, các tab đặt phòng theo việc cần làm, đổi ngày nhận khi khách đến sớm.
 - Chưa làm: hóa đơn điện tử, báo yêu cầu mới qua Zalo, tờ khai 01/CNKD và 01/BĐS, nhật ký ghi giá trị trước và sau, đồng bộ iCal (Phase 6), đưa lên VPS (Phase 5).

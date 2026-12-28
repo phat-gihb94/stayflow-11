@@ -73,6 +73,31 @@ func (q *Queries) ArriveGuests(ctx context.Context, bookingID int64) error {
 	return err
 }
 
+const bookingByExternalID = `-- name: BookingByExternalID :one
+SELECT code FROM bookings WHERE source = $1 AND external_id <> '' AND upper(external_id) = upper($2::text) AND status NOT IN ('CANCELLED','NO_SHOW')
+  AND id <> $3 AND (group_code = '' OR group_code <> $4::text) ORDER BY id LIMIT 1
+`
+
+type BookingByExternalIDParams struct {
+	Source      string `json:"source"`
+	ExternalID  string `json:"external_id"`
+	ExceptID    int64  `json:"except_id"`
+	ExceptGroup string `json:"except_group"`
+}
+
+// Cac phong cung doan dung chung mot ma. Dat phong da huy thi ma do nhap lai duoc.
+func (q *Queries) BookingByExternalID(ctx context.Context, arg BookingByExternalIDParams) (string, error) {
+	row := q.db.QueryRow(ctx, bookingByExternalID,
+		arg.Source,
+		arg.ExternalID,
+		arg.ExceptID,
+		arg.ExceptGroup,
+	)
+	var code string
+	err := row.Scan(&code)
+	return code, err
+}
+
 const calendarBookings = `-- name: CalendarBookings :many
 SELECT b.id, b.code, b.room_id, b.type, b.status, b.check_in, b.check_out, g.full_name AS guest_name
 FROM bookings b JOIN guests g ON g.id = b.primary_guest_id
@@ -165,8 +190,8 @@ func (q *Queries) CountDeclarations(ctx context.Context, arg CountDeclarationsPa
 }
 
 const createBooking = `-- name: CreateBooking :one
-INSERT INTO bookings (code, room_id, primary_guest_id, type, source, check_in, check_out, monthly_price, deposit_required, notes, group_code, stay_purpose)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by, assets_checked_at, assets_checked_by, cancelled_on
+INSERT INTO bookings (code, room_id, primary_guest_id, type, source, check_in, check_out, monthly_price, deposit_required, notes, group_code, stay_purpose, external_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by, assets_checked_at, assets_checked_by, cancelled_on, external_id
 `
 
 type CreateBookingParams struct {
@@ -182,6 +207,7 @@ type CreateBookingParams struct {
 	Notes           string  `json:"notes"`
 	GroupCode       string  `json:"group_code"`
 	StayPurpose     string  `json:"stay_purpose"`
+	ExternalID      string  `json:"external_id"`
 }
 
 func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (Booking, error) {
@@ -198,6 +224,7 @@ func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (B
 		arg.Notes,
 		arg.GroupCode,
 		arg.StayPurpose,
+		arg.ExternalID,
 	)
 	var i Booking
 	err := row.Scan(
@@ -229,6 +256,7 @@ func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (B
 		&i.AssetsCheckedAt,
 		&i.AssetsCheckedBy,
 		&i.CancelledOn,
+		&i.ExternalID,
 	)
 	return i, err
 }
@@ -313,20 +341,6 @@ func (q *Queries) DeleteFile(ctx context.Context, id string) error {
 	return err
 }
 
-const deleteNightsFrom = `-- name: DeleteNightsFrom :exec
-DELETE FROM booking_nights WHERE booking_id = $1 AND date >= $2
-`
-
-type DeleteNightsFromParams struct {
-	BookingID int64   `json:"booking_id"`
-	FromDate  day.Day `json:"from_date"`
-}
-
-func (q *Queries) DeleteNightsFrom(ctx context.Context, arg DeleteNightsFromParams) error {
-	_, err := q.db.Exec(ctx, deleteNightsFrom, arg.BookingID, arg.FromDate)
-	return err
-}
-
 const expiredGuestFiles = `-- name: ExpiredGuestFiles :many
 SELECT f.id FROM files f
 WHERE f.guest_id IS NOT NULL
@@ -358,7 +372,7 @@ func (q *Queries) ExpiredGuestFiles(ctx context.Context, cutoff day.Day) ([]stri
 }
 
 const getBooking = `-- name: GetBooking :one
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, b.cancelled_on, r.room_number, r.max_guests, g.full_name AS guest_name, g.nationality
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, b.cancelled_on, b.external_id, r.room_number, r.max_guests, g.full_name AS guest_name, g.nationality
 FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id WHERE b.id = $1
 `
 
@@ -391,6 +405,7 @@ type GetBookingRow struct {
 	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
 	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
 	CancelledOn      *day.Day   `json:"cancelled_on"`
+	ExternalID       string     `json:"external_id"`
 	RoomNumber       string     `json:"room_number"`
 	MaxGuests        int32      `json:"max_guests"`
 	GuestName        string     `json:"guest_name"`
@@ -429,6 +444,7 @@ func (q *Queries) GetBooking(ctx context.Context, id int64) (GetBookingRow, erro
 		&i.AssetsCheckedAt,
 		&i.AssetsCheckedBy,
 		&i.CancelledOn,
+		&i.ExternalID,
 		&i.RoomNumber,
 		&i.MaxGuests,
 		&i.GuestName,
@@ -592,6 +608,21 @@ func (q *Queries) InsertFile(ctx context.Context, arg InsertFileParams) error {
 	return err
 }
 
+const keepNights = `-- name: KeepNights :exec
+DELETE FROM booking_nights WHERE booking_id = $1 AND (date < $2 OR date >= $3)
+`
+
+type KeepNightsParams struct {
+	BookingID int64   `json:"booking_id"`
+	FromDate  day.Day `json:"from_date"`
+	ToDate    day.Day `json:"to_date"`
+}
+
+func (q *Queries) KeepNights(ctx context.Context, arg KeepNightsParams) error {
+	_, err := q.db.Exec(ctx, keepNights, arg.BookingID, arg.FromDate, arg.ToDate)
+	return err
+}
+
 const leaveGuests = `-- name: LeaveGuests :exec
 UPDATE booking_guests SET left_at = now() WHERE booking_id = $1 AND left_at IS NULL
 `
@@ -714,20 +745,29 @@ func (q *Queries) ListBookingGuests(ctx context.Context, bookingID int64) ([]Lis
 }
 
 const listBookings = `-- name: ListBookings :many
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, b.cancelled_on, r.room_number, g.full_name AS guest_name, g.nationality, count(*) OVER () AS total_count,
-  COALESCE((SELECT sum(i.total - i.paid) FROM invoices i WHERE i.booking_id = b.id AND i.status IN ('UNPAID','PARTIAL')), 0)::bigint AS debt
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, b.cancelled_on, b.external_id, r.room_number, r.clean_status, g.full_name AS guest_name, g.nationality, count(*) OVER () AS total_count,
+  (SELECT count(*) FROM booking_guests bg WHERE bg.booking_id = b.id) AS people,
+  COALESCE(m.billed, 0)::bigint AS billed, COALESCE(m.paid, 0)::bigint AS paid, COALESCE(m.debt, 0)::bigint AS debt
 FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
-WHERE ($1::text = '' OR b.status = $1::text) AND ($2::text = '' OR b.type = $2::text)
-  AND strpos(fold_text(concat_ws(' ', b.code, g.full_name, r.room_number)), fold_text($3::text)) > 0
-ORDER BY b.check_in DESC, b.id DESC LIMIT $5 OFFSET $4
+LEFT JOIN LATERAL (SELECT sum(i.total) FILTER (WHERE i.status <> 'VOID') AS billed, sum(i.paid) FILTER (WHERE i.status <> 'VOID') AS paid,
+  sum(i.total - i.paid) FILTER (WHERE i.status IN ('UNPAID','PARTIAL')) AS debt FROM invoices i WHERE i.booking_id = b.id) m ON true
+WHERE CASE $1::text WHEN '' THEN true WHEN 'ARRIVING' THEN b.status = 'CONFIRMED' AND b.check_in <= $2 WHEN 'UPCOMING' THEN b.status = 'CONFIRMED' AND b.check_in > $2
+    WHEN 'ENDED' THEN b.status IN ('CHECKED_OUT','CANCELLED','NO_SHOW') ELSE b.status = $1::text END
+  AND ($3::text = '' OR b.type = $3::text) AND b.check_out >= $4 AND b.check_in <= $5
+  AND strpos(fold_text(concat_ws(' ', b.code, g.full_name, r.room_number, CASE WHEN $6::bool THEN b.external_id END)), fold_text($7::text)) > 0
+ORDER BY CASE WHEN $1::text IN ('ARRIVING','UPCOMING') THEN b.check_in WHEN $1::text = 'CHECKED_IN' THEN b.check_out END, b.check_in DESC, b.id DESC LIMIT $9 OFFSET $8
 `
 
 type ListBookingsParams struct {
-	Status string `json:"status"`
-	Type   string `json:"type"`
-	Search string `json:"search"`
-	Off    int32  `json:"off"`
-	Lim    int32  `json:"lim"`
+	Status   string  `json:"status"`
+	Today    day.Day `json:"today"`
+	Type     string  `json:"type"`
+	FromDate day.Day `json:"from_date"`
+	ToDate   day.Day `json:"to_date"`
+	Private  bool    `json:"private"`
+	Search   string  `json:"search"`
+	Off      int32   `json:"off"`
+	Lim      int32   `json:"lim"`
 }
 
 type ListBookingsRow struct {
@@ -759,17 +799,27 @@ type ListBookingsRow struct {
 	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
 	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
 	CancelledOn      *day.Day   `json:"cancelled_on"`
+	ExternalID       string     `json:"external_id"`
 	RoomNumber       string     `json:"room_number"`
+	CleanStatus      string     `json:"clean_status"`
 	GuestName        string     `json:"guest_name"`
 	Nationality      string     `json:"nationality"`
 	TotalCount       int64      `json:"total_count"`
+	People           int64      `json:"people"`
+	Billed           int64      `json:"billed"`
+	Paid             int64      `json:"paid"`
 	Debt             int64      `json:"debt"`
 }
 
+// ARRIVING: toi ngay nhan ma chua nhan phong. UPCOMING: con cho toi. ENDED: da ket thuc. Con lai la dung mot trang thai.
 func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]ListBookingsRow, error) {
 	rows, err := q.db.Query(ctx, listBookings,
 		arg.Status,
+		arg.Today,
 		arg.Type,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Private,
 		arg.Search,
 		arg.Off,
 		arg.Lim,
@@ -810,10 +860,15 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]L
 			&i.AssetsCheckedAt,
 			&i.AssetsCheckedBy,
 			&i.CancelledOn,
+			&i.ExternalID,
 			&i.RoomNumber,
+			&i.CleanStatus,
 			&i.GuestName,
 			&i.Nationality,
 			&i.TotalCount,
+			&i.People,
+			&i.Billed,
+			&i.Paid,
 			&i.Debt,
 		); err != nil {
 			return nil, err
@@ -1031,7 +1086,7 @@ func (q *Queries) ListNights(ctx context.Context, bookingID int64) ([]BookingNig
 }
 
 const lockBooking = `-- name: LockBooking :one
-SELECT id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by, assets_checked_at, assets_checked_by, cancelled_on FROM bookings WHERE id = $1 FOR UPDATE
+SELECT id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by, assets_checked_at, assets_checked_by, cancelled_on, external_id FROM bookings WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockBooking(ctx context.Context, id int64) (Booking, error) {
@@ -1066,8 +1121,23 @@ func (q *Queries) LockBooking(ctx context.Context, id int64) (Booking, error) {
 		&i.AssetsCheckedAt,
 		&i.AssetsCheckedBy,
 		&i.CancelledOn,
+		&i.ExternalID,
 	)
 	return i, err
+}
+
+const lockExternalID = `-- name: LockExternalID :exec
+SELECT pg_advisory_xact_lock(hashtext(upper($1::text || '/' || $2::text)))
+`
+
+type LockExternalIDParams struct {
+	Source     string `json:"source"`
+	ExternalID string `json:"external_id"`
+}
+
+func (q *Queries) LockExternalID(ctx context.Context, arg LockExternalIDParams) error {
+	_, err := q.db.Exec(ctx, lockExternalID, arg.Source, arg.ExternalID)
+	return err
 }
 
 const markDeclared = `-- name: MarkDeclared :one
@@ -1327,16 +1397,17 @@ func (q *Queries) SearchGuests(ctx context.Context, arg SearchGuestsParams) ([]S
 }
 
 const setBookingDates = `-- name: SetBookingDates :exec
-UPDATE bookings SET check_out = $2, version = version + 1, updated_at = now() WHERE id = $1
+UPDATE bookings SET check_in = $1, check_out = $2, version = version + 1, updated_at = now() WHERE id = $3
 `
 
 type SetBookingDatesParams struct {
-	ID       int64   `json:"id"`
+	CheckIn  day.Day `json:"check_in"`
 	CheckOut day.Day `json:"check_out"`
+	ID       int64   `json:"id"`
 }
 
 func (q *Queries) SetBookingDates(ctx context.Context, arg SetBookingDatesParams) error {
-	_, err := q.db.Exec(ctx, setBookingDates, arg.ID, arg.CheckOut)
+	_, err := q.db.Exec(ctx, setBookingDates, arg.CheckIn, arg.CheckOut, arg.ID)
 	return err
 }
 
@@ -1369,6 +1440,21 @@ type SetBookingStatusParams struct {
 
 func (q *Queries) SetBookingStatus(ctx context.Context, arg SetBookingStatusParams) error {
 	_, err := q.db.Exec(ctx, setBookingStatus, arg.Status, arg.ID)
+	return err
+}
+
+const setExternalID = `-- name: SetExternalID :exec
+UPDATE bookings SET external_id = $1, version = version + 1, updated_at = now() WHERE id = $2 OR (group_code <> '' AND group_code = $3::text)
+`
+
+type SetExternalIDParams struct {
+	ExternalID string `json:"external_id"`
+	ID         int64  `json:"id"`
+	GroupCode  string `json:"group_code"`
+}
+
+func (q *Queries) SetExternalID(ctx context.Context, arg SetExternalIDParams) error {
+	_, err := q.db.Exec(ctx, setExternalID, arg.ExternalID, arg.ID, arg.GroupCode)
 	return err
 }
 

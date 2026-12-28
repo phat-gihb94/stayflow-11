@@ -1,7 +1,9 @@
 package service
 
 import (
+	"cmp"
 	"context"
+	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
@@ -32,6 +34,8 @@ type LookupInput struct {
 	IsPublic     bool   `json:"is_public"`
 	WarnCheckIn  bool   `json:"warn_check_in"`
 	ClearOnClean bool   `json:"clear_on_clean"`
+	CodePrefix   string `json:"code_prefix" binding:"max=10"` // chỉ dùng cho kênh đặt phòng
+	AsksCode     bool   `json:"asks_code"`
 }
 
 func (s *Service) SaveLookup(ctx context.Context, actor *Actor, id int64, in LookupInput) error {
@@ -46,6 +50,11 @@ func (s *Service) SaveLookup(ctx context.Context, actor *Actor, id int64, in Loo
 		}
 		if in.Kind != "ASSET" || in.Quantity == 0 {
 			in.Quantity = 1
+		}
+		if in.Kind != "SOURCE" {
+			in.CodePrefix, in.AsksCode = "", false
+		} else if err := checkPrefix(&in.CodePrefix); err != nil {
+			return Log{}, err
 		}
 		if in.Kind != "CONTACT" {
 			in.Input = ""
@@ -66,7 +75,8 @@ func (s *Service) SaveLookup(ctx context.Context, actor *Actor, id int64, in Loo
 		}
 		if id == 0 {
 			id, err = q.CreateLookup(ctx, repo.CreateLookupParams{Kind: in.Kind, Code: strings.ToUpper(uuid.NewString()[:8]), ParentID: in.ParentID, NameVi: in.NameVi, NameEn: in.NameEn,
-				Unit: in.Unit, Icon: in.Icon, Color: in.Color, Position: in.Position, IsActive: in.IsActive, IsPublic: in.IsPublic, WarnCheckIn: in.WarnCheckIn, ClearOnClean: in.ClearOnClean, Url: in.URL, Input: in.Input, Quantity: in.Quantity})
+				Unit: in.Unit, Icon: in.Icon, Color: in.Color, Position: in.Position, IsActive: in.IsActive, IsPublic: in.IsPublic, WarnCheckIn: in.WarnCheckIn, ClearOnClean: in.ClearOnClean, Url: in.URL, Input: in.Input, Quantity: in.Quantity,
+				CodePrefix: in.CodePrefix, AsksCode: in.AsksCode})
 			return Log{Action: "CREATE", Entity: "lookups", EntityID: id, Summary: "Thêm vào danh mục: " + in.NameVi}, err
 		}
 		old, err := q.GetLookup(ctx, id)
@@ -85,8 +95,25 @@ func (s *Service) SaveLookup(ctx context.Context, actor *Actor, id int64, in Loo
 			}
 		}
 		return Log{Action: "UPDATE", Entity: "lookups", EntityID: id, Summary: "Sửa danh mục: " + in.NameVi}, q.UpdateLookup(ctx, repo.UpdateLookupParams{ID: id, ParentID: in.ParentID,
-			NameVi: in.NameVi, NameEn: in.NameEn, Unit: in.Unit, Icon: in.Icon, Color: in.Color, Position: in.Position, IsActive: in.IsActive, IsPublic: in.IsPublic, WarnCheckIn: in.WarnCheckIn, ClearOnClean: in.ClearOnClean, Url: in.URL, Input: in.Input, Quantity: in.Quantity})
+			NameVi: in.NameVi, NameEn: in.NameEn, Unit: in.Unit, Icon: in.Icon, Color: in.Color, Position: in.Position, IsActive: in.IsActive, IsPublic: in.IsPublic, WarnCheckIn: in.WarnCheckIn, ClearOnClean: in.ClearOnClean, Url: in.URL, Input: in.Input, Quantity: in.Quantity,
+			CodePrefix: in.CodePrefix, AsksCode: in.AsksCode})
 	})
+}
+
+// defaultPrefix dùng khi kênh chưa đặt ký tự đầu riêng.
+const defaultPrefix = "BK"
+
+var codePrefix = regexp.MustCompile("^[A-Z]{2,4}$")
+
+func checkPrefix(p *string) error {
+	*p = cmp.Or(strings.ToUpper(strings.TrimSpace(*p)), defaultPrefix)
+	if !codePrefix.MatchString(*p) {
+		return apperr.Field("code_prefix", "Từ 2 đến 4 chữ cái không dấu.")
+	}
+	if *p == "MAU" { // lệnh xóa dữ liệu mẫu tìm theo chữ này
+		return apperr.Field("code_prefix", "MAU dành cho dữ liệu mẫu. Hãy chọn chữ khác.")
+	}
+	return nil
 }
 
 func (s *Service) DeleteLookup(ctx context.Context, actor *Actor, id int64) error {

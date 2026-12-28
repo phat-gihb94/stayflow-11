@@ -9,8 +9,10 @@ export interface Room {
   id: number; room_number: string; floor: number; position: number; room_type: string; area_m2: number; max_guests: number;
   daily_price: number; weekend_price: number; monthly_price: number; clean_status: string; notes: string; version: number;
   state: "READY" | "OCCUPIED" | "DIRTY" | "MAINTENANCE"; block_reason?: string; block_id?: number; block_end?: string;
-  stay?: { id: number; code: string; type: string; check_in: string; check_out: string; guest_name: string; debt: number; overdue: boolean };
-  next_arrival?: { id: number; check_in: string; check_out: string; guest_name: string };
+  stay?: { id: number; code: string; type: string; check_in: string; check_out: string; guest_name: string; debt: number; overdue: boolean; /** Giá đang trả: mỗi tháng, hoặc đêm nay. 0 khi không có quyền xem tiền. */ price: number };
+  /** Trống nhưng đã có người đặt, xem next_arrival. */
+  reserved: boolean; tonight: { price: number; label?: string };
+  next_arrival?: { id: number; code: string; type: string; check_in: string; check_out: string; guest_name: string };
   status?: Lookup; status_note: string; status_at: string | null; cover?: string; is_public: boolean;
   description_vi: string; description_en: string; seo_title_vi: string; seo_title_en: string; seo_description_vi: string; seo_description_en: string;
 }
@@ -23,7 +25,12 @@ export interface Booking {
   id: number; code: string; room_id: number; room_number: string; max_guests: number; guest_name: string; primary_guest_id: number; nationality: string;
   type: "SHORT_TERM" | "LONG_TERM"; source: string; check_in: string; check_out: string; actual_check_in_at: string | null; actual_check_out_at: string | null; thanked_at: string | null;
   monthly_price: number | null; deposit_required: number; status: string; group_code: string; stay_purpose: string; notes: string; debt: number; created_at: string;
+  /** Mã trên Agoda, Booking.com... Rỗng khi không có quyền xem thông tin riêng của khách. */
+  external_id: string; version: number;
 }
+export interface BookingRow extends Booking { clean_status: string; people: number; billed: number; paid: number }
+export interface SharedNote { id: number; content: string; created_by_name: string; created_at: string; done_by_name: string; done_at: string | null; version: number }
+export interface NoteBoard { open: SharedNote[]; done: SharedNote[] }
 export interface BookingDetail extends Booking {
   guests: { id: number; guest_id: number; full_name: string; nationality: string; arrived_at: string | null; declared_at: string | null }[];
   nights: { date: string; price: number }[];
@@ -182,6 +189,8 @@ export type LookupKind = "ASSET" | "CONTACT" | "ROOM_STATUS" | "ROOM_TYPE" | "SP
 export interface Lookup {
   id: number; kind: LookupKind; code: string; parent_id: number | null; name_vi: string; name_en: string; unit: string; icon: string; url: string;
   color: "" | "green" | "blue" | "amber" | "red" | "violet" | "teal" | "gray"; position: number; quantity: number; is_active: boolean; is_public: boolean; is_system: boolean; warn_check_in: boolean; clear_on_clean: boolean; input: ContactInput;
+  /** Chỉ dùng cho kênh đặt phòng: ký tự đầu của mã, và có hỏi mã trên kênh hay không. */
+  code_prefix: string; asks_code: boolean;
 }
 export interface RoomPhoto { id: string; small_id: string; room_id: number; tag_id: number | null; caption_vi: string; caption_en: string; width: number; height: number; position: number }
 export interface RoomDetail extends Room {

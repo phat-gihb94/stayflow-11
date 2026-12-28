@@ -68,9 +68,9 @@ function NewBooking({ request }: { request?: BookingRequest }) {
     if (mode === "old" && !picked) { setErrors({ guest: "Hãy chọn khách." }); return; }
     setBusy(true);
     try {
-      const { prepaid, prepaid_method, ...rest } = v;
+      const { prepaid, prepaid_method, external_id, ...rest } = v;
       const ids = await api.post<number[]>("/bookings", {
-        stay_purpose: purpose, ...clean(rest), room_ids: rooms, confirm: warning !== "", ...(mode === "old" ? { guest_id: picked!.id } : { guest: guestBody(guest) }),
+        stay_purpose: purpose, ...clean(rest), ...(channel?.asks_code && { external_id }), room_ids: rooms, confirm: warning !== "", ...(mode === "old" ? { guest_id: picked!.id } : { guest: guestBody(guest) }),
         ...(!long && { night_prices: prices }), ...(prepaid && !long && rooms.length === 1 && { prepaid: { amount: prepaid, method: prepaid_method } }),
         ...(long && { fees: feesBody(fees) }),
       });
@@ -92,9 +92,11 @@ function NewBooking({ request }: { request?: BookingRequest }) {
     }
   }
 
+  const channel = catalog.of("SOURCE").find((l) => l.code === v.source);
   const time: Field[] = [
     { name: "check_in", label: "Ngày nhận", type: "date", required: true, half: true }, { name: "check_out", label: "Ngày trả", type: "date", required: true, half: true, min: addDays(v.check_in || today(), 1), hint: valid ? (long ? undefined : `${nights} đêm`) : "Phải sau ngày nhận." },
     { name: "source", label: "Khách đến từ", type: "select", options: catalog.sources(), half: true }, { name: "stay_purpose", label: "Lý do lưu trú", type: "select", options: catalog.purposes(), half: true, hint: "Dùng khi khai báo lưu trú." },
+    ...(channel?.asks_code ? [{ name: "external_id", label: `Mã đặt phòng trên ${channel.name_vi}`, half: true, hint: "Chép từ thông báo của kênh, để đối chiếu khi khách tới." }] : []),
   ];
   const total = quotes.data?.reduce((a, q) => a + (q.nights ? q.nights.reduce((n, x) => n + (prices[x.date] ?? x.price), 0) : 0), 0) ?? 0;
 

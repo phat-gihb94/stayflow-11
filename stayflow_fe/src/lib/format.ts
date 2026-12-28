@@ -39,6 +39,8 @@ export const dateTime = (d?: string | null) =>
 const number = new Intl.NumberFormat("vi-VN");
 export const num = (n: number) => number.format(n);
 export const money = (n: number) => `${number.format(n)} ₫`;
+/** Viết gọn mà không làm tròn, cho giá phòng: 650k, 1,25 tr. */
+export const priceText = (n: number) => (n >= 1e6 ? `${number.format(n / 1e6)} tr` : n >= 1e3 ? `${number.format(n / 1e3)}k` : number.format(n));
 export function shortMoney(n: number) {
   const a = Math.abs(n);
   if (a >= 1e9) return `${number.format(Math.round(n / 1e7) / 100)} tỷ`;

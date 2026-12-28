@@ -58,11 +58,11 @@
 
 | Việc | Hiện trạng bản này | Tham khảo |
 |---|---|---|
-| Ký tự đầu của mã đặt phòng theo nguồn khách; lưu mã của Agoda, Booking | Mã cố định `BK00001` | `src/server/bookings.ts` |
-| Ghi chú chung ở Tổng quan | Chưa có | `src/server/notes.ts` |
-| Sơ đồ nhà: giá phòng, phòng đã có người đặt đổi màu | Đối chiếu trên màn hình rồi mới sửa | `src/server/overview.ts` |
-| Tab Nhận phòng, Sắp đến, Đang ở, Lịch sử | Đối chiếu trên màn hình rồi mới sửa | trang `dat-phong` |
-| Cỡ chữ và bố cục cho laptop 14 inch | Kiểm tra ở 1366x768 | |
+| Ký tự đầu của mã đặt phòng theo nguồn khách; lưu mã của Agoda, Booking | **Xong 28/12/2026.** Mã ngắn kèm số chạy chung, như `AG00012`. Chữ đầu sửa ở Danh mục | `src/server/bookings.ts` |
+| Ghi chú chung ở Tổng quan | **Xong 28/12/2026.** | `src/server/notes.ts` |
+| Sơ đồ nhà: giá phòng, phòng đã có người đặt đổi màu | **Xong 28/12/2026.** Cả tòa nhà vừa màn hình laptop | `src/server/overview.ts` |
+| Tab Nhận phòng, Sắp đến, Đang ở, Lịch sử | **Xong 28/12/2026.** Thêm nút Khách đến sớm để đổi ngày nhận | trang `dat-phong` |
+| Cỡ chữ và bố cục cho laptop 14 inch | **Xong 28/12/2026.** Đã xem 38 màn hình ở 1366x768, không màn nào phải kéo ngang | |
 
 ## Đợt 6. Chuyển sang dùng thật
 

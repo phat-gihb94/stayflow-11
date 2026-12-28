@@ -6,13 +6,13 @@ const make = <K extends string>(g: Record<K, Guide>) => g;
 export const guides = make({
   dashboard: {
     title: "Tổng quan", intro: "Nhìn nhanh tình hình trong ngày: phòng nào có khách, ai sắp tới, tiền còn phải thu và những việc cần làm.",
-    steps: ["Xem mục Cần làm trước: đó là các việc dễ quên như khai báo lưu trú, khách ở quá ngày, hóa đơn quá hạn, hợp đồng sắp hết hạn.", "Bấm vào một dòng để mở đúng màn xử lý việc đó.", "Bấm Phân tích để xem chỉ số theo khoảng ngày: chọn nhanh Tháng này, Quý trước hoặc tự chọn hai ngày. Mỗi chỉ số có so sánh với kỳ liền trước.", "Bấm Lịch sử thu chi để xem từng khoản tiền vào, tiền ra trong khoảng ngày đó. Nút Xuất Excel lấy đủ cả hai phần.", "Bấm Xuất Excel ở Hôm nay để tải file tổng: trang đầu là dashboard có biểu đồ, các trang sau là số liệu từng phần."],
+    steps: ["Xem mục Cần làm trước: đó là các việc dễ quên như khai báo lưu trú, khách ở quá ngày, hóa đơn quá hạn, hợp đồng sắp hết hạn.", "Bấm vào một dòng để mở đúng màn xử lý việc đó.", "Ghi chú chung là chỗ nhắn cho cả nhà: bấm Thêm ghi chú để viết, làm xong thì bấm Xong. Mọi người dùng app đều đọc được, nên đừng ghi mật khẩu hay số giấy tờ của khách.", "Mỗi ô ở Các phòng lúc này có giá: phòng có khách là giá khách đang trả, phòng trống là giá đêm nay. Ô tím là phòng trống đã có người đặt, kèm ngày khách đến.", "Bấm Phân tích để xem chỉ số theo khoảng ngày: chọn nhanh Tháng này, Quý trước hoặc tự chọn hai ngày. Mỗi chỉ số có so sánh với kỳ liền trước.", "Bấm Lịch sử thu chi để xem từng khoản tiền vào, tiền ra trong khoảng ngày đó. Nút Xuất Excel lấy đủ cả hai phần.", "Bấm Xuất Excel ở Hôm nay để tải file tổng: trang đầu là dashboard có biểu đồ, các trang sau là số liệu từng phần."],
     notes: ["Biểu đồ 30 ngày tới chỉ đếm phòng đã có người đặt. Phần trống phía trên là phòng còn bán được.", "Doanh thu tính theo tiền đã thu, theo ngày thu. Tiền cọc dài hạn chưa phải doanh thu.", "Giá trung bình một đêm chỉ tính khách theo đêm. Thu trên mỗi đêm có thể bán chia cả cho đêm trống, nên cho biết giá và công suất cùng lúc.", "Đặt phòng mới tính theo ngày tạo, còn công suất tính theo đêm khách ở, nên hai số không khớp nhau là bình thường.", "Sắp đến và sắp đi: khách theo đêm xem trước 7 ngày, khách theo tháng sắp hết hợp đồng xem trước 30 ngày.", "Khối nào bạn không có quyền xem sẽ không hiện."],
   },
   building: {
-    title: "Sơ đồ tòa nhà", intro: "Mỗi ô cửa sổ là một phòng. Màu và chữ cho biết trạng thái; cửa sổ sáng đèn là đang có khách.",
+    title: "Sơ đồ tòa nhà", intro: "Mỗi ô cửa sổ là một phòng. Màu và chữ cho biết trạng thái; cửa sổ sáng đèn là đang có khách. Góc phải mỗi ô là giá: khách đang trả bao nhiêu, hoặc giá đêm nay nếu phòng trống.",
     steps: ["Bấm vào phòng để mở chi tiết và các nút thao tác. Cột bên cạnh liệt kê phòng cần để ý hôm nay.", "Phòng trống: bấm Đặt phòng này. Phòng có khách: bấm Mở đặt phòng để thu tiền, gia hạn hoặc trả phòng.", "Phòng chờ dọn: bấm Bắt đầu dọn để người khác biết, dọn xong thì bấm Đã dọn xong.", "Bấm Đổi tình trạng để ghi việc khác như chờ kiểm tra, hỏng nhẹ vẫn cho thuê.", "Bấm Xem ảnh, thông số, tiện ích để mở trang chi tiết của phòng.", "Cần sửa chữa, sơn lại hoặc phun thuốc thì bấm Khóa để bảo trì, chọn khoảng ngày và ghi lý do."],
-    notes: ["Trạng thái Có khách lấy từ đặt phòng, không sửa tay được.", "Đổi tình trạng chỉ để nhắc nhau, không chặn đặt phòng. Muốn chặn thì bấm Khóa để bảo trì.", "Tên, màu và danh sách tình trạng sửa ở Danh mục.", "Mã cửa chỉ hiện khi bấm Xem mã cửa và bạn có quyền."],
+    notes: ["Có khách và Đã đặt trước lấy từ đặt phòng, không sửa tay được. Phòng đã đặt trước mà chưa dọn thì đếm ở cả hai mục trong chú giải.", "Đổi tình trạng chỉ để nhắc nhau, không chặn đặt phòng. Muốn chặn thì bấm Khóa để bảo trì.", "Tên, màu và danh sách tình trạng sửa ở Danh mục.", "Mã cửa chỉ hiện khi bấm Xem mã cửa và bạn có quyền."],
   },
   calendar: {
     title: "Lịch phòng", intro: "Mỗi hàng là một phòng, mỗi cột là một đêm. Thanh màu là khoảng khách ở.",
@@ -20,13 +20,13 @@ export const guides = make({
     notes: ["Khách trả phòng ngày nào thì khách mới nhận được ngay trong ngày đó.", "Dấu chấm vàng là ngày có giá riêng."],
   },
   bookings: {
-    title: "Đặt phòng", intro: "Danh sách mọi đặt phòng, từ lúc chờ nhận tới khi trả phòng.",
-    steps: ["Bấm Đặt phòng để tạo mới.", "Tìm theo tên khách, mã đặt phòng hoặc số phòng.", "Lọc theo trạng thái để xem ai đang ở, ai sắp tới.", "Bấm vào một dòng để xem chi tiết và thao tác."],
-    notes: ["Hệ thống tự chặn hai khách trùng phòng trùng ngày, kể cả khi hai người bấm lưu cùng lúc."],
+    title: "Đặt phòng", intro: "Chia theo việc cần làm: ai tới hôm nay, ai sắp đến, ai đang ở, ai đã xong.",
+    steps: ["Nhận phòng: khách hẹn hôm nay hoặc đã trễ hẹn. Bấm Nhận phòng ở cuối dòng để mở luôn phiếu nhận phòng, ghi số điện nước và tiền cọc.", "Sắp đến: khách hẹn những ngày sau. Khách tới trước hẹn thì bấm Khách đến sớm, app dời ngày nhận về hôm nay nếu phòng còn trống.", "Đang ở: ai sắp trả phòng đứng trước. Bấm Trả phòng để kiểm tra phòng và quyết toán.", "Lịch sử: đã trả phòng, đã hủy, không tới. Chọn được khoảng ngày.", "Ô tìm kiếm tìm trong mọi danh sách: tên khách, số phòng, mã đặt phòng, mã trên Agoda hoặc Booking.com.", "Bấm vào một dòng để xem chi tiết và thao tác."],
+    notes: ["Hệ thống tự chặn hai khách trùng phòng trùng ngày, kể cả khi hai người bấm lưu cùng lúc.", "Ký tự đầu của mã cho biết khách từ đâu, như AG là Agoda. Sửa ở Danh mục, mục Khách đến từ."],
   },
   newBooking: {
     title: "Tạo đặt phòng", intro: "Đặt một phòng, hoặc nhiều phòng cùng lúc cho một đoàn.",
-    steps: ["Chọn Theo đêm hoặc Theo tháng, rồi chọn ngày nhận và ngày trả.", "Chọn phòng. Chọn từ hai phòng trở lên là đặt theo đoàn, các phòng có chung mã đoàn.", "Chọn khách cũ hoặc nhập khách mới. Khách mới cần họ tên và số điện thoại hoặc email. Tải ảnh căn cước hoặc hộ chiếu ngay tại đây; căn cước rõ mã QR, hộ chiếu rõ hai dòng mã ở cuối trang thì các ô tự điền.", "Kiểm tra tiền. Bấm vào giá từng đêm để sửa nếu đã thỏa thuận giá khác.", "Bấm Lưu đặt phòng."],
+    steps: ["Chọn Theo đêm hoặc Theo tháng, rồi chọn ngày nhận và ngày trả.", "Khách từ Agoda, Booking.com, Airbnb: chọn đúng kênh rồi chép mã đặt phòng của kênh vào ô bên cạnh. Mã đã nhập rồi thì app báo, để không tạo hai lần.", "Chọn phòng. Chọn từ hai phòng trở lên là đặt theo đoàn, các phòng có chung mã đoàn.", "Chọn khách cũ hoặc nhập khách mới. Khách mới cần họ tên và số điện thoại hoặc email. Tải ảnh căn cước hoặc hộ chiếu ngay tại đây; căn cước rõ mã QR, hộ chiếu rõ hai dòng mã ở cuối trang thì các ô tự điền.", "Kiểm tra tiền. Bấm vào giá từng đêm để sửa nếu đã thỏa thuận giá khác.", "Bấm Lưu đặt phòng."],
     notes: ["Giá lấy theo thứ tự: giá sửa tay, giá riêng của ngày lễ, giá cuối tuần, giá ngày thường.", "Tháng lẻ của khách dài hạn tính theo số đêm: tới 7 đêm 25%, tới 14 đêm 50%, tới 21 đêm 75%, trên nữa 100%. Có thể đổi trong Cấu hình."],
   },
   requests: {
@@ -158,7 +158,7 @@ export const guides = make({
   catalog: {
     title: "Danh mục", intro: "Các danh sách dùng trong app: tình trạng phòng, tiện ích, thông số, kênh đặt, kênh liên lạc, loại chi, tài sản gợi ý. Sửa ở đây thì mọi màn hình đổi theo.",
     steps: ["Chọn danh sách bên trái (trên điện thoại chọn ở ô trên cùng).", "Bấm Thêm mục để thêm, Sửa để đổi tên, màu hoặc hình.", "Bấm mũi tên để đổi thứ tự hiện ra.", "Không dùng nữa thì bấm Tắt: không chọn mới được, dữ liệu cũ vẫn hiện đúng tên."],
-    notes: ["Mục có nhãn App cần thì chỉ đổi được tên và màu.", "Mục đang được dùng thì không xóa được, hãy tắt.", "Link Booking.com, Airbnb, Facebook, Zalo gắn ở hai danh sách cuối."],
+    notes: ["Khách đến từ: mỗi kênh có ký tự đầu riêng cho mã đặt phòng, như AG là Agoda. Đổi ở đây chỉ áp dụng cho đặt phòng mới, mã cũ giữ nguyên.", "Mục có nhãn App cần thì sửa được nhưng không tắt hay xóa được.", "Mục đang được dùng thì không xóa được, hãy tắt.", "Link Booking.com, Airbnb, Facebook, Zalo gắn ở hai danh sách cuối."],
   },
   contractSettings: {
     title: "Hợp đồng và phiếu", intro: "Thông tin và câu chữ in sẵn trên hợp đồng, phụ lục và phiếu xác nhận đặt phòng.",

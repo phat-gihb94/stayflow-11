@@ -5,6 +5,7 @@ import { Dropdown } from "@/components/pickers";
 import { clean, type Field, type Values } from "@/components/fields";
 import { useAuth } from "@/contexts/AuthContext";
 import { useForm } from "@/contexts/FormContext";
+import { useCatalog } from "@/features/catalog";
 import { FeeRows, feesBody, servicesOf } from "@/features/fees";
 import { guestBody, guestFields, newGuest } from "@/features/guest-form";
 import { uploadIdPhotos } from "@/features/id-photos";
@@ -28,6 +29,7 @@ export async function setDoorCode(roomId: number, code: unknown) {
 }
 
 export function useBookingForms(b: BookingDetail) {
+  const { source } = useCatalog();
   const open = useForm();
   const client = useQueryClient();
   const { can } = useAuth();
@@ -36,13 +38,14 @@ export function useBookingForms(b: BookingDetail) {
   const long = b.type === "LONG_TERM";
   const last = b.readings.at(-1);
   const held = b.money?.deposit_held ?? 0;
-  return {
-    checkIn: () => open({
+  const checkIn = () => open({
       title: "Nhận phòng", description: long ? "Ghi số điện nước đang hiện trên đồng hồ. Phiếu tiền tháng đầu được lập ngay." : `Xác nhận ${b.guest_name} đã nhận phòng ${b.room_number}. Nhớ kiểm tra giấy tờ của tất cả khách.`, action: "Nhận phòng", done: "Đã nhận phòng. Nhớ khai báo lưu trú cho khách.",
       initial: { deposit: Math.max(b.deposit_required - held, 0) || "", deposit_method: "TRANSFER" },
       fields: [...(long ? [...meter("Đọc trên đồng hồ của phòng"), { name: "deposit", label: "Tiền cọc nhận hôm nay", type: "money", half: true, hint: held ? `Đã nhận trước ${money(held)}` : undefined }, { name: "deposit_method", label: "Cách trả", type: "select", options: options(method, "DEPOSIT", "OTA"), half: true }, ...(can("invoices:create") ? [{ name: "photos", label: "Ảnh đồng hồ", type: "custom", render: (v: Values, set: (patch: Values) => void) => <MeterPhotoPair value={v.photos} onChange={(photos) => set({ photos })} /> }] : [])] as Field[] : []), ...(can("rooms:door-code") ? [{ name: "door_code", label: "Mã cửa mới", hint: "Đặt mã riêng cho khách này. Để trống nếu giữ mã cũ." }] : [])],
       submit: async (v, confirm) => { const r = await api.post(`${url}/check-in`, { confirm, ...(long && { electric: v.electric, water: v.water, ...(v.deposit && { deposit: { amount: v.deposit, method: v.deposit_method } }) }) }); if (Object.values(v.photos ?? {}).some(Boolean)) { const now = await api.get<BookingDetail>(url).catch(() => null); await uploadMeterPhotos(now?.readings.filter((x) => x.kind === "MOVE_IN").at(-1)?.id, v.photos, `Phòng ${b.room_number}`); } await setDoorCode(b.room_id, v.door_code); return r; },
-    }),
+    });
+  return {
+    checkIn,
     charge: async () => {
       const get = <T,>(url: string) => client.fetchQuery({ queryKey: [url, undefined], queryFn: () => api.get<T[]>(url) }).catch((): T[] => []);
       const services = servicesOf(await get<ExtraService>("/services"), "USE", b.room_id);
@@ -57,7 +60,20 @@ export function useBookingForms(b: BookingDetail) {
         submit: (v) => (own(v) ? api.post(`${url}/charges`, { type: v.type, description: v.description, quantity: v.quantity, unit_price: v.unit_price }) : api.post(`/products/${String(v.pick).slice(1)}/stock`, { type: "SALE", quantity: v.quantity, booking_id: b.id })),
       });
     },
-    dates: () => open({
+    /** Khách tới trước ngày hẹn: dời ngày nhận về hôm nay rồi mở luôn phiếu nhận phòng. */
+    early: () => open({
+      title: "Khách đến sớm", description: `Đang hẹn nhận ngày ${date(b.check_in)}. Ngày nhận chuyển thành hôm nay, ${long ? "tiền tháng đầu tính lại theo ngày mới" : "các đêm thêm vào tính theo giá niêm yết"}. Giữ nguyên ngày trả nếu khách ở lâu hơn.`, action: "Chuyển sang hôm nay", done: "Đã đổi ngày nhận thành hôm nay.",
+      initial: { check_out: b.check_out }, fields: [{ name: "check_out", label: "Ngày trả", type: "date", required: true, min: addDays(today(), 1) }],
+      submit: (v, confirm) => api.post(`${url}/dates`, { ...v, check_in: today(), confirm }), onDone: () => { if (can("bookings:check-in-out")) checkIn(); },
+    }),
+    externalId: () => open({
+      title: `Mã trên ${source[b.source]}`, description: b.group_code ? "Cả đoàn dùng chung mã này." : undefined, done: "Đã lưu mã.", initial: { external_id: b.external_id },
+      fields: [{ name: "external_id", label: "Mã đặt phòng trên kênh" }], submit: (v) => api.put(`${url}/external-id`, { external_id: v.external_id, version: b.version }),
+    }),
+    dates: () => b.status === "CONFIRMED" ? open({
+      title: "Đổi ngày nhận, ngày trả", description: "Đêm nào giữ lại thì giữ giá cũ, đêm thêm vào tính theo giá niêm yết.", done: "Đã đổi ngày.", initial: { check_in: b.check_in, check_out: b.check_out },
+      fields: [{ name: "check_in", label: "Ngày nhận", type: "date", required: true, half: true }, { name: "check_out", label: "Ngày trả", type: "date", required: true, half: true }, { name: "notes", label: "Ghi chú" }], submit: (v, confirm) => api.post(`${url}/dates`, { ...v, confirm }),
+    }) : open({
       title: "Đổi ngày trả phòng", description: `Đang hẹn trả ${date(b.check_out)}. Chọn ngày sau để gia hạn, ngày trước để trả sớm.`, done: "Đã đổi ngày trả.",
       initial: { check_out: addDays(b.check_out, 1) }, fields: [{ name: "check_out", label: "Ngày trả mới", type: "date", required: true, min: addDays(b.check_in, 1) }, { name: "notes", label: "Ghi chú" }], submit: (v, confirm) => api.post(`${url}/dates`, { ...v, confirm }),
     }),

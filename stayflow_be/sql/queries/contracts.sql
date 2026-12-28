@@ -13,6 +13,9 @@ SELECT * FROM booking_renewals WHERE booking_id = $1 ORDER BY number DESC;
 -- name: GetRenewal :one
 SELECT * FROM booking_renewals WHERE id = $1;
 
+-- name: StayingRenewals :many
+SELECT r.* FROM booking_renewals r JOIN bookings b ON b.id = r.booking_id WHERE b.status = 'CHECKED_IN' ORDER BY r.booking_id, r.number DESC;
+
 -- name: InsertRenewal :one
 INSERT INTO booking_renewals (booking_id, number, sign_date, room_number, old_check_out, new_check_out, old_price, new_price, price_from, old_deposit, new_deposit, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id;

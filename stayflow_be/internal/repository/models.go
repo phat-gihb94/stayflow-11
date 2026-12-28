@@ -61,6 +61,7 @@ type Booking struct {
 	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
 	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
 	CancelledOn      *day.Day   `json:"cancelled_on"`
+	ExternalID       string     `json:"external_id"`
 }
 
 type BookingAsset struct {
@@ -403,6 +404,8 @@ type Lookup struct {
 	ClearOnClean bool   `json:"clear_on_clean"`
 	Input        string `json:"input"`
 	Quantity     int32  `json:"quantity"`
+	CodePrefix   string `json:"code_prefix"`
+	AsksCode     bool   `json:"asks_code"`
 }
 
 type LostItem struct {
@@ -676,6 +679,16 @@ type Setting struct {
 	Version                int32     `json:"version"`
 	UpdatedAt              time.Time `json:"updated_at"`
 	RequestEmails          string    `json:"request_emails"`
+}
+
+type SharedNote struct {
+	ID        int64      `json:"id"`
+	Content   string     `json:"content"`
+	CreatedBy int64      `json:"created_by"`
+	CreatedAt time.Time  `json:"created_at"`
+	DoneBy    *int64     `json:"done_by"`
+	DoneAt    *time.Time `json:"done_at"`
+	Version   int32      `json:"version"`
 }
 
 type SiteContent struct {

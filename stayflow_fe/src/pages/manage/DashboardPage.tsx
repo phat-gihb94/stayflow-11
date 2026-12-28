@@ -14,7 +14,8 @@ import { useFilters } from "@/hooks/useFilters";
 import { Badge, Empty, IconChip, Loaded, Page, Panel } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCatalog } from "@/features/catalog";
+import { roomPrice, useCatalog } from "@/features/catalog";
+import { SharedNotes } from "@/features/shared-notes";
 import { useApi } from "@/features/useApi";
 import { date, nightsBetween, num, shortDate, shortMoney } from "@/lib/format";
 import { assetWork, type Tone } from "@/lib/labels";
@@ -78,6 +79,7 @@ function Today() {
         const now = d.report?.months.at(-1);
         const before = d.report?.months.at(-2);
         const monthly = d.rooms.filter((r) => r.state === "OCCUPIED" && r.stay?.type === "LONG_TERM").length;
+        const free = (state: string) => d.rooms.filter((r) => r.state === state && !r.reserved).length;
         const jobs = todos(d);
         const soon = d.upcoming.filter((b) => b.check_in >= d.today || b.check_out >= d.today).slice(0, 8);
         return (
@@ -96,20 +98,22 @@ function Today() {
                   : <Empty><IconCheck className="mx-auto mb-2 text-[var(--st-ready)]" />Không có việc gì gấp.</Empty>}
               </Panel>
             </div>
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]"><Panel icon={IconBuilding} tone="occupied" title="Các phòng lúc này" action={<Button variant="ghost" size="sm" asChild><Link to="/manage/building">Mở sơ đồ<IconChevronRight /></Link></Button>}>
+            <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]"><Panel icon={IconBuilding} tone="occupied" title="Các phòng lúc này" action={<Button variant="ghost" size="sm" asChild><Link to="/manage/building">Mở sơ đồ<IconChevronRight /></Link></Button>}>
               <ul className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-4">{d.rooms.map((r) => {
-                const s = roomTag(r);
-                return <li key={r.id}><Link to={`/manage/building?room=${r.id}`} title={s.label} className="block rounded-lg px-2.5 py-2 outline-none hover:brightness-95 focus-visible:ring-[3px] focus-visible:ring-ring/50" style={{ background: `var(--st-${s.tone}-bg)` }}><b className="block text-sm">{r.room_number}</b><span className="block truncate text-xs font-medium" style={{ color: `var(--st-${s.tone})` }}>{r.stay?.guest_name ?? s.label}</span></Link></li>;
+                const s = roomTag(r), price = roomPrice(r), next = r.next_arrival;
+                const line = r.stay?.guest_name || (r.reserved && next ? `Đến ${next.check_in === d.today ? "hôm nay" : shortDate(next.check_in)}` : s.label);
+                return <li key={r.id}><Link to={`/manage/building?room=${r.id}`} title={[s.label, s.extra?.label, r.reserved && next?.guest_name].filter(Boolean).join(", ")} className="block rounded-lg px-2.5 py-2 outline-none hover:brightness-95 focus-visible:ring-[3px] focus-visible:ring-ring/50" style={{ background: `var(--st-${s.tone}-bg)` }}><span className="flex items-baseline justify-between gap-1 text-xs"><b className="text-sm">{r.room_number}</b>{price && <span className="whitespace-nowrap tabular-nums">{price.text}<span className="text-muted-foreground max-2xl:sr-only">{price.unit}</span></span>}</span><span className="block truncate text-xs font-medium" style={{ color: `var(--st-${s.tone})` }}>{line}</span></Link></li>;
               })}</ul>
               <StateLegend items={legend(d.rooms)} />
             </Panel>
-            <Panel icon={IconChartPie} tone="teal" title="Tình trạng phòng"><Donut center={`${d.rooms.length} phòng`} format={num} items={[{ label: "Có khách", value: d.states.OCCUPIED, color: "var(--st-occupied)" }, { label: "Trống, đã dọn", value: d.states.READY, color: "var(--st-ready)" }, { label: "Chờ dọn", value: d.states.DIRTY, color: "var(--st-dirty)" }, { label: "Đang khóa, sửa", value: d.states.MAINTENANCE, color: "var(--st-maintenance)" }]} /></Panel></div>
+            <SharedNotes /></div>
+            <div className={d.report ? "grid gap-4 lg:grid-cols-2 xl:grid-cols-3" : ""}><Panel icon={IconChartPie} tone="teal" title="Tình trạng phòng"><Donut center={`${d.rooms.length} phòng`} format={num} items={[{ label: "Có khách", value: d.states.OCCUPIED, color: "var(--st-occupied)" }, { label: "Đã đặt trước", value: d.rooms.filter((r) => r.reserved).length, color: "var(--st-violet)" }, { label: "Trống, đã dọn", value: free("READY"), color: "var(--st-ready)" }, { label: "Chờ dọn", value: free("DIRTY"), color: "var(--st-dirty)" }, { label: "Đang khóa, sửa", value: d.states.MAINTENANCE, color: "var(--st-maintenance)" }]} /></Panel>
             {d.report && (
-              <div className="grid gap-4 lg:grid-cols-2">
+              <>
                 {d.forecast && <Panel icon={IconCalendarStats} tone="occupied" title="Phòng đã đặt 30 ngày tới"><ForecastChart days={d.forecast} rooms={d.rooms.length} /></Panel>}
                 <Upcoming items={soon} today={d.today} />
-              </div>
-            )}
+              </>
+            )}</div>
           </>
         );
       }}</Loaded>

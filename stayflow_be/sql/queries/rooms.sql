@@ -49,14 +49,16 @@ INSERT INTO room_blocks (room_id, start_date, end_date, reason) VALUES ($1, $2, 
 DELETE FROM room_blocks WHERE id = $1 RETURNING room_id;
 
 -- name: ActiveStays :many
-SELECT b.id, b.code, b.room_id, b.type, b.check_in, b.check_out, g.full_name AS guest_name, g.nationality,
+SELECT b.id, b.code, b.room_id, b.type, b.check_in, b.check_out, b.monthly_price, g.full_name AS guest_name, g.nationality,
+  -- Gia dem nay; o qua ngay tra thi lay dem cuoi.
+  COALESCE((SELECT n.price FROM booking_nights n WHERE n.booking_id = b.id AND n.date <= @today ORDER BY n.date DESC LIMIT 1), 0)::bigint AS night_price,
   (SELECT count(*) FROM booking_guests bg WHERE bg.booking_id = b.id AND bg.left_at IS NULL) AS guest_count,
   (SELECT count(*) FROM booking_guests bg WHERE bg.booking_id = b.id AND bg.left_at IS NULL AND bg.declared_at IS NULL) AS undeclared,
   COALESCE((SELECT sum(i.total - i.paid) FROM invoices i WHERE i.booking_id = b.id AND i.status IN ('UNPAID','PARTIAL')), 0)::bigint AS debt
 FROM bookings b JOIN guests g ON g.id = b.primary_guest_id WHERE b.status = 'CHECKED_IN';
 
 -- name: NextArrivals :many
-SELECT DISTINCT ON (b.room_id) b.id, b.room_id, b.check_in, b.check_out, g.full_name AS guest_name
+SELECT DISTINCT ON (b.room_id) b.id, b.code, b.type, b.room_id, b.check_in, b.check_out, g.full_name AS guest_name
 FROM bookings b JOIN guests g ON g.id = b.primary_guest_id
 WHERE b.status = 'CONFIRMED' ORDER BY b.room_id, b.check_in;
 

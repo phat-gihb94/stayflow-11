@@ -22,6 +22,9 @@ DELETE FROM invoice_items WHERE invoice_id = $1 AND type = 'ROOM' RETURNING tax_
 -- name: KeepRoomTax :exec
 UPDATE invoice_items SET tax_rate = $2 WHERE invoice_id = $1 AND type = 'ROOM';
 
+-- name: MoveStayPeriod :exec
+UPDATE invoices SET period_start = @check_in, due_date = @check_in, period_end = @check_out WHERE id = @id;
+
 -- name: SetStayPeriod :exec
 UPDATE invoices SET period_end = $2 WHERE id = $1;
 

@@ -13,7 +13,9 @@ import (
 )
 
 const activeStays = `-- name: ActiveStays :many
-SELECT b.id, b.code, b.room_id, b.type, b.check_in, b.check_out, g.full_name AS guest_name, g.nationality,
+SELECT b.id, b.code, b.room_id, b.type, b.check_in, b.check_out, b.monthly_price, g.full_name AS guest_name, g.nationality,
+  -- Gia dem nay; o qua ngay tra thi lay dem cuoi.
+  COALESCE((SELECT n.price FROM booking_nights n WHERE n.booking_id = b.id AND n.date <= $1 ORDER BY n.date DESC LIMIT 1), 0)::bigint AS night_price,
   (SELECT count(*) FROM booking_guests bg WHERE bg.booking_id = b.id AND bg.left_at IS NULL) AS guest_count,
   (SELECT count(*) FROM booking_guests bg WHERE bg.booking_id = b.id AND bg.left_at IS NULL AND bg.declared_at IS NULL) AS undeclared,
   COALESCE((SELECT sum(i.total - i.paid) FROM invoices i WHERE i.booking_id = b.id AND i.status IN ('UNPAID','PARTIAL')), 0)::bigint AS debt
@@ -21,21 +23,23 @@ FROM bookings b JOIN guests g ON g.id = b.primary_guest_id WHERE b.status = 'CHE
 `
 
 type ActiveStaysRow struct {
-	ID          int64   `json:"id"`
-	Code        string  `json:"code"`
-	RoomID      int64   `json:"room_id"`
-	Type        string  `json:"type"`
-	CheckIn     day.Day `json:"check_in"`
-	CheckOut    day.Day `json:"check_out"`
-	GuestName   string  `json:"guest_name"`
-	Nationality string  `json:"nationality"`
-	GuestCount  int64   `json:"guest_count"`
-	Undeclared  int64   `json:"undeclared"`
-	Debt        int64   `json:"debt"`
+	ID           int64   `json:"id"`
+	Code         string  `json:"code"`
+	RoomID       int64   `json:"room_id"`
+	Type         string  `json:"type"`
+	CheckIn      day.Day `json:"check_in"`
+	CheckOut     day.Day `json:"check_out"`
+	MonthlyPrice *int64  `json:"monthly_price"`
+	GuestName    string  `json:"guest_name"`
+	Nationality  string  `json:"nationality"`
+	NightPrice   int64   `json:"night_price"`
+	GuestCount   int64   `json:"guest_count"`
+	Undeclared   int64   `json:"undeclared"`
+	Debt         int64   `json:"debt"`
 }
 
-func (q *Queries) ActiveStays(ctx context.Context) ([]ActiveStaysRow, error) {
-	rows, err := q.db.Query(ctx, activeStays)
+func (q *Queries) ActiveStays(ctx context.Context, today day.Day) ([]ActiveStaysRow, error) {
+	rows, err := q.db.Query(ctx, activeStays, today)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +54,10 @@ func (q *Queries) ActiveStays(ctx context.Context) ([]ActiveStaysRow, error) {
 			&i.Type,
 			&i.CheckIn,
 			&i.CheckOut,
+			&i.MonthlyPrice,
 			&i.GuestName,
 			&i.Nationality,
+			&i.NightPrice,
 			&i.GuestCount,
 			&i.Undeclared,
 			&i.Debt,
@@ -538,13 +544,15 @@ func (q *Queries) LockRoom(ctx context.Context, id int64) (Room, error) {
 }
 
 const nextArrivals = `-- name: NextArrivals :many
-SELECT DISTINCT ON (b.room_id) b.id, b.room_id, b.check_in, b.check_out, g.full_name AS guest_name
+SELECT DISTINCT ON (b.room_id) b.id, b.code, b.type, b.room_id, b.check_in, b.check_out, g.full_name AS guest_name
 FROM bookings b JOIN guests g ON g.id = b.primary_guest_id
 WHERE b.status = 'CONFIRMED' ORDER BY b.room_id, b.check_in
 `
 
 type NextArrivalsRow struct {
 	ID        int64   `json:"id"`
+	Code      string  `json:"code"`
+	Type      string  `json:"type"`
 	RoomID    int64   `json:"room_id"`
 	CheckIn   day.Day `json:"check_in"`
 	CheckOut  day.Day `json:"check_out"`
@@ -562,6 +570,8 @@ func (q *Queries) NextArrivals(ctx context.Context) ([]NextArrivalsRow, error) {
 		var i NextArrivalsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Code,
+			&i.Type,
 			&i.RoomID,
 			&i.CheckIn,
 			&i.CheckOut,

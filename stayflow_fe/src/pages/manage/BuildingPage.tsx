@@ -6,7 +6,7 @@ import { Facts, Loaded, Page, Panel } from "@/components/page";
 import { Popup } from "@/components/popup";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { RoomTags, useCatalog } from "@/features/catalog";
+import { roomPrice, RoomTags, useCatalog } from "@/features/catalog";
 import { StatusButtons, useRoomForms } from "@/features/room-actions";
 import { useAction, useApi } from "@/features/useApi";
 import { date, money, today } from "@/lib/format";
@@ -28,7 +28,7 @@ export default function BuildingPage() {
         const room = rooms.find((r) => r.id === id);
         return (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <Panel><StateLegend items={legend(rooms)} /><div className="mx-auto mt-5 max-w-2xl"><Building sign={property?.name} rooms={rooms.map((r) => ({ ...r, tag: roomTag(r) }))} selected={id} onSelect={select} today={today()} /></div></Panel>
+            <Panel><StateLegend items={legend(rooms)} /><div className="mx-auto mt-4 max-w-3xl"><Building sign={property?.name} rooms={rooms.map((r) => ({ ...r, tag: roomTag(r), price: roomPrice(r) }))} selected={id} onSelect={select} today={today()} /></div></Panel>
             <div className="lg:sticky lg:top-5"><Overview rooms={rooms} onSelect={select} /></div>
             {room && <Popup open onClose={() => select()} title={<span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xl">Phòng {room.room_number}<RoomTags room={room} /></span>}><RoomPanel key={room.id} room={room} /></Popup>}
           </div>
@@ -66,6 +66,7 @@ function RoomPanel({ room: r }: { room: Room }) {
         <div className="rounded-lg bg-[var(--st-occupied-bg)] p-4">
           <p className="text-lg font-semibold">{r.stay.guest_name || "Đang có khách"}</p>
           <p className="mt-1 text-sm">{bookingType[r.stay.type]}, {date(r.stay.check_in)} – {date(r.stay.check_out)}</p>
+          {r.stay.price > 0 && <p className="mt-1 text-sm">Đang trả {money(r.stay.price)} {r.stay.type === "LONG_TERM" ? "mỗi tháng" : "một đêm"}</p>}
           {r.stay.overdue && <p className="mt-1 text-sm font-medium text-destructive">Đã quá ngày trả phòng</p>}
           {r.stay.debt > 0 && <p className="mt-1 text-sm font-medium">Còn nợ {money(r.stay.debt)}</p>}
           {can("bookings:view") && <Button className="mt-3" asChild><Link to={`/manage/bookings/${r.stay.id}`}>Mở đặt phòng</Link></Button>}
@@ -73,7 +74,7 @@ function RoomPanel({ room: r }: { room: Room }) {
       )}
       {r.block_id && <div className="rounded-lg bg-[var(--st-maintenance-bg)] p-4 text-sm"><p className="font-semibold">{r.block_reason}</p><p className="mt-1">Mở lại ngày {date(r.block_end)}</p>{can("rooms:block") && <Button size="sm" variant="outline" className="mt-3" disabled={other.isPending} onClick={() => other.mutate(() => api.del(`/blocks/${r.block_id}`))}><IconLockOpen />Mở khóa ngay</Button>}</div>}
       {r.next_arrival && <p className="text-sm">{r.next_arrival.guest_name ? "Khách kế tiếp: " : "Khách kế tiếp"}{can("bookings:view") ? <Link className="font-medium text-primary underline underline-offset-4" to={`/manage/bookings/${r.next_arrival.id}`}>{r.next_arrival.guest_name}</Link> : r.next_arrival.guest_name}{r.next_arrival.guest_name ? ", " : " "}{r.next_arrival.check_in === today() ? "đến hôm nay" : `ngày ${date(r.next_arrival.check_in)}`}</p>}
-      <Facts items={[["Loại phòng", `${r.room_type}, ${r.area_m2} m²`], ["Số khách tối đa", r.max_guests], ["Giá ngày thường", money(r.daily_price)], ["Giá cuối tuần", money(r.weekend_price)], ["Giá theo tháng", money(r.monthly_price)], ["Dọn phòng", r.clean_status === "CLEAN" ? "Đã dọn" : "Chưa dọn"]]} />
+      <Facts items={[["Loại phòng", `${r.room_type}, ${r.area_m2} m²`], ["Số khách tối đa", r.max_guests], ["Giá đêm nay", `${money(r.tonight.price)}${r.tonight.label ? ` (${r.tonight.label})` : ""}`], ["Giá ngày thường", money(r.daily_price)], ["Giá cuối tuần", money(r.weekend_price)], ["Giá theo tháng", money(r.monthly_price)], ["Dọn phòng", r.clean_status === "CLEAN" ? "Đã dọn" : "Chưa dọn"]]} />
       {r.notes && <p className="text-sm whitespace-pre-wrap text-muted-foreground">{r.notes}</p>}
       <div className="flex flex-wrap gap-2">
         {can("bookings:create") && !r.stay && !r.block_id && <Button asChild><Link to={`/manage/bookings/new?room=${r.id}`}><IconCalendarPlus />Đặt phòng này</Link></Button>}
