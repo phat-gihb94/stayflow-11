@@ -18,6 +18,7 @@ export interface Field {
   hint?: ReactNode;
   placeholder?: string;
   half?: boolean;
+  autoFocus?: boolean;
   min?: string;
   max?: string;
   /** Ô số chỉ nhận số nguyên. Số điện nước thì được lẻ. */
@@ -77,7 +78,7 @@ export function FieldInput({ field: f, values, set, error: serverError }: { fiel
       input = <Input {...common} placeholder={f.placeholder} type="number" step={f.whole ? 1 : "any"} min={f.min ?? 0} max={f.max} inputMode={f.whole ? "numeric" : "decimal"} value={v ?? ""} onChange={(e) => change(e.target.value === "" ? "" : Number(e.target.value))} />;
       break;
     default:
-      input = <Input {...common} placeholder={f.placeholder} type={f.type ?? "text"} min={f.min} max={f.max} autoComplete={f.type === "password" ? "current-password" : f.type === "email" || f.type === "tel" ? f.type : "off"} value={v ?? ""} onChange={(e) => change(e.target.value)} />;
+      input = <Input {...common} autoFocus={f.autoFocus} placeholder={f.placeholder} type={f.type ?? "text"} min={f.min} max={f.max} autoComplete={f.type === "password" ? "current-password" : f.type === "email" || f.type === "tel" ? f.type : "off"} value={v ?? ""} onChange={(e) => change(e.target.value)} />;
   }
   return (
     <div {...check.props} className={cn("flex min-w-0 flex-col gap-1.5", f.half ? "col-span-2 sm:col-span-1" : "col-span-2")}>

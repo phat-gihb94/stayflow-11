@@ -210,25 +210,16 @@ func (s *Service) billFinal(ctx context.Context, q *repo.Queries, b repo.Booking
 	if err != nil {
 		return nil, err
 	}
-	invoices, err := q.ListInvoicesOfBooking(ctx, b.ID)
-	if err != nil {
-		return nil, err
-	}
-	billed := map[day.Day]bool{}
-	for _, i := range invoices {
-		if i.Kind == "MONTHLY" && i.Status != "VOID" {
-			billed[i.PeriodStart] = true
-		}
-	}
 	rent, err := newRentBook(ctx, q, b.ID)
 	if err != nil {
 		return nil, err
 	}
+	billed := billedMonths(rent.billed)
 	stay := b
 	stay.CheckOut = until
 	rooms := extraRent(stay, tiers, rent.renewals, rent.billed, until)
 	for m := b.CheckIn.MonthStart(); m < until; m = m.NextMonth() {
-		if it, ok := roomItem(stay, tiers, rent.renewals, m); ok && !billed[m] {
+		if it, ok := roomItem(stay, tiers, rent.renewals, m); ok && billed[m].InvoiceID == 0 {
 			rooms = append(rooms, it)
 		}
 	}
@@ -272,7 +263,7 @@ func (s *Service) monthlyRows(ctx context.Context, q *repo.Queries, month day.Da
 	for i, r := range rows {
 		m := MonthlyRow{BookingID: r.ID, Code: r.Code, RoomNumber: r.RoomNumber, GuestName: r.GuestName}
 		readings, e1 := q.ListReadings(ctx, r.ID)
-		invoices, e2 := q.ListInvoicesOfBooking(ctx, r.ID)
+		rent, e2 := q.BilledRent(ctx, r.ID)
 		if err := errors.Join(e1, e2); err != nil {
 			return nil, err
 		}
@@ -280,10 +271,8 @@ func (s *Service) monthlyRows(ctx context.Context, q *repo.Queries, month day.Da
 			m.LastElectric, m.LastWater, m.LastDate = readings[n-1].Electric, readings[n-1].Water, readings[n-1].ReadDate
 			m.DailyElectric, m.DailyWater = dailyUse(readings)
 		}
-		for _, inv := range invoices {
-			if inv.Kind == "MONTHLY" && inv.Status != "VOID" && inv.PeriodStart == month.MonthStart() {
-				m.Billed, m.Total, m.InvoiceID = true, inv.Total, inv.ID
-			}
+		if inv, ok := billedMonths(rent)[month.MonthStart()]; ok {
+			m.Billed, m.Total, m.InvoiceID = true, inv.Total, inv.InvoiceID
 		}
 		out[i] = m
 	}
@@ -448,6 +437,9 @@ type PaymentInput struct {
 	Notes     string  `json:"notes" binding:"max=300"`
 }
 
+// refundable: tối đa bằng số đã thu. Phiếu quyết toán chuyển từ bản cũ có thể âm, tức là nợ khách, thì hoàn được đúng số đang nợ.
+func refundable(inv repo.Invoice) int64 { return max(inv.Paid, inv.Paid-inv.Total, 0) }
+
 func (s *Service) pay(ctx context.Context, q *repo.Queries, actor *Actor, invoiceID int64, in PaymentInput) error {
 	inv, err := q.LockInvoice(ctx, invoiceID)
 	if err != nil {
@@ -460,8 +452,8 @@ func (s *Service) pay(ctx context.Context, q *repo.Queries, actor *Actor, invoic
 		return apperr.Field("date", "Ngày thu không được ở tương lai.")
 	case in.Direction == "IN" && in.Amount > inv.Total-inv.Paid:
 		return apperr.Field("amount", "Số tiền lớn hơn số còn phải thu ("+vnd(max(inv.Total-inv.Paid, 0))+").")
-	case in.Direction == "REFUND" && (in.Amount > inv.Paid || in.Method == "DEPOSIT"):
-		return apperr.Field("amount", "Không hoàn được quá số đã thu ("+vnd(inv.Paid)+").")
+	case in.Direction == "REFUND" && (in.Amount > refundable(inv) || in.Method == "DEPOSIT"):
+		return apperr.Field("amount", "Không hoàn được quá "+vnd(refundable(inv))+".")
 	}
 	id, err := q.CreatePayment(ctx, repo.CreatePaymentParams{BookingID: inv.BookingID, InvoiceID: inv.ID, Direction: in.Direction, Amount: in.Amount,
 		Method: in.Method, PaidDate: in.Date, ReceivedBy: &actor.ID, Notes: in.Notes})

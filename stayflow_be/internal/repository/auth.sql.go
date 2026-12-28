@@ -68,6 +68,15 @@ func (q *Queries) ClearRolePermissions(ctx context.Context, roleID int64) error 
 	return err
 }
 
+const clearTotp = `-- name: ClearTotp :exec
+UPDATE users SET totp_enc = NULL, totp_pending = NULL, totp_step = 0, recovery_hashes = '{}', updated_at = now() WHERE id = $1
+`
+
+func (q *Queries) ClearTotp(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, clearTotp, id)
+	return err
+}
+
 const countActiveOwners = `-- name: CountActiveOwners :one
 SELECT count(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE u.is_active AND r.code = 'OWNER'
 `
@@ -237,6 +246,21 @@ func (q *Queries) DeleteUnknownPermissions(ctx context.Context, known []string) 
 	return err
 }
 
+const enableTotp = `-- name: EnableTotp :exec
+UPDATE users SET totp_enc = totp_pending, totp_pending = NULL, totp_step = $1, recovery_hashes = $2::text[], updated_at = now() WHERE id = $3
+`
+
+type EnableTotpParams struct {
+	TotpStep       int64    `json:"totp_step"`
+	RecoveryHashes []string `json:"recovery_hashes"`
+	ID             int64    `json:"id"`
+}
+
+func (q *Queries) EnableTotp(ctx context.Context, arg EnableTotpParams) error {
+	_, err := q.db.Exec(ctx, enableTotp, arg.TotpStep, arg.RecoveryHashes, arg.ID)
+	return err
+}
+
 const getActiveGrant = `-- name: GetActiveGrant :one
 SELECT g.role_id, g.ends_at, r.name AS role_name
 FROM role_grants g JOIN roles r ON r.id = g.role_id
@@ -297,7 +321,7 @@ func (q *Queries) GetRoleByCode(ctx context.Context, code string) (Role, error) 
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.username, u.full_name, u.role_id, u.must_change_password, r.code AS role_code, r.name AS role_name
+SELECT u.id, u.username, u.full_name, u.role_id, u.must_change_password, (u.totp_enc IS NOT NULL)::boolean AS two_step, r.code AS role_code, r.name AS role_name
 FROM sessions s JOIN users u ON u.id = s.user_id JOIN roles r ON r.id = u.role_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active
 `
@@ -308,6 +332,7 @@ type GetSessionUserRow struct {
 	FullName           string `json:"full_name"`
 	RoleID             int64  `json:"role_id"`
 	MustChangePassword bool   `json:"must_change_password"`
+	TwoStep            bool   `json:"two_step"`
 	RoleCode           string `json:"role_code"`
 	RoleName           string `json:"role_name"`
 }
@@ -321,6 +346,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash string) (GetSess
 		&i.FullName,
 		&i.RoleID,
 		&i.MustChangePassword,
+		&i.TwoStep,
 		&i.RoleCode,
 		&i.RoleName,
 	)
@@ -360,7 +386,7 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, username, password_hash, full_name, role_id, is_active, must_change_password, last_login_at, version, created_at, updated_at FROM users WHERE id = $1
+SELECT id, username, password_hash, full_name, role_id, is_active, must_change_password, last_login_at, version, created_at, updated_at, totp_enc, totp_pending, totp_step, recovery_hashes FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
@@ -378,12 +404,16 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TotpEnc,
+		&i.TotpPending,
+		&i.TotpStep,
+		&i.RecoveryHashes,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, password_hash, full_name, role_id, is_active, must_change_password, last_login_at, version, created_at, updated_at FROM users WHERE username = $1
+SELECT id, username, password_hash, full_name, role_id, is_active, must_change_password, last_login_at, version, created_at, updated_at, totp_enc, totp_pending, totp_step, recovery_hashes FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -401,6 +431,10 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TotpEnc,
+		&i.TotpPending,
+		&i.TotpStep,
+		&i.RecoveryHashes,
 	)
 	return i, err
 }
@@ -635,7 +669,7 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 
 const listUsers = `-- name: ListUsers :many
 SELECT u.id, u.username, u.full_name, u.role_id, r.name AS role_name, r.code AS role_code, u.is_active,
-  u.must_change_password, u.last_login_at, u.version
+  u.must_change_password, u.last_login_at, u.version, (u.totp_enc IS NOT NULL)::boolean AS two_step
 FROM users u JOIN roles r ON r.id = u.role_id ORDER BY u.id
 `
 
@@ -650,6 +684,7 @@ type ListUsersRow struct {
 	MustChangePassword bool       `json:"must_change_password"`
 	LastLoginAt        *time.Time `json:"last_login_at"`
 	Version            int32      `json:"version"`
+	TwoStep            bool       `json:"two_step"`
 }
 
 func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
@@ -672,6 +707,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 			&i.MustChangePassword,
 			&i.LastLoginAt,
 			&i.Version,
+			&i.TwoStep,
 		); err != nil {
 			return nil, err
 		}
@@ -741,6 +777,20 @@ type SetPasswordParams struct {
 
 func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) error {
 	_, err := q.db.Exec(ctx, setPassword, arg.ID, arg.PasswordHash, arg.MustChangePassword)
+	return err
+}
+
+const setTotpPending = `-- name: SetTotpPending :exec
+UPDATE users SET totp_pending = $1 WHERE id = $2
+`
+
+type SetTotpPendingParams struct {
+	TotpPending []byte `json:"totp_pending"`
+	ID          int64  `json:"id"`
+}
+
+func (q *Queries) SetTotpPending(ctx context.Context, arg SetTotpPendingParams) error {
+	_, err := q.db.Exec(ctx, setTotpPending, arg.TotpPending, arg.ID)
 	return err
 }
 
@@ -880,4 +930,38 @@ func (q *Queries) UpsertPermission(ctx context.Context, arg UpsertPermissionPara
 		arg.SortOrder,
 	)
 	return err
+}
+
+const useRecoveryCode = `-- name: UseRecoveryCode :execrows
+UPDATE users SET recovery_hashes = array_remove(recovery_hashes, $1::text) WHERE id = $2 AND $1::text = ANY(recovery_hashes)
+`
+
+type UseRecoveryCodeParams struct {
+	Hash string `json:"hash"`
+	ID   int64  `json:"id"`
+}
+
+func (q *Queries) UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useRecoveryCode, arg.Hash, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const useTotpStep = `-- name: UseTotpStep :execrows
+UPDATE users SET totp_step = $1 WHERE id = $2 AND totp_step < $1
+`
+
+type UseTotpStepParams struct {
+	TotpStep int64 `json:"totp_step"`
+	ID       int64 `json:"id"`
+}
+
+func (q *Queries) UseTotpStep(ctx context.Context, arg UseTotpStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useTotpStep, arg.TotpStep, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

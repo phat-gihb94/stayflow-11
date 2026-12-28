@@ -90,15 +90,35 @@ func TestRentAfterRenewal(t *testing.T) {
 	}
 }
 
+func TestLeaveCredit(t *testing.T) {
+	tiers := []Tier{{7, 25}, {14, 50}, {21, 75}}
+	b := repo.Booking{CheckIn: "2027-05-10", CheckOut: "2027-07-10"}
+	billed := []repo.BilledRentRow{{Description: "Tiền phòng tháng 06/2027", Amount: 8_000_000, InvoiceID: 1},
+		{Description: "Tiền phòng tháng 07/2027 (20 đêm, 75%)", Amount: 6_000_000, InvoiceID: 2}, {Description: "Tiền phòng ở thêm tháng 07/2027 (31 đêm, 100%)", Amount: 1_600_000, InvoiceID: 3}, // đã bớt 400.000
+		{Description: "Tiền phòng tháng 08/2027", Amount: 8_000_000, InvoiceID: 3}}
+	got := leaveCredit(b, tiers, billed)
+	// Tháng 7 ở 9 đêm còn 50% của 7.600.000: trừ hết phần ở thêm rồi mới trừ phiếu trước. Tháng 8 không ở nên trừ hết.
+	if len(got) != 2 || len(got[2]) != 1 || got[2][0].Amount != -2_200_000 || len(got[3]) != 2 || got[3][0].Amount != -1_600_000 || got[3][1].Amount != -8_000_000 {
+		t.Fatal(got)
+	}
+	if text := got[2][0].Description; text != "Tiền phòng tháng 07/2027 (9 đêm, 50%), điều chỉnh từ 100%" {
+		t.Fatal(text)
+	}
+	b.CheckOut = "2027-10-01"
+	if again := leaveCredit(b, tiers, billed); len(again) != 0 {
+		t.Fatal("ở đủ mà vẫn trừ:", again)
+	}
+}
+
 func TestPriceMonths(t *testing.T) {
 	for _, c := range []struct {
 		out    day.Day
 		billed []day.Day
 		want   string
 	}{{"2027-07-10", nil, "[2027-07-01 2027-08-01]"}, {"2027-07-01", nil, "[2027-07-01]"}, {"2027-07-10", []day.Day{"2027-07-01"}, "[2027-08-01]"}, {"2027-07-01", []day.Day{"2027-07-01"}, "[2027-08-01]"}} {
-		billed := map[day.Day]time.Time{}
+		billed := map[day.Day]repo.BilledRentRow{}
 		for _, m := range c.billed {
-			billed[m] = time.Now()
+			billed[m] = repo.BilledRentRow{InvoiceID: 1}
 		}
 		if got := fmt.Sprint(priceMonths(c.out, billed)); got != c.want {
 			t.Errorf("%s %v: %s, cần %s", c.out, c.billed, got, c.want)

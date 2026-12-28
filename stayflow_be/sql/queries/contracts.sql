@@ -42,7 +42,7 @@ UPDATE bookings SET confirm_sent_at = now(), confirm_sent_via = @via, confirm_se
 
 -- name: BilledRent :many
 -- Cac dong tien phong da nam tren phieu con hieu luc.
-SELECT i.description, i.amount FROM invoice_items i JOIN invoices v ON v.id = i.invoice_id WHERE v.booking_id = $1 AND v.status <> 'VOID' AND i.type = 'ROOM';
+SELECT i.description, i.amount, i.invoice_id, v.created_at, v.total FROM invoice_items i JOIN invoices v ON v.id = i.invoice_id WHERE v.booking_id = $1 AND v.status <> 'VOID' AND i.type = 'ROOM' ORDER BY i.id;
 
 -- name: UserName :one
 SELECT full_name FROM users WHERE id = $1;

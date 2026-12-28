@@ -8,3 +8,5 @@ node_modules/
 *.log
 .DS_Store
 .claude/settings.local.json
+# PostgreSQL giải nén cho StayFlow.cmd
+/tools/

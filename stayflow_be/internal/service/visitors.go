@@ -38,9 +38,13 @@ type Visitor struct {
 	RecordedBy string     `json:"recorded_by"`
 }
 
+func visitorNumber(v string) string {
+	return normalizeID(strings.NewReplacer(".", "", "-", "").Replace(v))
+}
+
 // CreateVisitor trả về mã dòng vừa ghi, để giao diện gửi ảnh giấy tờ vào đúng người.
 func (s *Service) CreateVisitor(ctx context.Context, actor *Actor, in VisitorInput) (id int64, err error) {
-	number := normalizeID(strings.NewReplacer(".", "", "-", "").Replace(in.IDNumber))
+	number := visitorNumber(in.IDNumber)
 	if number == "" {
 		return 0, apperr.Field("id_number", "Hãy nhập số giấy tờ.")
 	}

@@ -253,6 +253,15 @@ func (h *Controller) ChangePassword(c *gin.Context) {
 	}
 }
 
+func (h *Controller) ConfirmTwoStep(c *gin.Context) {
+	var in service.CodeInput
+	if bind(c, &in) {
+		token, _ := c.Cookie(CookieName)
+		codes, err := h.s.ConfirmTwoStep(c, ActorOf(c), in, token)
+		send(c, codes, err)
+	}
+}
+
 func (h *Controller) Public(c *gin.Context) {
 	v, err := h.s.Public(c)
 	send(c, v, err)

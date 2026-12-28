@@ -19,7 +19,7 @@ SELECT * FROM users WHERE id = $1;
 INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3);
 
 -- name: GetSessionUser :one
-SELECT u.id, u.username, u.full_name, u.role_id, u.must_change_password, r.code AS role_code, r.name AS role_name
+SELECT u.id, u.username, u.full_name, u.role_id, u.must_change_password, (u.totp_enc IS NOT NULL)::boolean AS two_step, r.code AS role_code, r.name AS role_name
 FROM sessions s JOIN users u ON u.id = s.user_id JOIN roles r ON r.id = u.role_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active;
 
@@ -46,9 +46,24 @@ UPDATE users SET last_login_at = now() WHERE id = $1;
 -- name: SetPassword :exec
 UPDATE users SET password_hash = $2, must_change_password = $3, version = version + 1, updated_at = now() WHERE id = $1;
 
+-- name: SetTotpPending :exec
+UPDATE users SET totp_pending = @totp_pending WHERE id = @id;
+
+-- name: EnableTotp :exec
+UPDATE users SET totp_enc = totp_pending, totp_pending = NULL, totp_step = @totp_step, recovery_hashes = @recovery_hashes::text[], updated_at = now() WHERE id = @id;
+
+-- name: ClearTotp :exec
+UPDATE users SET totp_enc = NULL, totp_pending = NULL, totp_step = 0, recovery_hashes = '{}', updated_at = now() WHERE id = $1;
+
+-- name: UseTotpStep :execrows
+UPDATE users SET totp_step = @totp_step WHERE id = @id AND totp_step < @totp_step;
+
+-- name: UseRecoveryCode :execrows
+UPDATE users SET recovery_hashes = array_remove(recovery_hashes, @hash::text) WHERE id = @id AND @hash::text = ANY(recovery_hashes);
+
 -- name: ListUsers :many
 SELECT u.id, u.username, u.full_name, u.role_id, r.name AS role_name, r.code AS role_code, u.is_active,
-  u.must_change_password, u.last_login_at, u.version
+  u.must_change_password, u.last_login_at, u.version, (u.totp_enc IS NOT NULL)::boolean AS two_step
 FROM users u JOIN roles r ON r.id = u.role_id ORDER BY u.id;
 
 -- name: CountUsers :one

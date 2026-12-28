@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -580,16 +582,24 @@ type Settlement struct {
 	OldDebt       int64              `json:"old_debt"`
 	DepositUsed   int64              `json:"deposit_used"`
 	DepositRefund int64              `json:"deposit_refund"`
+	RentCredit    []MoneyLine        `json:"rent_credit"` // trả phòng sớm: tiền phòng trừ lại trên từng phiếu cũ
+	Overpaid      int64              `json:"overpaid"`    // khách đã trả nhiều hơn phải trả
+	RentRefund    int64              `json:"rent_refund"` // phần của Overpaid hoàn ngay lúc này
 	Remaining     int64              `json:"remaining"`
 	// Có bản bàn giao mà chưa đối chiếu: nhắc người bấm trả phòng.
 	AssetsUnchecked bool `json:"assets_unchecked"`
+}
+
+type MoneyLine struct {
+	Label  string `json:"label"`
+	Amount int64  `json:"amount"`
 }
 
 var errDryRun = errors.New("dry run")
 
 // CheckOut quyết toán. DryRun chạy đúng các bước thật rồi hủy giao dịch, nên bản xem trước luôn khớp kết quả.
 func (s *Service) CheckOut(ctx context.Context, actor *Actor, id int64, in CheckOutInput) (*Settlement, error) {
-	out := &Settlement{Items: []repo.InvoiceItem{}}
+	out := &Settlement{Items: []repo.InvoiceItem{}, RentCredit: []MoneyLine{}}
 	err := s.write(ctx, actor, func(q *repo.Queries) (Log, error) {
 		b, err := q.LockBooking(ctx, id)
 		if err != nil {
@@ -616,7 +626,11 @@ func (s *Service) CheckOut(ctx context.Context, actor *Actor, id int64, in Check
 			if _, err := s.addReading(ctx, q, b, today, "MOVE_OUT", *in.Electric, *in.Water); err != nil {
 				return Log{}, err
 			}
-			final, err := s.billFinal(ctx, q, b, day.Max(today, b.CheckIn.Add(1)))
+			until := day.Max(today, b.CheckIn.Add(1))
+			if out.RentCredit, err = s.creditRent(ctx, q, b, until); err != nil {
+				return Log{}, err
+			}
+			final, err := s.billFinal(ctx, q, b, until)
 			if err != nil {
 				return Log{}, err
 			}
@@ -646,6 +660,9 @@ func (s *Service) CheckOut(ctx context.Context, actor *Actor, id int64, in Check
 		if out.Remaining > 0 {
 			warnings = append(warnings, "Khách còn nợ "+vnd(out.Remaining)+".")
 		}
+		if left := out.Overpaid - out.RentRefund; left > 0 {
+			warnings = append(warnings, "Còn phải hoàn khách "+vnd(left)+" tiền phòng trả thừa.")
+		}
 		if out.AssetsUnchecked {
 			warnings = append(warnings, "Chưa kiểm tra tài sản trong phòng.")
 		}
@@ -655,6 +672,9 @@ func (s *Service) CheckOut(ctx context.Context, actor *Actor, id int64, in Check
 		err = errors.Join(q.SetBookingStatus(ctx, repo.SetBookingStatusParams{ID: id, Status: "CHECKED_OUT"}), q.LeaveGuests(ctx, id), q.LeaveVisitors(ctx, id),
 			q.SetCleanStatus(ctx, repo.SetCleanStatusParams{ID: b.RoomID, CleanStatus: "DIRTY"}))
 		summary := fmt.Sprintf("Trả phòng booking %s, còn nợ %s", b.Code, vnd(out.Remaining))
+		if out.RentRefund > 0 {
+			summary += ", hoàn tiền phòng " + vnd(out.RentRefund)
+		}
 		if out.AssetsUnchecked {
 			summary += ", chưa kiểm tra tài sản"
 		}
@@ -668,18 +688,26 @@ func (s *Service) CheckOut(ctx context.Context, actor *Actor, id int64, in Check
 
 func (s *Service) settleDeposit(ctx context.Context, q *repo.Queries, actor *Actor, b repo.Booking, in CheckOutInput, today day.Day, out *Settlement) error {
 	held, err := q.DepositHeld(ctx, b.ID)
-	if err != nil || held == 0 {
+	if err != nil {
 		return err
+	}
+	list, err := q.ListInvoicesOfBooking(ctx, b.ID)
+	if err != nil {
+		return err
+	}
+	for _, i := range list {
+		if over := i.Paid - max(i.Total, 0); i.Status != "VOID" && over > 0 {
+			out.Overpaid += over
+		}
+	}
+	if held == 0 && out.Overpaid == 0 {
+		return nil
 	}
 	if (in.ApplyDeposit || in.RefundDeposit) && !actor.Can("payments:create") {
 		return apperr.Forbidden
 	}
 	if in.ApplyDeposit {
-		invoices, err := q.ListInvoicesOfBooking(ctx, b.ID)
-		if err != nil {
-			return err
-		}
-		for _, i := range invoices {
+		for _, i := range list {
 			amount := min(held, i.Total-i.Paid)
 			if i.Status == "VOID" || amount <= 0 {
 				continue
@@ -691,14 +719,57 @@ func (s *Service) settleDeposit(ctx context.Context, q *repo.Queries, actor *Act
 			out.DepositUsed += amount
 		}
 	}
-	if in.RefundDeposit && held > 0 {
-		if in.RefundMethod == "" {
-			return apperr.Field("refund_method", "Hãy chọn cách hoàn cọc.")
+	if !in.RefundDeposit {
+		return nil
+	}
+	if in.RefundMethod == "" && held+out.Overpaid > 0 {
+		return apperr.Field("refund_method", "Hãy chọn cách hoàn tiền.")
+	}
+	for _, i := range list {
+		if over := i.Paid - max(i.Total, 0); i.Status != "VOID" && over > 0 {
+			if err := s.pay(ctx, q, actor, i.ID, PaymentInput{Amount: over, Method: in.RefundMethod, Direction: "REFUND", Date: today, Notes: "Hoàn tiền phòng do trả phòng sớm"}); err != nil {
+				return err
+			}
+			out.RentRefund += over
 		}
+	}
+	if held > 0 {
 		out.DepositRefund = held
 		_, err = q.AddDeposit(ctx, repo.AddDepositParams{BookingID: b.ID, Type: "REFUNDED", Amount: held, Date: today, Method: in.RefundMethod, Notes: "Hoàn cọc khi trả phòng"})
 	}
 	return err
+}
+
+// creditRent trừ lại tiền phòng của những đêm khách không ở, ngay trên phiếu đã tính những đêm đó.
+func (s *Service) creditRent(ctx context.Context, q *repo.Queries, b repo.Booking, until day.Day) ([]MoneyLine, error) {
+	out := []MoneyLine{}
+	_, tiers, err := s.unbilled(ctx, q, b)
+	if err != nil {
+		return out, err
+	}
+	billed, err := q.BilledRent(ctx, b.ID)
+	if err != nil {
+		return out, err
+	}
+	b.CheckOut = until
+	credits := leaveCredit(b, tiers, billed)
+	for _, id := range slices.Sorted(maps.Keys(credits)) {
+		before, err := q.LockInvoice(ctx, id)
+		if err != nil {
+			return out, err
+		}
+		for _, i := range credits[id] {
+			if err := q.AddInvoiceItem(ctx, itemParams(id, i)); err != nil {
+				return out, err
+			}
+		}
+		after, err := q.RefreshInvoice(ctx, id)
+		if err != nil {
+			return out, err
+		}
+		out = append(out, MoneyLine{Label: credits[id][0].Description, Amount: after.Total - before.Total})
+	}
+	return out, nil
 }
 
 // ───────────── Gia hạn, chuyển phòng, hủy ─────────────

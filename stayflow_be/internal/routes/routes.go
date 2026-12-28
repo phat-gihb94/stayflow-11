@@ -80,6 +80,9 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.post("/auth/logout", mw.AnyUser, h.Logout)
 	r.get("/me", mw.AnyUser, ct.Read(func(_ ctx, a actor) (actor, error) { return a, nil }))
 	r.post("/me/password", mw.AnyUser, h.ChangePassword)
+	r.post("/me/two-step", mw.AnyUser, ct.PostData(s.StartTwoStep))
+	r.post("/me/two-step/confirm", mw.AnyUser, h.ConfirmTwoStep)
+	r.post("/me/two-step/off", mw.AnyUser, ct.Post(s.StopTwoStep))
 
 	r.get("/dashboard", constants.DashboardView, ct.Read(s.GetDashboard))
 	r.get("/dashboard/export", constants.ReportsView, ct.Export("tong-quan", func(c ctx, a actor, _ struct{}) ([]byte, error) { return s.ExportDashboard(c, a) }))

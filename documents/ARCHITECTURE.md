@@ -82,12 +82,13 @@ Phiên bản lấy từ `go.mod`, `package.json` và `docker-compose.yml` ngày 
 
 | Thư mục | Việc |
 |---|---|
-| `cmd/server`, `cmd/tool` | Chạy API; công cụ dòng lệnh (khởi tạo, dữ liệu mẫu, sao lưu, khôi phục, đặt lại mật khẩu) |
+| `cmd/server`, `cmd/tool` | Chạy API; công cụ dòng lệnh (khởi tạo, dữ liệu mẫu, sao lưu, khôi phục, đặt lại mật khẩu, chuyển dữ liệu bản cũ). `cmd/tool/native.go` là phần chạy không cần Docker mà `StayFlow.cmd` gọi |
 | `internal/routes` | Danh sách mọi API, mỗi dòng ghi quyền cần có |
 | `internal/middleware` | Header bảo mật, chống CSRF, đăng nhập, kiểm tra quyền, ghi log |
 | `internal/controller` | Đọc request, gọi service, trả JSON |
 | `internal/service` | Toàn bộ nghiệp vụ |
 | `internal/repository` | Do sqlc sinh ra từ `sql/queries` |
+| `internal/legacy` | Đọc database SQLite của bản cũ (qua Node, chỉ đọc), chuyển sang và đối chiếu |
 | `internal/papers` | Soạn hợp đồng, phụ lục hai thứ tiếng và xuất file Word |
 | `internal/tax` | Quy tắc thuế hộ kinh doanh: nhóm, ngưỡng, kỳ khai, ước tính, các dòng của mẫu 01/TKN-CNKD và file XML. Không đọc database |
 | `internal/web` | Phục vụ giao diện đã build, thẻ SEO, `sitemap.xml`, `robots.txt` |
@@ -113,6 +114,7 @@ Phiên bản lấy từ `go.mod`, `package.json` và `docker-compose.yml` ngày 
 | Dữ liệu | Cách giữ |
 |---|---|
 | Mật khẩu | Băm scrypt |
+| Đăng nhập hai bước | Khóa TOTP mã hóa AES-256-GCM; mã dự phòng chỉ giữ bản băm |
 | Phiên đăng nhập | Mã ngẫu nhiên trong cookie httpOnly; database chỉ giữ bản băm |
 | Số giấy tờ, mã cửa | Mã hóa AES-256-GCM trong database |
 | Ảnh giấy tờ, hợp đồng | Mã hóa từng file, chỉ xem qua API có quyền |

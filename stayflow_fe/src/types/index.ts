@@ -3,7 +3,7 @@ export interface List<T> { items: T[]; total: number }
 
 export interface User {
   id: number; username: string; full_name: string; role_id: number; role_name: string; permissions: string[];
-  grant_role?: string; grant_ends_at?: string; must_change_password: boolean;
+  grant_role?: string; grant_ends_at?: string; must_change_password: boolean; two_step: boolean;
 }
 export interface Room {
   id: number; room_number: string; floor: number; position: number; room_type: string; area_m2: number; max_guests: number;
@@ -96,7 +96,8 @@ export interface MonthlyRow {
   billed: boolean; items?: InvoiceItem[]; total: number; tax_mode?: TaxMode; tax_total: number; invoice_id?: number; reading_id?: number;
 }
 export interface Expense { id: number; date: string; category: string; amount: number; room_id: number | null; room_number: string | null; description: string }
-export interface Maintenance { id: number; room_id: number; room_number: string; equipment: string; description: string; status: string; due_date: string | null; interval_days: number | null; performed_date: string | null; cost: number; /** Khác rỗng khi việc này do kiểm tra tài sản lập ra. */ issue_kind?: "" | "DAMAGED" | "LOST"; booking_id?: number }
+/** Khu vực chung thì room_id là null và room_number rỗng. */
+export interface Maintenance { id: number; room_id: number | null; room_number: string; equipment: string; description: string; status: string; due_date: string | null; interval_days: number | null; performed_date: string | null; cost: number; /** Khác rỗng khi việc này do kiểm tra tài sản lập ra. */ issue_kind?: "" | "DAMAGED" | "LOST"; booking_id?: number }
 export interface RoomAsset { id: number; room_id: number; name: string; name_en: string; quantity: number; condition: string; price: number; note: string; damaged: number; lost: number }
 export interface RoomAssets { version: number; items: RoomAsset[] }
 export interface AssetIssue { id: number; kind: "DAMAGED" | "LOST"; quantity: number; note: string; amount: number; billed: boolean; maintenance_status: "" | "PENDING" | "DONE" }
@@ -156,7 +157,7 @@ export interface Settings {
   bank_bin: string; bank_account_no: string; bank_account_name: string; electric_unit_price: number | null; water_unit_price: number | null;
   id_photo_retention_months: number; version: number; banks: Record<string, string>;
 }
-export interface Account { id: number; username: string; full_name: string; role_id: number; role_name: string; role_code: string; is_active: boolean; must_change_password: boolean; last_login_at: string | null; version: number; grants: { id: number; role_name: string; starts_at: string; ends_at: string }[] }
+export interface Account { id: number; username: string; full_name: string; role_id: number; role_name: string; role_code: string; is_active: boolean; must_change_password: boolean; two_step: boolean; last_login_at: string | null; version: number; grants: { id: number; role_name: string; starts_at: string; ends_at: string }[] }
 export interface Role { id: number; code: string; name: string; description: string; is_system: boolean; version: number; user_count: number; permissions: string[] }
 export interface Permission { code: string; module: string; description: string }
 export interface AuditLog { id: number; action: string; entity: string; summary: string; via_grant: boolean; created_at: string; user_name: string }

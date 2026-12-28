@@ -8,6 +8,16 @@ Mỗi màn hình có nút **Hướng dẫn** ở góc trên. Menu **Hướng d�
 3. **Danh mục**: thêm hoặc đổi tên tình trạng phòng, tiện ích, nguồn khách, loại chi phí.
 4. **Trang giới thiệu**: chữ trên trang, phần Về chúng tôi, xung quanh có gì, SEO. Xem [SEO.md](SEO.md).
 5. **Tài khoản**: mỗi người một tài khoản, chọn đúng vai trò.
+6. **Đăng nhập hai bước**: xem mục bên dưới. Nên bật trước khi đưa app lên mạng.
+
+## Đăng nhập hai bước
+Bật rồi thì mỗi lần đăng nhập cần thêm mã 6 số trên điện thoại, nên lộ mật khẩu người lạ vẫn không vào được.
+
+1. Cài một app xác thực trên điện thoại, ví dụ Google Authenticator.
+2. Bấm tên bạn ở góc dưới bên trái → **Đăng nhập hai bước**, nhập mật khẩu, quét mã QR, nhập mã app đang hiện.
+3. Chép 8 **mã dự phòng** ra giấy, cất nơi khác điện thoại. App chỉ hiện một lần.
+
+Mất điện thoại: nhập một mã dự phòng thay cho mã 6 số. Hết mã thì nhờ quản lý khác bấm **Đặt lại mật khẩu**, hai bước cũng tắt theo. Mã luôn sai thì xem lại giờ trên điện thoại có đúng không.
 
 ## Mỗi sáng
 Mở **Tổng quan**, làm hết mục **Cần làm** từ trên xuống, rồi đọc **Ghi chú chung**. Muốn nhắn cho người khác thì bấm **Thêm ghi chú**; việc xong thì bấm **Xong**. Mọi người dùng app đều đọc được, nên đừng ghi mật khẩu, mã cửa hay số giấy tờ của khách.
@@ -32,6 +42,7 @@ Mã đặt phòng cho biết khách từ đâu: `AG` là Agoda, `BC` là Booking
 2. **Nhận phòng**: ghi số điện, số nước, tiền cọc, chụp ảnh hai đồng hồ nếu muốn. Phiếu tháng đầu được lập ngay.
 3. Đầu mỗi tháng: **Chốt tháng**, nhập số mới (bấm hình máy ảnh để lưu ảnh đồng hồ), **Xem trước**, **Lập phiếu**, rồi gửi ảnh hóa đơn cho khách.
 4. Khi khách đi: **Kiểm tra tài sản**, ghi số cuối, trừ nợ vào cọc, hoàn phần còn lại.
+5. Khách đi sớm mà đã trả tiền cả tháng: bảng quyết toán tự tính lại theo số đêm ở thật và trừ phần dư. Đánh dấu **Hoàn ngay** nếu trả lại luôn. Trả sau thì mở hóa đơn ghi "trả dư", bấm **Hoàn tiền**.
 
 ## Cuối tháng
 1. Nhập hóa đơn điện nước của tòa nhà trong **Chi phí**. Nếu giá đang thu cao hơn hóa đơn thì khung đỏ hiện ra, bấm **Dùng giá** để hạ giá cho các phiếu sau. Cột **Đã tính cho khách** chỉ ra tháng nào thu dư.

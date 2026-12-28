@@ -1,6 +1,25 @@
 # Cài đặt và chạy
 
-Phần 1 làm một lần cho mỗi máy. Phần 2 là việc hằng ngày.
+Phần 1 làm một lần cho mỗi máy. Phần 2 là việc hằng ngày. **Dùng Windows thì chỉ cần đọc phần 0.**
+
+## 0. Windows: mở bằng StayFlow.cmd
+
+Không cần Docker, WSL hay gõ lệnh. Ảnh và file nằm trên ổ đĩa của máy.
+
+1. Cài [Go](https://go.dev/dl/) và [Node.js](https://nodejs.org/) bản 22 trở lên.
+2. Tải [PostgreSQL 17 dạng zip](https://www.enterprisedb.com/download-postgresql-binaries), giải nén vào thư mục `tools` của dự án, sao cho có `tools\pgsql\bin`. Đã cài PostgreSQL 17 ở `Program Files` thì bỏ qua bước này.
+3. Bấm đúp **StayFlow.cmd**. Lần đầu mất vài phút để build, tạo khóa và database, rồi trình duyệt tự mở. Các lần sau chỉ vài giây.
+
+Để cửa sổ đen mở trong lúc dùng. Đóng cửa sổ hoặc bấm Ctrl+C là tắt app. Máy tắt ngang thì mở lại như thường, dữ liệu đã lưu vẫn còn.
+
+Dữ liệu nằm trong `stayflow_be\data`, khóa nằm trong `stayflow_be\config\local.yaml`. **Đừng xóa hai chỗ này.** Đường dẫn thư mục phải là chữ không dấu, ví dụ `D:\StayFlow`, vì PostgreSQL không chạy được trong thư mục có dấu.
+
+| Việc | Lệnh, gõ trong thư mục dự án |
+|---|---|
+| Build lại sau khi lấy mã nguồn mới | `.\StayFlow.cmd cap-nhat` |
+| Sao lưu ngay | `.\StayFlow.cmd sao-luu` |
+| Quên mật khẩu, không còn ai vào được | `.\StayFlow.cmd dat-lai manage` |
+| Chuyển dữ liệu từ bản cũ | Xem [Vận hành](OPERATIONS.md#chuyển-dữ-liệu-từ-bản-cũ) |
 
 ## 1. Cài đặt
 
@@ -17,7 +36,7 @@ Không cần cài riêng PostgreSQL, Redis hay MinIO: Docker tự tải. Cần m
 
 ### Cài phần mềm
 
-**Windows:** chạy trong WSL2. Mở PowerShell bằng quyền quản trị, chạy `wsl --install -d Ubuntu`, khởi động lại máy. Cài [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), vào Settings → Resources → WSL integration và bật Ubuntu. Các bước sau làm trong cửa sổ Ubuntu. Để mã nguồn trong `~/`, đừng để trong `/mnt/c`, vì ở đó chạy rất chậm.
+**Windows, khi cần sửa code hoặc dùng Docker:** chạy trong WSL2. Mở PowerShell bằng quyền quản trị, chạy `wsl --install -d Ubuntu`, khởi động lại máy. Cài [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), vào Settings → Resources → WSL integration và bật Ubuntu. Các bước sau làm trong cửa sổ Ubuntu. Để mã nguồn trong `~/`, đừng để trong `/mnt/c`, vì ở đó chạy rất chậm.
 
 **Ubuntu, WSL:**
 
@@ -75,7 +94,7 @@ make -C stayflow_be sample
 | Địa chỉ | Trang |
 |---|---|
 | http://127.0.0.1:8080 | Trang giới thiệu |
-| http://127.0.0.1:8080/manage | Trang quản lý. Lần đầu: `manage` / `manage@12345`, hãy đổi ngay |
+| http://127.0.0.1:8080/manage | Trang quản lý. Lần đầu: `manage` / `manage@12345`, app bắt đổi ngay |
 | http://127.0.0.1:9101 | Kho ảnh MinIO, tên `stayflow`, mật khẩu là `secret_key` ở mục `s3` trong `local.yaml` |
 
 ### Khi đang sửa code

@@ -83,6 +83,7 @@ type Actor struct {
 	GrantRole          string     `json:"grant_role,omitempty"`
 	GrantEndsAt        *time.Time `json:"grant_ends_at,omitempty"`
 	MustChangePassword bool       `json:"must_change_password"`
+	TwoStep            bool       `json:"two_step"`
 }
 
 // SeesNames: người chỉ có quyền phòng, như nhân viên dọn phòng, không thấy tên khách.

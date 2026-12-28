@@ -7,7 +7,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -18,21 +17,9 @@ import (
 
 // ───────────── Gia hạn hợp đồng bằng phụ lục ─────────────
 
-// billedMonths là các tháng đã có phiếu còn hiệu lực, kèm lúc lập phiếu.
-func billedMonths(ctx context.Context, q *repo.Queries, bookingID int64) (map[day.Day]time.Time, error) {
-	list, err := q.ListInvoicesOfBooking(ctx, bookingID)
-	out := map[day.Day]time.Time{}
-	for _, i := range list {
-		if i.Kind == "MONTHLY" && i.Status != "VOID" {
-			out[i.PeriodStart] = i.CreatedAt
-		}
-	}
-	return out, err
-}
-
 // priceMonths: các tháng được chọn để bắt đầu giá mới. Hết hạn giữa tháng thì tháng đó nửa cũ nửa mới, hai bên tự chọn.
 // Tháng đã lập phiếu thì giữ giá trên phiếu nên không chọn được.
-func priceMonths(checkOut day.Day, billed map[day.Day]time.Time) (out []day.Day) {
+func priceMonths(checkOut day.Day, billed map[day.Day]repo.BilledRentRow) (out []day.Day) {
 	month := checkOut.MonthStart()
 	free := func(m day.Day) bool { _, ok := billed[m]; return !ok }
 	if free(month) {
@@ -65,9 +52,9 @@ func (s *Service) RenewalOptions(ctx context.Context, _ *Actor, id int64) (*Rene
 	if b.Type != "LONG_TERM" || b.Status != "CHECKED_IN" {
 		return nil, apperr.Bad("Chỉ lập phụ lục gia hạn cho khách thuê theo tháng đang ở.")
 	}
-	billed, err := billedMonths(ctx, s.q, id)
+	billed, err := s.q.BilledRent(ctx, id)
 	latest := day.Max(b.CheckOut, day.Today())
-	return &RenewalOptions{Version: b.Version, CheckOut: b.CheckOut, MinCheckOut: latest.Add(1), NewCheckOut: latest.AddMonths(6), Price: *b.MonthlyPrice, Deposit: b.DepositRequired, PriceMonths: priceMonths(b.CheckOut, billed)}, err
+	return &RenewalOptions{Version: b.Version, CheckOut: b.CheckOut, MinCheckOut: latest.Add(1), NewCheckOut: latest.AddMonths(6), Price: *b.MonthlyPrice, Deposit: b.DepositRequired, PriceMonths: priceMonths(b.CheckOut, billedMonths(billed))}, err
 }
 
 type RenewalInput struct {
@@ -106,11 +93,11 @@ func (s *Service) CreateRenewal(ctx context.Context, actor *Actor, id int64, in 
 		if err := checkRange(b.Type, b.CheckIn, in.CheckOut); err != nil {
 			return Log{}, err
 		}
-		billed, err := billedMonths(ctx, q, id)
+		billed, err := q.BilledRent(ctx, id)
 		if err != nil {
 			return Log{}, err
 		}
-		changed, months := in.Price != oldPrice, priceMonths(b.CheckOut, billed)
+		changed, months := in.Price != oldPrice, priceMonths(b.CheckOut, billedMonths(billed))
 		if !changed {
 			in.PriceFrom = months[len(months)-1]
 		} else if !slices.Contains(months, in.PriceFrom) {
@@ -181,7 +168,7 @@ func (s *Service) CancelRenewal(ctx context.Context, actor *Actor, renewalID int
 			return Log{}, err
 		}
 		renewals, e1 := q.ListRenewals(ctx, b.ID) // đọc lại sau khi khóa
-		billed, e2 := billedMonths(ctx, q, b.ID)
+		billed, e2 := q.BilledRent(ctx, b.ID)
 		if e1 != nil || e2 != nil {
 			return Log{}, errors.Join(e1, e2)
 		}
@@ -196,9 +183,10 @@ func (s *Service) CancelRenewal(ctx context.Context, actor *Actor, renewalID int
 		case r.OldCheckOut < day.Today():
 			return Log{}, apperr.Bad("Đã qua ngày trả cũ " + r.OldCheckOut.VN() + ". Khách muốn đi thì hãy làm trả phòng.")
 		}
-		for m, at := range billed {
+		for _, x := range billed {
+			m, _ := rentMonth(x.Description)
 			// Tháng trả phòng cũ mà lập phiếu sau phụ lục thì đã tính theo ngày trả mới.
-			if m >= r.OldCheckOut || (m == r.OldCheckOut.MonthStart() && at.After(r.CreatedAt)) || (r.NewPrice != r.OldPrice && m >= r.PriceFrom) {
+			if m >= r.OldCheckOut || (m == r.OldCheckOut.MonthStart() && x.CreatedAt.After(r.CreatedAt)) || (r.NewPrice != r.OldPrice && m >= r.PriceFrom) {
 				return Log{}, apperr.Bad("Đã lập phiếu tháng " + m.VN()[3:] + " theo phụ lục này. Hãy hủy phiếu đó trước.")
 			}
 		}

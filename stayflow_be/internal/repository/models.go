@@ -421,7 +421,7 @@ type LostItem struct {
 
 type Maintenance struct {
 	ID            int64     `json:"id"`
-	RoomID        int64     `json:"room_id"`
+	RoomID        *int64    `json:"room_id"`
 	Equipment     string    `json:"equipment"`
 	Description   string    `json:"description"`
 	Status        string    `json:"status"`
@@ -805,6 +805,10 @@ type User struct {
 	Version            int32      `json:"version"`
 	CreatedAt          time.Time  `json:"created_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
+	TotpEnc            []byte     `json:"totp_enc"`
+	TotpPending        []byte     `json:"totp_pending"`
+	TotpStep           int64      `json:"totp_step"`
+	RecoveryHashes     []string   `json:"recovery_hashes"`
 }
 
 type UtilityBill struct {

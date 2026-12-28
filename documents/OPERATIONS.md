@@ -2,7 +2,7 @@
 
 ## Cài lần đầu trên máy
 
-Chưa có Go, Node.js hay Docker thì xem [SETUP.md](SETUP.md).
+Windows: bấm đúp `StayFlow.cmd`, xem [phần 0 của SETUP.md](SETUP.md). Các lệnh dưới đây dành cho máy chạy Docker. Chưa có Go, Node.js hay Docker thì xem [SETUP.md](SETUP.md).
 
 Cách nhanh: `./scripts/stayflow.sh setup` rồi `./scripts/stayflow.sh start`. Chạy lại không ghi đè khóa hay dữ liệu. Muốn làm từng bước thì vào `stayflow_be`:
 
@@ -15,6 +15,27 @@ Cách nhanh: `./scripts/stayflow.sh setup` rồi `./scripts/stayflow.sh start`. 
 | `make dev` | Chạy API |
 
 Mật khẩu của 4 tài khoản kia nằm trong `data/mat-khau-ban-dau.txt`. Phát cho từng người xong thì xóa file này.
+
+## Chuyển dữ liệu từ bản cũ
+
+Dành cho người đang dùng StayFlow bản Next.js (thư mục có `data\stayflow.db`). Công cụ **chỉ đọc** bản cũ, không sửa gì ở đó.
+
+1. Tắt app bản cũ và sao lưu nó một lần.
+2. Chạy thử, chưa ghi gì:
+
+```powershell
+.\StayFlow.cmd chuyen "D:\thu-muc-ban-cu\data"
+```
+
+3. Đọc bảng đối chiếu: số khách, số đặt phòng, tiền phải trả, đã trả, tiền cọc đang giữ, doanh thu và chi phí từng tháng, số file. Có dòng nào ghi **LỆCH** thì dừng lại, đừng chuyển.
+4. Chuyển thật: thêm `chay-that` vào cuối lệnh. Lệch một dòng là hủy hết, không chuyển dở dang.
+
+- Chỉ chuyển được vào bản mới còn trống. Đã có khách hoặc đặt phòng thì công cụ từ chối.
+- Mọi người đăng nhập bằng tên và mật khẩu của bản cũ. Tài khoản `manage` và các tài khoản tạo sẵn của bản mới bị khóa.
+- Mật khẩu email không chuyển sang, phải điền lại nếu dùng.
+- Giữ thư mục bản cũ cho tới khi bạn đã đối chiếu xong bằng mắt vài khách.
+
+Không dùng Windows: `go run ./cmd/tool import-old <thư mục data> [chay-that]` trong `stayflow_be`, máy cần có Node.js.
 
 ## Khóa mã hóa (encryption_key)
 
@@ -33,7 +54,7 @@ openssl rand -base64 32
 
 ## Việc phải làm trước khi dùng thật
 1. `make clear-sample` để xóa dữ liệu mẫu.
-2. Đổi mật khẩu tài khoản `manage`.
+2. Đăng nhập `manage` một lần để đặt mật khẩu mới, app bắt đổi ngay. Mật khẩu ban đầu nằm công khai trong mã nguồn.
 3. Chép `encryption_key` trong `config/local.yaml` ra giấy, cất hai nơi khác máy chủ. **Mất khóa là mất số giấy tờ, ảnh và mọi bản sao lưu.** Không lưu khóa chung chỗ với bản sao lưu.
 4. Đặt `backup.remote_dir` tới một nơi **ngoài máy này**, ví dụ thư mục Google Drive hoặc ổ cứng khác. MinIO đi kèm nằm cùng máy, máy hỏng là mất cả hai.
 5. Điền Cấu hình: tên, địa chỉ, tài khoản ngân hàng, giá điện nước. Quét thử mã QR.
@@ -81,6 +102,8 @@ Nhờ một quản lý khác đặt lại trong mục Tài khoản. Nếu không
 cd stayflow_be && go run ./cmd/tool reset-password manage
 ```
 
+Đặt lại mật khẩu cũng tắt đăng nhập hai bước của tài khoản đó, nên mất điện thoại vẫn vào lại được.
+
 ## Đưa lên máy chủ (VPS)
 
 1. Build:
@@ -125,7 +148,7 @@ WantedBy=multi-user.target
 ```
 
 6. Tường lửa chỉ mở 22, 80, 443. Không mở 8080, 5440, 9100, 9101, 6390.
-7. Ở môi trường `prod`, tài khoản `manage` tạo mới bị bắt đổi mật khẩu ngay lần đầu.
+7. Mỗi quản lý bật **đăng nhập hai bước** (bấm tên mình ở góc dưới bên trái) trước khi cho tên miền chạy. Từ lúc này ai cũng mở được trang đăng nhập.
 
 Phần này viết theo cấu hình của app, **chưa chạy thử trên một VPS thật**.
 
@@ -134,6 +157,8 @@ Sao lưu, build bản mới, chép đè `bin/` và `dist/`, khởi động lại
 
 ## Dùng từ điện thoại cùng Wi-Fi
 Chỉ để thử, vì đường truyền chưa mã hóa. Chạy `npm run dev -- --host` rồi mở địa chỉ Network hiện ra. Chạy trong WSL2 thì cần bật `networkingMode=mirrored` trong `.wslconfig`. Wi-Fi của khách phải tách khỏi Wi-Fi này.
+
+Trên Windows dùng `StayFlow.cmd`: đổi `server.host` trong `stayflow_be\config\local.yaml` thành `0.0.0.0`, mở lại app, cho phép khi tường lửa hỏi (chỉ chọn mạng riêng), rồi vào `http://<địa chỉ IP của máy>:8080` từ điện thoại. Cách này **chưa thử trên điện thoại thật**.
 
 ## Thư báo khi có khách hỏi phòng
 

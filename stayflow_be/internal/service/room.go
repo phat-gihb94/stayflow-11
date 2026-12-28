@@ -283,7 +283,7 @@ func (s *Service) Calendar(ctx context.Context, actor *Actor, from, to day.Day) 
 // ───────────── Bảo trì ─────────────
 
 type MaintenanceInput struct {
-	RoomID       int64    `json:"room_id" binding:"required"`
+	RoomID       *int64   `json:"room_id"` // bỏ trống là khu vực chung
 	Equipment    string   `json:"equipment" binding:"required,max=100"`
 	Description  string   `json:"description" binding:"max=1000"`
 	DueDate      *day.Day `json:"due_date"`
@@ -320,7 +320,7 @@ func (s *Service) FinishMaintenance(ctx context.Context, actor *Actor, id int64,
 		}
 		err = q.FinishMaintenance(ctx, repo.FinishMaintenanceParams{ID: id, PerformedDate: &in.Date})
 		if err == nil && in.Cost > 0 {
-			_, err = q.CreateExpense(ctx, repo.CreateExpenseParams{Date: in.Date, Category: "REPAIR", Amount: in.Cost, RoomID: &m.RoomID, MaintenanceID: &id, Description: m.Equipment})
+			_, err = q.CreateExpense(ctx, repo.CreateExpenseParams{Date: in.Date, Category: "REPAIR", Amount: in.Cost, RoomID: m.RoomID, MaintenanceID: &id, Description: m.Equipment})
 		}
 		if err == nil && m.IntervalDays != nil {
 			_, err = q.CreateMaintenance(ctx, repo.CreateMaintenanceParams{RoomID: m.RoomID, Equipment: m.Equipment, Description: m.Description,

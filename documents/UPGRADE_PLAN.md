@@ -66,10 +66,11 @@
 
 ## Đợt 6. Chuyển sang dùng thật
 
-- Công cụ chuyển dữ liệu từ bản cũ (SQLite) sang PostgreSQL, gồm ảnh giấy tờ. Chỉ đọc dữ liệu cũ, không sửa. Đối chiếu tổng tiền và số lượng sau khi chuyển.
-- Cách cài và chạy đơn giản trên Windows.
-- Đăng nhập hai bước, trước khi đưa lên máy chủ.
-- Bắt đổi mật khẩu mặc định của `manage` ở mọi môi trường, vì mật khẩu này nằm công khai trên GitHub.
+- Công cụ chuyển dữ liệu từ bản cũ (SQLite) sang PostgreSQL, gồm ảnh giấy tờ. Chỉ đọc dữ liệu cũ, không sửa. Đối chiếu tổng tiền và số lượng sau khi chuyển. **Xong 28/12/2026.** Mới thử bằng dữ liệu giả làm từ chính code bản cũ, chưa chuyển dữ liệu thật.
+- Cách cài và chạy đơn giản trên Windows. **Xong 28/12/2026.** `StayFlow.cmd`, không cần Docker hay WSL.
+- Đăng nhập hai bước, trước khi đưa lên máy chủ. **Xong 28/12/2026.** Mỗi người tự bật, kèm 8 mã dự phòng.
+- Bắt đổi mật khẩu mặc định của `manage` ở mọi môi trường, vì mật khẩu này nằm công khai trên GitHub. **Xong 28/12/2026.**
+- Làm thêm vì bản cũ có mà bản mới thiếu: trả lại tiền phòng tháng đã thu khi khách tháng đi sớm, bảo trì cho khu vực chung. **Xong 28/12/2026.**
 
 ## Mỗi việc xong khi
 

@@ -8,7 +8,7 @@ interface Auth {
   loading: boolean;
   error: string;
   can: (permission: string) => boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string, code?: string) => Promise<void>;
   logout: () => Promise<void>;
   reload: () => Promise<void>;
 }
@@ -47,8 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user, loading, error, reload,
       can: (permission) => user?.permissions.includes(permission) ?? false,
-      login: async (username, password) => {
-        await api.post("/auth/login", { username, password });
+      login: async (username, password, code = "") => {
+        await api.post("/auth/login", { username, password, code });
         forget(client);
         await reload();
       },

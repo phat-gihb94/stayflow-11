@@ -4,6 +4,7 @@ package tests
 import (
 	"bytes"
 	"context"
+	"encoding/base32"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -194,7 +196,7 @@ func path(f string, id int64) string { return fmt.Sprintf(f, id) }
 
 func TestEveryRouteHasPermission(t *testing.T) {
 	e := setup(t)
-	open := []string{"/auth/logout", "/me", "/me/password", "/lookups"} // tên trong danh mục không phải dữ liệu riêng
+	open := []string{"/auth/logout", "/me", "/me/password", "/me/two-step", "/me/two-step/confirm", "/me/two-step/off", "/lookups"} // tên trong danh mục không phải dữ liệu riêng
 	known := []string{}
 	for _, p := range constants.Permissions {
 		known = append(known, p.Code)
@@ -267,6 +269,8 @@ func TestLoginThrottle(t *testing.T) {
 func TestDefaultAdmin(t *testing.T) {
 	e := setup(t)
 	e.must("POST", "/auth/login", map[string]any{"username": "manage", "password": "manage@12345"})
+	e.expect(403, "MUST_CHANGE_PASSWORD", "GET", "/users", nil) // mật khẩu này nằm công khai trong mã nguồn
+	e.must("POST", "/me/password", map[string]any{"current_password": "manage@12345", "new_password": "mat-khau-moi-2027"})
 	e.must("GET", "/users", nil)
 }
 
@@ -278,6 +282,45 @@ func TestMustChangePassword(t *testing.T) {
 	e.expect(400, "INVALID", "POST", "/me/password", map[string]any{"current_password": p.Password, "new_password": "ngan"})
 	e.must("POST", "/me/password", map[string]any{"current_password": p.Password, "new_password": "mat-khau-moi-2027"})
 	e.must("GET", "/rooms", nil)
+}
+
+func TestTwoStepLogin(t *testing.T) {
+	e := setup(t)
+	const password = "mat-khau-moi-2027"
+	p, _ := e.Service.ResetByUsername(context.Background(), "quanly1")
+	login := func(code string) (int, any) {
+		status, out := e.do("POST", "/auth/login", map[string]any{"username": "quanly1", "password": password, "code": code})
+		return status, out["code"]
+	}
+	e.must("POST", "/auth/login", map[string]any{"username": "quanly1", "password": p.Password})
+	e.must("POST", "/me/password", map[string]any{"current_password": p.Password, "new_password": password})
+	e.expect(400, "INVALID", "POST", "/me/two-step", map[string]any{"current_password": "sai"})
+	secret, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(e.must("POST", "/me/two-step", map[string]any{"current_password": password}).(map[string]any)["secret"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := login(""); s != 200 {
+		t.Fatal("chưa xác nhận mà đã bắt nhập mã")
+	}
+	now := time.Now().Unix() / 30
+	e.expect(400, "INVALID", "POST", "/me/two-step/confirm", map[string]any{"code": cryptox.TOTPCode(secret, now-50)})
+	codes := e.must("POST", "/me/two-step/confirm", map[string]any{"code": cryptox.TOTPCode(secret, now)}).([]any)
+	if len(codes) != 8 || !e.must("GET", "/me", nil).(map[string]any)["two_step"].(bool) {
+		t.Fatal("chưa bật được:", codes)
+	}
+	for _, c := range []struct {
+		code   string
+		status int
+		answer string
+	}{{"", 401, "NEED_CODE"}, {"000000x", 401, "WRONG_CODE"}, {cryptox.TOTPCode(secret, now), 401, "WRONG_CODE"}, // mã vừa dùng để bật
+		{strings.ToLower(codes[0].(string)), 200, "OK"}, {codes[0].(string), 401, "WRONG_CODE"}, {cryptox.TOTPCode(secret, now+1), 200, "OK"}} {
+		if s, a := login(c.code); s != c.status || a != c.answer {
+			t.Fatalf("mã %q: %d %v, cần %d %s", c.code, s, a, c.status, c.answer)
+		}
+	}
+	// Mất điện thoại: người khác đặt lại mật khẩu là vào được, không cần mã.
+	p, _ = e.Service.ResetByUsername(context.Background(), "quanly1")
+	e.must("POST", "/auth/login", map[string]any{"username": "quanly1", "password": p.Password})
 }
 
 func TestNoPrivilegeEscalation(t *testing.T) {
@@ -422,6 +465,40 @@ func TestNoDoubleBooking(t *testing.T) {
 	}
 }
 
+// Khách tháng trả phòng sớm: phiếu tháng sau đã lập và đã trả tiền thì trừ lại tiền phòng rồi hoàn cho khách.
+func TestLeaveEarly(t *testing.T) {
+	e := setup(t)
+	e.login("quanly1", "OWNER")
+	today := day.Today()
+	id := e.book("P201", "LONG_TERM", today, today.AddMonths(6), nil)
+	e.must("POST", path("/bookings/%d/check-in", id), map[string]any{"electric": 100, "water": 10, "deposit": map[string]any{"amount": 8_000_000, "method": "CASH"}})
+	next := today.NextMonth()
+	e.must("POST", "/monthly", map[string]any{"month": next, "due_date": next, "readings": []any{map[string]any{"booking_id": id, "electric": 100, "water": 10}}})
+	inv := scalar[int64](e, "SELECT id FROM invoices WHERE booking_id = $1 AND period_start = $2", id, next)
+	e.must("POST", path("/invoices/%d/payments", inv), map[string]any{"amount": 8_000_000, "method": "CASH", "direction": "IN", "date": today})
+	first := scalar[int64](e, "SELECT sum(total)::bigint FROM invoices WHERE booking_id = $1 AND period_start < $2", id, next)
+
+	out := map[string]any{"electric": 110, "water": 10, "apply_deposit": true, "refund_deposit": true, "refund_method": "CASH", "dry_run": true}
+	r := e.must("POST", path("/bookings/%d/check-out", id), out).(map[string]any)
+	stayed := int64(2_000_000) // ở một đêm là 25%
+	if first < stayed || r["rent_refund"] != 8_000_000.0 || r["remaining"] != 0.0 || r["deposit_refund"] != float64(8_000_000-stayed-35_000) {
+		t.Fatal("quyết toán trả sớm sai:", first, r)
+	}
+	delete(out, "dry_run")
+	out["refund_deposit"] = false
+	if m := e.expect(409, "CONFIRM", "POST", path("/bookings/%d/check-out", id), out)["message"].(string); !strings.Contains(m, "hoàn khách 8.000.000") {
+		t.Fatal("chưa hoàn mà không nhắc:", m)
+	}
+	out["refund_deposit"] = true
+	e.must("POST", path("/bookings/%d/check-out", id), out)
+	if got := scalar[int64](e, "SELECT sum(total)::bigint FROM invoices WHERE booking_id = $1", id); got != stayed+35_000 {
+		t.Fatal("tổng phải trả sau khi trừ lại:", got)
+	}
+	if got := e.revenue(today, today); got != stayed+35_000 {
+		t.Fatal("doanh thu sau khi hoàn:", got)
+	}
+}
+
 // Ví dụ 1, 2, 4 trong SPEC mục 4.7: khách dài hạn từ lúc nhận phòng tới lúc trả.
 func TestSpecLongTerm(t *testing.T) {
 	e := setup(t)
@@ -459,6 +536,7 @@ func TestSpecLongTerm(t *testing.T) {
 	// VD4: trả phòng. Nợ điện nước 600.000, hư hỏng 400.000, cọc 8.000.000.
 	e.sql("UPDATE bookings SET check_in = date_trunc('month', now())::date, check_out = (date_trunc('month', now()) + interval '6 month')::date WHERE id = $1", id)
 	e.sql("INSERT INTO invoices (number, booking_id, kind, title, period_start, period_end, total, due_date) SELECT 'X1', $1, 'MONTHLY', 'x', date_trunc('month', now())::date, now()::date, 0, now()::date", id)
+	e.sql("INSERT INTO invoice_items (invoice_id, type, description, unit_price, amount) SELECT id, 'ROOM', 'Tiền phòng tháng ' || to_char(period_start, 'MM/YYYY'), 0, 0 FROM invoices WHERE number = 'X1'")
 	e.sql("UPDATE invoices SET status = 'PAID' WHERE number = 'X1'")
 	before := e.revenue(day.Today(), day.Today())
 	out := map[string]any{"electric": 200 + 600_000/3500.0 - 0, "water": 15, "charges": []any{map[string]any{"type": "DAMAGE", "description": "Vỡ gương", "quantity": 1, "unit_price": 400_000}},
@@ -664,6 +742,7 @@ func TestBackupAcrossUpgrade(t *testing.T) {
 	e.sql("ALTER TABLE rooms DROP COLUMN description_vi, DROP COLUMN description_en, DROP COLUMN seo_title_vi, DROP COLUMN seo_title_en, DROP COLUMN seo_description_vi, DROP COLUMN seo_description_en, DROP COLUMN is_public, DROP COLUMN status_id, DROP COLUMN status_note, DROP COLUMN status_at")
 	e.sql("DROP TABLE booking_renewals, contract_settings, confirm_template; ALTER TABLE bookings DROP COLUMN confirm_sent_at, DROP COLUMN confirm_sent_via, DROP COLUMN confirm_sent_by; ALTER TABLE booking_changes DROP CONSTRAINT booking_changes_type_check, ADD CONSTRAINT booking_changes_type_check CHECK (type IN ('EXTEND','SHORTEN','MOVE_ROOM'))")
 	e.sql("ALTER TABLE files DROP COLUMN visitor_id")
+	e.sql("ALTER TABLE users DROP COLUMN totp_enc, DROP COLUMN totp_pending, DROP COLUMN totp_step, DROP COLUMN recovery_hashes")
 	e.sql("DROP TABLE visitors, data_requests; ALTER TABLE booking_guests DROP COLUMN permit_reminded_at, DROP COLUMN permit_reminded_for, DROP COLUMN permit_reminded_by")
 	e.sql("ALTER TABLE files DROP CONSTRAINT IF EXISTS files_check, DROP COLUMN room_id, DROP COLUMN site_slot, DROP COLUMN post_id, ADD CONSTRAINT files_check CHECK ((guest_id IS NULL) <> (booking_id IS NULL))")
 	e.sql("ALTER TABLE bookings ADD CONSTRAINT bookings_source_check CHECK (source <> '')")

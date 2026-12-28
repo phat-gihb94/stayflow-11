@@ -16,12 +16,14 @@ import (
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/app"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/backup"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/config"
+	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/legacy"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/seed"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/day"
 )
 
 const usage = `Cách dùng: go run ./cmd/tool <lệnh>
   init                    tạo config/local.yaml với mật khẩu và khóa ngẫu nhiên
+  native [lệnh]           chạy không cần Docker: bật PostgreSQL bản giải nén rồi chạy app, hoặc chạy một lệnh khác trong danh sách này
   compose <lệnh>          chạy docker compose với mật khẩu lấy từ config/local.yaml, VD: compose up -d --wait
   seed                    tạo 4 tài khoản và 11 phòng ban đầu
   sample                  thêm dữ liệu mẫu để xem thử
@@ -31,6 +33,7 @@ const usage = `Cách dùng: go run ./cmd/tool <lệnh>
   restore <tên file>      khôi phục từ một bản trong thư mục sao lưu
   open-backup <file> [nơi lưu]  giải mã bản .sfb ra Excel và ảnh, hoặc giải mã một ảnh tải từ MinIO
   pull-backups            tải mọi bản sao lưu từ kho S3 về máy này (khi dựng máy mới)
+  import-old <thư mục data của bản cũ> [chay-that]  chuyển dữ liệu từ bản cũ; không có chay-that thì chỉ chạy thử, không ghi gì
   move-files              chép ảnh trong storage.upload_dir vào kho S3`
 
 func main() {
@@ -45,7 +48,10 @@ func run(args []string) error {
 		return errors.New(usage)
 	}
 	if args[0] == "init" {
-		return initConfig()
+		return initConfig(false)
+	}
+	if args[0] == "native" {
+		return native(args[1:])
 	}
 	if args[0] == "open-backup" && (len(args) == 2 || len(args) == 3) {
 		return openBackup(args[1:])
@@ -90,6 +96,8 @@ func run(args []string) error {
 			fmt.Printf("Mật khẩu tạm của %s: %s\n", p.Username, p.Password)
 		}
 		return err
+	case args[0] == "import-old" && (len(args) == 2 || len(args) == 3 && args[2] == "chay-that"):
+		return importOld(ctx, a, args[1], len(args) == 2)
 	case args[0] == "restore" && len(args) == 2:
 		fmt.Print("Toàn bộ dữ liệu hiện tại sẽ bị thay. Gõ KHOI PHUC để tiếp tục: ")
 		var x, y string
@@ -102,7 +110,30 @@ func run(args []string) error {
 	return errors.New(usage)
 }
 
-func initConfig() error {
+// importOld chuyển dữ liệu bản cũ sang database đang trống. Bản cũ chỉ được đọc.
+func importOld(ctx context.Context, a *app.App, dir string, dryRun bool) error {
+	dump, err := legacy.Read(ctx, dir)
+	if err != nil {
+		return err
+	}
+	report, err := legacy.Run(ctx, a.Pool, a.Service, dump, dryRun)
+	if err != nil {
+		return err
+	}
+	fmt.Print(report)
+	switch {
+	case !report.OK:
+		return errors.New("có chỗ lệch, nên không ghi gì vào bản mới. Dữ liệu bản cũ vẫn nguyên")
+	case dryRun:
+		fmt.Println("Đây là chạy thử: mọi số đều khớp, chưa ghi gì vào bản mới. Thêm chay-that vào cuối lệnh để chuyển thật.")
+	default:
+		fmt.Println("Đã chuyển xong, mọi số đều khớp. Dữ liệu bản cũ vẫn nguyên.")
+	}
+	return nil
+}
+
+// initConfig: withoutDocker thì để trống Redis và MinIO (app tự dùng bộ nhớ và thư mục data), và chọn cổng chưa ai dùng.
+func initConfig(withoutDocker bool) error {
 	const target = "config/local.yaml"
 	if old, err := os.ReadFile(target); err == nil {
 		return addMissing(target, string(old)) // không bao giờ ghi đè: mất encryption_key cũ là mất dữ liệu đã mã hóa
@@ -114,12 +145,17 @@ func initConfig() error {
 	key := make([]byte, 32)
 	_, _ = rand.Read(key)
 	password, secret, redis := randomHex(24), randomHex(24), randomHex(24)
-	out := strings.Replace(string(raw), `encryption_key: ""`, fmt.Sprintf("encryption_key: %q", base64.StdEncoding.EncodeToString(key)), 1)
+	out := strings.Replace(strings.ReplaceAll(string(raw), "\r\n", "\n"), `encryption_key: ""`, fmt.Sprintf("encryption_key: %q", base64.StdEncoding.EncodeToString(key)), 1)
 	out = strings.Replace(out, `password: ""`, fmt.Sprintf("password: %q", password), 1)
-	out = strings.Replace(out, `addr: ""  `, `addr: "127.0.0.1:6390"  `, 1)
-	out = strings.Replace(out, `password: ""`, fmt.Sprintf("password: %q", redis), 1) // ô password trống còn lại là của Redis
-	out = strings.Replace(out, `endpoint: ""`, `endpoint: "127.0.0.1:9100"`, 1)
-	out = strings.Replace(out, `secret_key: ""`, fmt.Sprintf("secret_key: %q", secret), 1)
+	if withoutDocker {
+		out = strings.Replace(out, "port: 5440", fmt.Sprintf("port: %d", freePort(5440)), 1)
+		out = strings.Replace(out, "port: 8080", fmt.Sprintf("port: %d", freePort(8080)), 1)
+	} else {
+		out = strings.Replace(out, `addr: ""  `, `addr: "127.0.0.1:6390"  `, 1)
+		out = strings.Replace(out, `password: ""`, fmt.Sprintf("password: %q", redis), 1) // ô password trống còn lại là của Redis
+		out = strings.Replace(out, `endpoint: ""`, `endpoint: "127.0.0.1:9100"`, 1)
+		out = strings.Replace(out, `secret_key: ""`, fmt.Sprintf("secret_key: %q", secret), 1)
+	}
 	out = strings.Replace(out, "# Mẫu cấu hình. KHÔNG điền bí mật vào file này.\n# Chạy `make init` để tạo config/local.yaml với mật khẩu và khóa ngẫu nhiên.\n",
 		"# Cấu hình thật, có khóa bí mật. KHÔNG đưa lên git, không gửi qua chat.\n# Chép encryption_key ra một nơi an toàn khác máy này.\n", 1)
 	if err := os.WriteFile(target, []byte(out), 0o600); err != nil {

@@ -564,7 +564,7 @@ FROM maintenances m WHERE m.room_id = $1 ORDER BY m.status DESC, COALESCE(m.perf
 
 type RoomMaintenancesRow struct {
 	ID            int64     `json:"id"`
-	RoomID        int64     `json:"room_id"`
+	RoomID        *int64    `json:"room_id"`
 	Equipment     string    `json:"equipment"`
 	Description   string    `json:"description"`
 	Status        string    `json:"status"`
@@ -576,7 +576,7 @@ type RoomMaintenancesRow struct {
 	Cost          int64     `json:"cost"`
 }
 
-func (q *Queries) RoomMaintenances(ctx context.Context, roomID int64) ([]RoomMaintenancesRow, error) {
+func (q *Queries) RoomMaintenances(ctx context.Context, roomID *int64) ([]RoomMaintenancesRow, error) {
 	rows, err := q.db.Query(ctx, roomMaintenances, roomID)
 	if err != nil {
 		return nil, err

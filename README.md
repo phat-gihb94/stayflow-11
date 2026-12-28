@@ -20,6 +20,7 @@ Hệ thống quản lý một tòa căn hộ 11 phòng ở Việt Nam, cho thuê
 
 | Thư mục | Nội dung |
 |---|---|
+| `StayFlow.cmd` | Windows: bấm đúp để chạy, không cần Docker |
 | `scripts/stayflow.sh` | Cài, chạy, sao lưu bằng một lệnh |
 | `scripts/open-backup.sh` | Giải mã bản sao lưu ra file Excel, file SQL và ảnh |
 | `scripts/README.md` | Giới thiệu từng script |
@@ -30,7 +31,9 @@ Hệ thống quản lý một tòa căn hộ 11 phòng ở Việt Nam, cho thuê
 
 ## Chạy trên máy mình
 
-Cần Go 1.26, Node.js 22 trở lên, make và Docker. Xem máy còn thiếu gì:
+**Windows:** cài Go, Node.js, PostgreSQL 17 rồi bấm đúp `StayFlow.cmd`. Xem [phần 0 của Cài đặt và chạy](documents/SETUP.md).
+
+**macOS, Linux, hoặc sửa code:** cần Go 1.26, Node.js 22 trở lên, make và Docker. Xem máy còn thiếu gì:
 
 ```bash
 ./scripts/stayflow.sh doctor
@@ -53,7 +56,7 @@ Rồi chạy:
 | http://127.0.0.1:8080 | Trang giới thiệu cho khách |
 | http://127.0.0.1:8080/manage | Trang quản lý, đăng nhập `manage` / `manage@12345` |
 
-**Đổi mật khẩu này trước khi cho máy khác truy cập.** Đang sửa code thì dùng `./scripts/stayflow.sh dev` và mở http://localhost:5173. Các lệnh khác: `./scripts/stayflow.sh help`.
+App bắt đổi mật khẩu này ở lần đăng nhập đầu. Đang sửa code thì dùng `./scripts/stayflow.sh dev` và mở http://localhost:5173. Các lệnh khác: `./scripts/stayflow.sh help`.
 
 Muốn có dữ liệu để xem thử, chạy `make sample` trong `stayflow_be`. Xóa bằng `make clear-sample`.
 
@@ -96,7 +99,7 @@ Test BE cần `make db` đang bật. Test dùng database riêng, không đụng 
 
 ## Trước khi dùng thật
 
-1. Đổi mật khẩu tài khoản `manage`.
+1. Đăng nhập `manage` để đặt mật khẩu mới, rồi bật đăng nhập hai bước.
 2. Điền tài khoản ngân hàng, địa chỉ, số điện thoại trong **Cấu hình**. Sai tài khoản thì mã QR trong hóa đơn cũng sai.
 3. Chọn cách ghi thuế trong **Cấu hình → Thông số hệ thống**.
 4. Xóa dữ liệu mẫu nếu đã tạo.

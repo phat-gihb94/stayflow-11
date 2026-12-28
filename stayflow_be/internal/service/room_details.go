@@ -59,7 +59,7 @@ func (s *Service) GetRoomDetail(ctx context.Context, actor *Actor, id int64) (*R
 		d.Bookings, e4 = s.q.RoomUpcoming(ctx, id)
 	}
 	if actor.Can("maintenance:view") {
-		d.Maintenances, e5 = s.q.RoomMaintenances(ctx, id)
+		d.Maintenances, e5 = s.q.RoomMaintenances(ctx, &id)
 	}
 	return d, errors.Join(e1, e2, e3, e4, e5)
 }

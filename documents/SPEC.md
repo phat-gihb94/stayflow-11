@@ -63,7 +63,8 @@ Ký hiệu: **[Giả định]** là điểm chủ nhà chưa xác nhận, xem l�
 
 **Yêu cầu bảo mật**
 - Ảnh giấy tờ chỉ xem được qua API có đăng nhập, không nằm trong `public/`.
-- Mật khẩu băm bằng thuật toán chuyên dụng. Khóa tạm thời khi nhập sai nhiều lần.
+- Mật khẩu băm bằng thuật toán chuyên dụng. Khóa tạm thời khi nhập sai nhiều lần. Tài khoản `manage` tạo sẵn luôn phải đổi mật khẩu ở lần đăng nhập đầu.
+- **Đăng nhập hai bước** (`internal/service/two_step.go`): mỗi người tự bật cho mình, dùng app xác thực trên điện thoại (chuẩn TOTP). Khóa mã hóa trong database, một mã không dùng được hai lần. Bật xong nhận 8 mã dự phòng, mỗi mã dùng một lần. Đặt lại mật khẩu cho ai thì hai bước của người đó cũng tắt, để mất điện thoại vẫn vào lại được.
 - Khoản thu và hóa đơn không xóa hẳn, chỉ hủy kèm lý do.
 - Ảnh giấy tờ tự nhắc xóa sau thời hạn cấu hình được kể từ ngày trả phòng, mặc định 12 tháng **[Giả định]**.
 - **Wi-Fi của khách phải tách khỏi Wi-Fi chạy app.** Trong mạng nhà, app dùng HTTP chưa mã hóa, mà dữ liệu có hộ chiếu của khách.
@@ -116,6 +117,7 @@ Hai loại này tách riêng hoàn toàn:
 - Đúng 7, 14, 21 đêm thuộc bậc thấp hơn **[Giả định]**.
 - Điện nước tháng trước cộng vào phiếu đầu tháng sau.
 - **Giá sau gia hạn:** mỗi phụ lục ghi tháng bắt đầu giá mới. Tháng trước mốc đó vẫn tính giá cũ (`rentAt` trong `billing.go`). Tháng đã lập phiếu thì không chọn làm mốc được.
+- **Trả phòng sớm khi đã lập phiếu:** tính lại các tháng từ tháng trả phòng trở đi theo số đêm ở thật. Phần đã tính dư thành dòng trừ "Tiền phòng tháng ..., điều chỉnh từ ...%". Dư trên số khách đã trả thì hoàn ngay lúc trả phòng, hoặc để lại hóa đơn trả dư và app hỏi xác nhận (`leaveCredit`, `creditRent`). Phí tháng đã thu không trả lại.
 - **Ở thêm sau khi đã lập phiếu tháng lẻ:** phiếu đã tính theo số đêm cũ, nên phiếu kế tiếp có thêm dòng "Tiền phòng ở thêm tháng ..." bằng phần còn thiếu của tháng đó.
 
 ### 4.5. Điện nước
@@ -247,7 +249,7 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 
 ### 6.5. Dọn phòng và bảo trì
 - Danh sách phòng chờ dọn tối ưu cho điện thoại, một nút "Đã dọn xong".
-- Báo hỏng, đồ thất lạc, lịch bảo trì định kỳ.
+- Báo hỏng, đồ thất lạc, lịch bảo trì định kỳ. Việc bảo trì gắn với một phòng hoặc với khu vực chung.
 
 ### 6.6. Báo cáo
 - Theo tháng và năm: thực thu (ngắn hạn, dài hạn), chi phí theo danh mục, lợi nhuận, công nợ, tiền cọc đang giữ.
@@ -375,4 +377,7 @@ Tổng hợp ngày 26/12/2026, chủ yếu từ nguồn thứ cấp. **Cần h�
 - Thêm: mở bản sao lưu ra Excel, SQL và ảnh (`scripts/open-backup.sh`).
 - Thêm: tờ khai thuế (`tax_profile`, `tax_forms`), ảnh đồng hồ (`meter_readings.electric_photo`, `water_photo`), cột `goods` đánh dấu dòng bán hàng hóa trên hóa đơn. Sổ S1a, S2a chuyển từ tiền thực thu sang doanh thu tính thuế.
 - Thêm: ký tự đầu của mã đặt phòng theo kênh, mã trên kênh, ghi chú chung, tình trạng Đã đặt trước, giá cạnh từng phòng, các tab đặt phòng theo việc cần làm, đổi ngày nhận khi khách đến sớm.
+- Thêm: chuyển dữ liệu từ bản cũ (`internal/legacy`). Chỉ đọc bản cũ, làm trong một giao dịch, đối chiếu số lượng, tổng tiền từng tháng và số file; lệch thì hủy hết. Chỉ chạy khi bản mới chưa có khách và đặt phòng. Khách theo đêm ở bản cũ không có hóa đơn nên được lập một hóa đơn cùng số tiền; phiếu tháng giữ số cũ.
+- Thêm: chạy thẳng trên Windows bằng `StayFlow.cmd`, không cần Docker.
+- Hóa đơn trong app là phiếu nội bộ, không phải hóa đơn điện tử có mã của cơ quan thuế.
 - Chưa làm: hóa đơn điện tử, báo yêu cầu mới qua Zalo, tờ khai 01/CNKD và 01/BĐS, nhật ký ghi giá trị trước và sau, đồng bộ iCal (Phase 6), đưa lên VPS (Phase 5).

@@ -29,7 +29,7 @@ type site struct {
 }
 
 // Các trang của ứng dụng: có thật nhưng không cho lên Google.
-var appPage = regexp.MustCompile(`^/(manage|print)(/|$)|^/(login|change-password|stay)$`)
+var appPage = regexp.MustCompile(`^/(manage|print)(/|$)|^/(login|two-step|change-password|stay)$`)
 
 const csp = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 

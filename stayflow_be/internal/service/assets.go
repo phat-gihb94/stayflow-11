@@ -401,7 +401,7 @@ func (s *Service) CheckAssets(ctx context.Context, actor *Actor, id int64, in Ch
 			if x.Kind == "LOST" {
 				work = fmt.Sprintf("Mất %d cái, cần mua bù", x.Quantity)
 			}
-			m, err := q.CreateMaintenance(ctx, repo.CreateMaintenanceParams{RoomID: a.RoomID, Equipment: a.Name, Description: strings.Join(filled(work, "Đặt phòng "+b.Code, x.Note), ". ")})
+			m, err := q.CreateMaintenance(ctx, repo.CreateMaintenanceParams{RoomID: &a.RoomID, Equipment: a.Name, Description: strings.Join(filled(work, "Đặt phòng "+b.Code, x.Note), ". ")})
 			if err != nil {
 				return Log{}, err
 			}

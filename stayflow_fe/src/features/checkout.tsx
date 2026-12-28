@@ -12,14 +12,14 @@ import { money } from "@/lib/format";
 import { api, type ApiError } from "@/services/api";
 import type { BookingDetail, InvoiceItem, TaxMode } from "@/types";
 
-interface Settlement { items: InvoiceItem[]; total: number; tax_mode: TaxMode; tax_total: number; old_debt: number; deposit_used: number; deposit_refund: number; remaining: number; assets_unchecked: boolean }
+interface Settlement { items: InvoiceItem[]; total: number; tax_mode: TaxMode; tax_total: number; old_debt: number; deposit_used: number; deposit_refund: number; rent_credit: { label: string; amount: number }[]; overpaid: number; rent_refund: number; remaining: number; assets_unchecked: boolean }
 
 /** Trả phòng hai bước: nhập liệu, xem quyết toán (máy chủ tính thử), rồi mới xác nhận. */
 export function CheckOutDialog({ b, onClose }: { b: BookingDetail; onClose: () => void }) {
   const long = b.type === "LONG_TERM";
   const held = b.money?.deposit_held ?? 0;
   const last = b.readings.at(-1);
-  const [v, setV] = useState<Values>({ apply_deposit: held > 0, refund_deposit: held > 0, refund_method: "TRANSFER", electric: "", water: "" });
+  const [v, setV] = useState<Values>({ apply_deposit: held > 0, refund_deposit: true, refund_method: "TRANSFER", electric: "", water: "" });
   const [charges, setCharges] = useState<Values[]>([]);
   const [plan, setPlan] = useState<Settlement | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -60,11 +60,13 @@ export function CheckOutDialog({ b, onClose }: { b: BookingDetail; onClose: () =
             {charges.map((c, i) => { const change = (p: Values) => { setCharges(charges.map((x, n) => (n === i ? { ...x, ...p } : x))); setPlan(null); }; return <div key={i} className="grid grid-cols-[1fr_9rem_auto] items-end gap-2 [&>div]:col-span-1"><FieldInput field={{ name: "description", label: "Khoản phải trả thêm", required: true }} values={c} set={change} /><FieldInput field={{ name: "unit_price", label: "Số tiền", type: "money", required: true }} values={c} set={change} /><Button size="icon" variant="ghost" aria-label="Bỏ khoản này" onClick={() => { setCharges(charges.filter((_, n) => n !== i)); setPlan(null); }}><IconTrash /></Button></div>; })}
             <Button variant="outline" size="sm" onClick={() => { setCharges([...charges, {}]); setPlan(null); }}><IconPlus />Thêm khoản hư hỏng, phát sinh</Button>
           </div>
-          {long && held > 0 && <><FieldInput field={{ name: "apply_deposit", label: `Trừ các khoản còn nợ vào tiền cọc (đang giữ ${money(held)})`, type: "checkbox" }} values={v} set={set} /><FieldInput field={{ name: "refund_deposit", label: "Hoàn phần cọc còn lại cho khách ngay", type: "checkbox" }} values={v} set={set} />{v.refund_deposit && <FieldInput field={{ name: "refund_method", label: "Hoàn bằng", type: "select", options: [{ value: "TRANSFER", label: "Chuyển khoản" }, { value: "CASH", label: "Tiền mặt" }], half: true }} values={v} set={set} />}</>}
+          {long && <>{held > 0 && <FieldInput field={{ name: "apply_deposit", label: `Trừ các khoản còn nợ vào tiền cọc (đang giữ ${money(held)})`, type: "checkbox" }} values={v} set={set} />}<FieldInput field={{ name: "refund_deposit", label: held > 0 ? "Hoàn ngay phần cọc còn lại và tiền phòng trả thừa" : "Hoàn ngay tiền phòng trả thừa, nếu có", type: "checkbox" }} values={v} set={set} />{v.refund_deposit && <FieldInput field={{ name: "refund_method", label: "Hoàn bằng", type: "select", options: [{ value: "TRANSFER", label: "Chuyển khoản" }, { value: "CASH", label: "Tiền mặt" }], half: true }} values={v} set={set} />}</>}
           {can("rooms:door-code") && <FieldInput field={{ name: "door_code", label: "Mã cửa mới", hint: "Đổi trên khóa trước, rồi ghi lại ở đây. Khách cũ còn nhớ mã thì vẫn vào được phòng." }} values={door} set={(p) => setDoor({ ...door, ...p })} />}
         </div>
-        {plan && <div className="rounded-lg bg-muted p-4 text-sm"><ul className="space-y-1.5">{plan.items.map((i) => <Line key={i.id} label={i.description} value={i.amount} />)}{plan.tax_mode === "ADDED" && plan.tax_total !== 0 && <Line label="Thuế cộng thêm" value={plan.tax_total} />}{plan.old_debt > 0 && <Line label="Nợ từ hóa đơn trước" value={plan.old_debt} />}{plan.deposit_used > 0 && <Line label="Trừ vào tiền cọc" value={-plan.deposit_used} />}</ul>
+        {plan && <div className="rounded-lg bg-muted p-4 text-sm"><ul className="space-y-1.5">{plan.items.map((i) => <Line key={i.id} label={i.description} value={i.amount} />)}{plan.tax_mode === "ADDED" && plan.tax_total !== 0 && <Line label="Thuế cộng thêm" value={plan.tax_total} />}{plan.old_debt > 0 && <Line label="Nợ từ hóa đơn trước" value={plan.old_debt} />}{plan.rent_credit.map((c) => <Line key={c.label} label={c.label} value={c.amount} />)}{plan.deposit_used > 0 && <Line label="Trừ vào tiền cọc" value={-plan.deposit_used} />}</ul>
           <p className="mt-3 flex justify-between border-t pt-3 font-semibold"><span>Khách còn phải trả</span><span className={plan.remaining ? "text-destructive" : ""}>{money(plan.remaining)}</span></p>{plan.deposit_refund > 0 && <p className="mt-1.5 flex justify-between font-semibold"><span>Hoàn cọc cho khách</span><span>{money(plan.deposit_refund)}</span></p>}
+          {plan.rent_refund > 0 && <p className="mt-1.5 flex justify-between font-semibold"><span>Hoàn tiền phòng trả thừa</span><span>{money(plan.rent_refund)}</span></p>}
+          {plan.overpaid > plan.rent_refund && <p className="mt-3">Khách đã trả thừa {money(plan.overpaid - plan.rent_refund)} tiền phòng. Nhớ hoàn lại ở hóa đơn.</p>}
           {plan.remaining > 0 && <p className="mt-3">Khách còn nợ. Nên thu tiền ở hóa đơn trước, hoặc xác nhận để ghi nợ lại.</p>}
           {plan.assets_unchecked && <p className="mt-3">Tài sản trong phòng chưa được kiểm tra. Bạn vẫn trả phòng được, nhật ký sẽ ghi lại điều này.</p>}</div>}
         {errors.form && <p role="alert" className="rounded-md bg-[var(--st-maintenance-bg)] p-3 text-sm text-destructive">{errors.form}</p>}

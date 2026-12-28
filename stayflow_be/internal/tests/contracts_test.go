@@ -165,6 +165,7 @@ func TestRenewal(t *testing.T) {
 	}
 	// Đã lập phiếu theo giá mới thì phải hủy phiếu trước.
 	e.sql("INSERT INTO invoices (number, booking_id, kind, title, period_start, period_end, total, due_date) VALUES ('X1', $1, 'MONTHLY', 'x', $2, $2::date + 28, 1, $2)", id, from)
+	e.sql("INSERT INTO invoice_items (invoice_id, type, description, unit_price, amount) SELECT id, 'ROOM', 'Tiền phòng tháng ' || to_char(period_start, 'MM/YYYY'), 1, 1 FROM invoices WHERE number = 'X1'")
 	e.expect(400, "INVALID", "POST", path("/renewals/%d/cancel", first), nil)
 	e.sql("UPDATE invoices SET status = 'VOID' WHERE number = 'X1'")
 	e.must("POST", path("/renewals/%d/cancel", first), nil)

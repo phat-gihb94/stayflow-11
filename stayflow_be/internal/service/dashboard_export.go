@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -62,10 +63,11 @@ func (d *Dashboard) jobs() []job {
 		add(false, "%d phòng chờ dọn", n)
 	}
 	for _, m := range d.Maintenance {
+		place := cmp.Or(m.RoomNumber, "Khu vực chung")
 		if m.IssueKind != "" && m.DueDate == nil {
-			add(false, "%s: %s, %s", m.RoomNumber, m.Equipment, map[string]string{"DAMAGED": "đang hỏng, cần sửa", "LOST": "đang thiếu, cần mua bù"}[m.IssueKind])
+			add(false, "%s: %s, %s", place, m.Equipment, map[string]string{"DAMAGED": "đang hỏng, cần sửa", "LOST": "đang thiếu, cần mua bù"}[m.IssueKind])
 		} else if m.DueDate != nil && day.Between(d.Today, *m.DueDate) <= 7 {
-			add(*m.DueDate < d.Today, "%s: %s, hẹn %s", m.RoomNumber, m.Equipment, m.DueDate.VN())
+			add(*m.DueDate < d.Today, "%s: %s, hẹn %s", place, m.Equipment, m.DueDate.VN())
 		}
 	}
 	for _, p := range d.LowStock {

@@ -18,7 +18,7 @@ import { roomPrice, useCatalog } from "@/features/catalog";
 import { SharedNotes } from "@/features/shared-notes";
 import { useApi } from "@/features/useApi";
 import { date, nightsBetween, num, shortDate, shortMoney } from "@/lib/format";
-import { assetWork, type Tone } from "@/lib/labels";
+import { assetWork, sharedArea, type Tone } from "@/lib/labels";
 import type { Analytics, Dashboard } from "@/types";
 
 function Stat({ label, value, note, to, icon, tone }: { label: string; value: ReactNode; note?: ReactNode; to: string; icon: Icon; tone: Tone }) {
@@ -46,7 +46,7 @@ function todos(d: Dashboard) {
   if (d.price_notice) out.push({ text: d.price_notice, icon: IconBolt, to: "/manage/expenses?view=bills", urgent: true });
   if (d.tax_notice) out.push({ text: d.tax_notice, icon: IconReceiptTax, to: "/manage/reports", urgent: d.report?.tax.level === "OVER" });
   if (d.states.DIRTY) out.push({ text: `${d.states.DIRTY} phòng chờ dọn`, icon: IconBrush, to: "/manage/housekeeping" });
-  for (const m of d.maintenance ?? []) if (m.issue_kind && !m.due_date) out.push({ text: `${m.room_number}: ${m.equipment}, ${assetWork[m.issue_kind]}`, icon: IconTool, to: "/manage/maintenance" }); else if (m.due_date && nightsBetween(d.today, m.due_date) <= 7) out.push({ text: `${m.room_number}: ${m.equipment}, hẹn ${date(m.due_date)}`, icon: IconTool, to: "/manage/maintenance", urgent: m.due_date < d.today });
+  for (const m of d.maintenance ?? []) if (m.issue_kind && !m.due_date) out.push({ text: `${m.room_number || sharedArea}: ${m.equipment}, ${assetWork[m.issue_kind]}`, icon: IconTool, to: "/manage/maintenance" }); else if (m.due_date && nightsBetween(d.today, m.due_date) <= 7) out.push({ text: `${m.room_number || sharedArea}: ${m.equipment}, hẹn ${date(m.due_date)}`, icon: IconTool, to: "/manage/maintenance", urgent: m.due_date < d.today });
   for (const p of d.low_stock ?? []) out.push({ text: `${p.name} chỉ còn ${p.stock} ${p.unit}`, icon: IconPackage, to: "/manage/inventory" });
   return out;
 }

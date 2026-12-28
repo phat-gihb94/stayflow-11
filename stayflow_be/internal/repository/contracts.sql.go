@@ -7,17 +7,21 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	day "github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/day"
 )
 
 const billedRent = `-- name: BilledRent :many
-SELECT i.description, i.amount FROM invoice_items i JOIN invoices v ON v.id = i.invoice_id WHERE v.booking_id = $1 AND v.status <> 'VOID' AND i.type = 'ROOM'
+SELECT i.description, i.amount, i.invoice_id, v.created_at, v.total FROM invoice_items i JOIN invoices v ON v.id = i.invoice_id WHERE v.booking_id = $1 AND v.status <> 'VOID' AND i.type = 'ROOM' ORDER BY i.id
 `
 
 type BilledRentRow struct {
-	Description string `json:"description"`
-	Amount      int64  `json:"amount"`
+	Description string    `json:"description"`
+	Amount      int64     `json:"amount"`
+	InvoiceID   int64     `json:"invoice_id"`
+	CreatedAt   time.Time `json:"created_at"`
+	Total       int64     `json:"total"`
 }
 
 // Cac dong tien phong da nam tren phieu con hieu luc.
@@ -30,7 +34,13 @@ func (q *Queries) BilledRent(ctx context.Context, bookingID int64) ([]BilledRent
 	items := []BilledRentRow{}
 	for rows.Next() {
 		var i BilledRentRow
-		if err := rows.Scan(&i.Description, &i.Amount); err != nil {
+		if err := rows.Scan(
+			&i.Description,
+			&i.Amount,
+			&i.InvoiceID,
+			&i.CreatedAt,
+			&i.Total,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

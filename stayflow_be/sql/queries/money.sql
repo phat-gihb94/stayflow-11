@@ -116,11 +116,11 @@ INSERT INTO expenses (date, category, amount, room_id, maintenance_id, descripti
 DELETE FROM expenses WHERE id = $1 RETURNING amount, description;
 
 -- name: ListMaintenances :many
-SELECT m.*, r.room_number, COALESCE((SELECT sum(e.amount) FROM expenses e WHERE e.maintenance_id = m.id), 0)::bigint AS cost, count(*) OVER () AS total_count,
+SELECT m.*, COALESCE(r.room_number, '')::text AS room_number, COALESCE((SELECT sum(e.amount) FROM expenses e WHERE e.maintenance_id = m.id), 0)::bigint AS cost, count(*) OVER () AS total_count,
   COALESCE(x.kind, '')::text AS issue_kind, COALESCE(x.booking_id, 0)::bigint AS booking_id
-FROM maintenances m JOIN rooms r ON r.id = m.room_id
+FROM maintenances m LEFT JOIN rooms r ON r.id = m.room_id
 LEFT JOIN (SELECT i.maintenance_id, i.kind, a.booking_id FROM asset_issues i JOIN booking_assets a ON a.id = i.booking_asset_id) x ON x.maintenance_id = m.id
-WHERE (@status::text = '' OR m.status = @status::text) AND strpos(fold_text(concat_ws(' ', m.equipment, m.description, r.room_number)), fold_text(@search::text)) > 0
+WHERE (@status::text = '' OR m.status = @status::text) AND strpos(fold_text(concat_ws(' ', m.equipment, m.description, COALESCE(r.room_number, 'khu vuc chung'))), fold_text(@search::text)) > 0
 ORDER BY m.status DESC, CASE WHEN m.status = 'DONE' THEN m.performed_date END DESC, m.due_date NULLS LAST, m.id DESC LIMIT @lim OFFSET @off;
 
 -- name: CreateMaintenance :one

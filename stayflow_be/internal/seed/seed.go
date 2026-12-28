@@ -49,7 +49,7 @@ func Base(ctx context.Context, a *app.App) error {
 	if err != nil || n > 0 {
 		return err
 	}
-	if err := defaultAdmin(ctx, a, q); err != nil {
+	if err := defaultAdmin(ctx, q); err != nil {
 		return err
 	}
 	lines := []string{"Mật khẩu ban đầu. Mỗi người phải đổi khi đăng nhập lần đầu.", "Xóa file này sau khi mọi người đã đăng nhập xong.", ""}
@@ -82,8 +82,8 @@ const (
 	adminPassword = "manage@12345"
 )
 
-// Mật khẩu này ai đọc mã nguồn cũng biết, nên ở môi trường prod bắt buộc đổi ngay lần đăng nhập đầu.
-func defaultAdmin(ctx context.Context, a *app.App, q *repo.Queries) error {
+// Mật khẩu này ai đọc mã nguồn cũng biết, nên luôn bắt đổi ngay lần đăng nhập đầu.
+func defaultAdmin(ctx context.Context, q *repo.Queries) error {
 	role, err := q.GetRoleByCode(ctx, "OWNER")
 	if err != nil {
 		return err
@@ -96,8 +96,8 @@ func defaultAdmin(ctx context.Context, a *app.App, q *repo.Queries) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println("Đã tạo tài khoản quản trị mặc định:", adminUsername, "/", adminPassword)
-	return q.SetPassword(ctx, repo.SetPasswordParams{ID: id, PasswordHash: hash, MustChangePassword: a.Config.App.IsProd()})
+	fmt.Println("Đã tạo tài khoản quản trị mặc định:", adminUsername, "/", adminPassword, "(app bắt đổi khi đăng nhập lần đầu)")
+	return q.SetPassword(ctx, repo.SetPasswordParams{ID: id, PasswordHash: hash, MustChangePassword: true})
 }
 
 // Mọi dữ liệu mẫu mang dấu này để xóa được sạch mà không đụng dữ liệu thật.

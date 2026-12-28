@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { IconChevronDown, IconKey, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconLogout, IconMoon, IconSelector, IconSun } from "@tabler/icons-react";
+import { IconChevronDown, IconKey, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconLogout, IconMoon, IconSelector, IconShieldLock, IconSun } from "@tabler/icons-react";
 import { useTheme } from "next-themes";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -58,6 +58,7 @@ export function AppSidebar() {
               <DropdownMenuLabel className="font-normal text-muted-foreground">{user?.username}</DropdownMenuLabel><DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>{resolvedTheme === "dark" ? <IconSun /> : <IconMoon />}{resolvedTheme === "dark" ? "Giao diện sáng" : "Giao diện tối"}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => navigate("/change-password")}><IconKey />Đổi mật khẩu</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate("/two-step")}><IconShieldLock />Đăng nhập hai bước</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void logout()}><IconLogout />Đăng xuất</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

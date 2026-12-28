@@ -47,7 +47,7 @@ export const guides = make({
   booking: {
     title: "Chi tiết đặt phòng", intro: "Mọi việc của một lần ở: nhận phòng, thêm khách, phát sinh, gia hạn, chuyển phòng, trả phòng.",
     steps: ["Khách tới: bấm Nhận phòng. Khách theo tháng phải ghi số điện, số nước và tiền cọc.", "Thêm đủ người ở cùng trong mục Khách, để khai báo lưu trú đúng.", "Có đồ uống, giặt ủi, hư hỏng: bấm Thêm khoản.", "Trước khi khách đi: bấm Kiểm tra tài sản, chỉ bấm vào món hỏng hoặc mất. Tiền đền và việc bảo trì tự lập.", "Khách đi: bấm Trả phòng, xem bản quyết toán rồi xác nhận. Phòng tự chuyển sang Chờ dọn.", "Khách trả phòng rồi: Thao tác khác, Gửi quyết toán qua email để gửi bản tổng kết kèm PDF.", "Bấm In để mở phiếu xác nhận đặt phòng, phiếu đăng ký lưu trú, biên bản bàn giao phòng và tài sản, hợp đồng (khách theo tháng) hoặc bảng quyết toán. Biên nhận cọc in ở từng dòng trong Sổ tiền cọc.", "Khách theo tháng ở tiếp: Thao tác khác, Gia hạn hợp đồng. Nhập ngày trả mới, giá mới, tiền cọc mới, rồi in phụ lục ở mục Phụ lục gia hạn.", "Khách cần chuyển tiền cọc: Thao tác khác, Phiếu chuyển tiền cọc có mã QR."],
-    notes: ["Khoản phát sinh của khách theo đêm cộng thẳng vào hóa đơn; của khách theo tháng chờ tới phiếu kế tiếp.", "Biên bản bàn giao giữ đúng danh sách lúc khách nhận phòng. Vừa sửa danh sách của phòng thì bấm Lấy lại danh sách.", "Kiểm tra tài sản quá 48 giờ trước khi trả phòng thì app nhắc kiểm tra lại.", "Ghi nhầm món hỏng thì bấm dấu × ở món đó. Khoản đã vào hóa đơn được trừ lại bằng một dòng mới.", "Chỉ hủy được khi khách chưa nhận phòng.", "Hoàn cọc và cấn trừ cọc làm ngay trong bước trả phòng.", "Nên đổi mã cửa mỗi lần khách đi. Ô Mã cửa mới có sẵn khi nhận và trả phòng.", "Hợp đồng và phụ lục là mẫu tham khảo, cần luật sư xem lại trước khi dùng. Trang in báo rõ còn thiếu thông tin gì.", "Giá mới chỉ tính từ tháng đã chọn, các tháng trước giữ giá cũ. Hủy được phụ lục mới nhất khi chưa lập phiếu theo giá mới.", "Khách trả phòng và trả đủ tiền thì tự nhận thư cảm ơn kèm link đánh giá, nếu có email và bạn đã dán link ở Cấu hình, tab Thông số hệ thống."],
+    notes: ["Khách tháng đi sớm: quyết toán tự tính lại tiền phòng theo số đêm ở thật và trừ phần đã thu dư.", "Khoản phát sinh của khách theo đêm cộng thẳng vào hóa đơn; của khách theo tháng chờ tới phiếu kế tiếp.", "Biên bản bàn giao giữ đúng danh sách lúc khách nhận phòng. Vừa sửa danh sách của phòng thì bấm Lấy lại danh sách.", "Kiểm tra tài sản quá 48 giờ trước khi trả phòng thì app nhắc kiểm tra lại.", "Ghi nhầm món hỏng thì bấm dấu × ở món đó. Khoản đã vào hóa đơn được trừ lại bằng một dòng mới.", "Chỉ hủy được khi khách chưa nhận phòng.", "Hoàn cọc và cấn trừ cọc làm ngay trong bước trả phòng.", "Nên đổi mã cửa mỗi lần khách đi. Ô Mã cửa mới có sẵn khi nhận và trả phòng.", "Hợp đồng và phụ lục là mẫu tham khảo, cần luật sư xem lại trước khi dùng. Trang in báo rõ còn thiếu thông tin gì.", "Giá mới chỉ tính từ tháng đã chọn, các tháng trước giữ giá cũ. Hủy được phụ lục mới nhất khi chưa lập phiếu theo giá mới.", "Khách trả phòng và trả đủ tiền thì tự nhận thư cảm ơn kèm link đánh giá, nếu có email và bạn đã dán link ở Cấu hình, tab Thông số hệ thống."],
   },
   housekeeping: {
     title: "Dọn phòng", intro: "Danh sách phòng chờ dọn và sổ đồ khách để quên, làm nhanh được trên điện thoại.",
@@ -122,7 +122,7 @@ export const guides = make({
   },
   maintenance: {
     title: "Bảo trì", intro: "Theo dõi việc sửa chữa và bảo dưỡng định kỳ.",
-    steps: ["Bấm Báo hỏng, chọn phòng và thiết bị.", "Việc định kỳ như vệ sinh máy lạnh thì nhập số ngày lặp lại.", "Xong việc thì bấm Hoàn thành và ghi chi phí nếu có."],
+    steps: ["Bấm Báo hỏng, chọn phòng và thiết bị. Hành lang, thang máy, máy bơm thì chọn Khu vực chung.", "Việc định kỳ như vệ sinh máy lạnh thì nhập số ngày lặp lại.", "Xong việc thì bấm Hoàn thành và ghi chi phí nếu có."],
     notes: ["Việc có nhãn Đang hỏng hoặc Đang thiếu là do kiểm tra tài sản lập ra. Hoàn thành thì món đó tự đủ lại cho khách sau.", "Việc định kỳ tự tạo lần kế tiếp khi hoàn thành.", "Báo hỏng không tự khóa phòng. Phòng không cho thuê được thì khóa ở Sơ đồ tòa nhà."],
   },
   reports: {
@@ -142,8 +142,8 @@ export const guides = make({
   },
   users: {
     title: "Tài khoản", intro: "Người được dùng hệ thống và ủy quyền tạm thời khi bạn đi vắng.",
-    steps: ["Bấm Thêm tài khoản, chọn vai trò. Mật khẩu tạm hiện một lần, hãy chép lại đưa cho người dùng.", "Người nghỉ việc: bấm Sửa và tắt Đang hoạt động. Họ bị đăng xuất ngay.", "Đi vắng: bấm Ủy quyền, chọn vai trò và khoảng ngày. Hết ngày quyền tự thu lại."],
-    notes: ["Mỗi người một tài khoản, đừng dùng chung, để nhật ký biết ai đã làm gì.", "Bạn không cấp được quyền mà chính bạn không có."],
+    steps: ["Bấm Thêm tài khoản, chọn vai trò. Mật khẩu tạm hiện một lần, hãy chép lại đưa cho người dùng.", "Người nghỉ việc: bấm Sửa và tắt Đang hoạt động. Họ bị đăng xuất ngay.", "Đi vắng: bấm Ủy quyền, chọn vai trò và khoảng ngày. Hết ngày quyền tự thu lại.", "Bật đăng nhập hai bước cho tài khoản của bạn: bấm tên mình ở góc dưới bên trái, chọn Đăng nhập hai bước, quét mã bằng app xác thực trên điện thoại. Nên bật trước khi đưa app lên mạng."],
+    notes: ["Mỗi người một tài khoản, đừng dùng chung, để nhật ký biết ai đã làm gì.", "Bạn không cấp được quyền mà chính bạn không có.", "Mất điện thoại: dùng một mã dự phòng, hoặc nhờ quản lý khác bấm Đặt lại mật khẩu. Đặt lại thì đăng nhập hai bước cũng tắt."],
   },
   roles: {
     title: "Vai trò và quyền", intro: "Mỗi vai trò là một nhóm quyền. Đổi quyền của vai trò là đổi cho mọi người đang giữ vai trò đó.",

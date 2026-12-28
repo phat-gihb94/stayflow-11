@@ -1,6 +1,6 @@
 # Các script của StayFlow 11
 
-Chạy từ thư mục gốc của dự án. Đứng ở thư mục khác vẫn chạy được, miễn gọi đúng đường dẫn. Trên Windows thì mở WSL rồi chạy.
+Chạy từ thư mục gốc của dự án. Đứng ở thư mục khác vẫn chạy được, miễn gọi đúng đường dẫn. Trên Windows thì mở WSL rồi chạy, hoặc dùng `StayFlow.cmd` ở thư mục gốc (gọi `stayflow.ps1`), không cần WSL.
 
 | File | Dùng khi | Có thay đổi dữ liệu không |
 |---|---|---|

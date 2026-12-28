@@ -259,7 +259,7 @@ INSERT INTO maintenances (room_id, equipment, description, due_date, interval_da
 `
 
 type CreateMaintenanceParams struct {
-	RoomID       int64    `json:"room_id"`
+	RoomID       *int64   `json:"room_id"`
 	Equipment    string   `json:"equipment"`
 	Description  string   `json:"description"`
 	DueDate      *day.Day `json:"due_date"`
@@ -950,11 +950,11 @@ func (q *Queries) ListInvoicesOfBooking(ctx context.Context, bookingID int64) ([
 }
 
 const listMaintenances = `-- name: ListMaintenances :many
-SELECT m.id, m.room_id, m.equipment, m.description, m.status, m.due_date, m.interval_days, m.performed_date, m.created_at, m.updated_at, r.room_number, COALESCE((SELECT sum(e.amount) FROM expenses e WHERE e.maintenance_id = m.id), 0)::bigint AS cost, count(*) OVER () AS total_count,
+SELECT m.id, m.room_id, m.equipment, m.description, m.status, m.due_date, m.interval_days, m.performed_date, m.created_at, m.updated_at, COALESCE(r.room_number, '')::text AS room_number, COALESCE((SELECT sum(e.amount) FROM expenses e WHERE e.maintenance_id = m.id), 0)::bigint AS cost, count(*) OVER () AS total_count,
   COALESCE(x.kind, '')::text AS issue_kind, COALESCE(x.booking_id, 0)::bigint AS booking_id
-FROM maintenances m JOIN rooms r ON r.id = m.room_id
+FROM maintenances m LEFT JOIN rooms r ON r.id = m.room_id
 LEFT JOIN (SELECT i.maintenance_id, i.kind, a.booking_id FROM asset_issues i JOIN booking_assets a ON a.id = i.booking_asset_id) x ON x.maintenance_id = m.id
-WHERE ($1::text = '' OR m.status = $1::text) AND strpos(fold_text(concat_ws(' ', m.equipment, m.description, r.room_number)), fold_text($2::text)) > 0
+WHERE ($1::text = '' OR m.status = $1::text) AND strpos(fold_text(concat_ws(' ', m.equipment, m.description, COALESCE(r.room_number, 'khu vuc chung'))), fold_text($2::text)) > 0
 ORDER BY m.status DESC, CASE WHEN m.status = 'DONE' THEN m.performed_date END DESC, m.due_date NULLS LAST, m.id DESC LIMIT $4 OFFSET $3
 `
 
@@ -967,7 +967,7 @@ type ListMaintenancesParams struct {
 
 type ListMaintenancesRow struct {
 	ID            int64     `json:"id"`
-	RoomID        int64     `json:"room_id"`
+	RoomID        *int64    `json:"room_id"`
 	Equipment     string    `json:"equipment"`
 	Description   string    `json:"description"`
 	Status        string    `json:"status"`

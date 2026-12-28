@@ -26,13 +26,15 @@ var titles = [][2]string{{"guests", "Khách"}, {"bookings", "Đặt phòng"}, {"
 
 // sealed: cột mã hóa trong database và ngữ cảnh lúc mã hóa (xem guest.go, room.go trong internal/service).
 var sealed = map[string]func(id string) string{
-	"guests.id_number_enc":   func(string) string { return "guest-id-number" },
-	"guests.visa_number_enc": func(string) string { return "guest-visa-number" },
-	"rooms.door_code_enc":    func(id string) string { return "door:" + id },
+	"guests.id_number_enc":           func(string) string { return "guest-id-number" },
+	"guests.visa_number_enc":         func(string) string { return "guest-visa-number" },
+	"visitors.id_number_enc":         func(string) string { return "visitor-id-number" },
+	"contract_settings.owner_id_enc": func(string) string { return "contract-owner-id" },
+	"rooms.door_code_enc":            func(id string) string { return "door:" + id },
 }
 
 // hidden: chỉ dùng để đăng nhập hoặc mở link, xem không để làm gì mà lộ thì hại.
-var hidden = []string{"users.password_hash", "guests.id_number_hash", "guest_links.token_hash", "guest_links.token_enc"}
+var hidden = []string{"users.password_hash", "users.totp_enc", "users.totp_pending", "users.recovery_hashes", "visitors.id_number_hash", "guests.id_number_hash", "guest_links.token_hash", "guest_links.token_enc"}
 
 var fileID = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 

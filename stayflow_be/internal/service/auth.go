@@ -19,6 +19,7 @@ import (
 type LoginInput struct {
 	Username string `json:"username" binding:"required,max=60"`
 	Password string `json:"password" binding:"required,max=200"`
+	Code     string `json:"code" binding:"max=30"` // bước hai, chỉ cần khi tài khoản đã bật
 }
 
 // hit đếm một lần thử TRƯỚC khi kiểm tra, nên gửi song song không vượt được giới hạn.
@@ -55,6 +56,9 @@ func (s *Service) Login(ctx context.Context, in LoginInput, ip string) (token st
 	if !cryptox.VerifyPassword(in.Password, hash) || hash == s.dummy {
 		return "", expires, &apperr.Error{Status: 401, Code: "WRONG_LOGIN", Message: "Sai tên đăng nhập hoặc mật khẩu."}
 	}
+	if err = s.secondStep(ctx, u, in.Code); err != nil {
+		return
+	}
 	token, expires = cryptox.Token(), time.Now().AddDate(0, 0, s.cfg.Security.SessionDays)
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -76,7 +80,7 @@ func (s *Service) ActorFromToken(ctx context.Context, token string) (*Actor, err
 	if err != nil {
 		return nil, err
 	}
-	a := &Actor{ID: u.ID, Username: u.Username, FullName: u.FullName, RoleID: u.RoleID, RoleName: u.RoleName, MustChangePassword: u.MustChangePassword}
+	a := &Actor{ID: u.ID, Username: u.Username, FullName: u.FullName, RoleID: u.RoleID, RoleName: u.RoleName, MustChangePassword: u.MustChangePassword, TwoStep: u.TwoStep}
 	roles := []int64{u.RoleID}
 	if g, err := s.q.GetActiveGrant(ctx, u.ID); err == nil {
 		roles = append(roles, g.RoleID)
@@ -378,6 +382,7 @@ func (s *Service) ResetPassword(ctx context.Context, actor *Actor, id int64) (*T
 		out.Username = u.Username
 		return Log{Action: "RESET_PASSWORD", Entity: "users", EntityID: id, Summary: "Đặt lại mật khẩu cho " + u.Username},
 			errors.Join(q.SetPassword(ctx, repo.SetPasswordParams{ID: id, PasswordHash: hash, MustChangePassword: true}),
+				q.ClearTotp(ctx, id), // mất điện thoại thì nhờ người khác đặt lại mật khẩu là vào được
 				q.DeleteSessionsOfUser(ctx, repo.DeleteSessionsOfUserParams{UserID: id}))
 	})
 }

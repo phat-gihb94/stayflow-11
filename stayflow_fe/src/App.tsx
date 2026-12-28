@@ -9,6 +9,7 @@ import { RequireLogin, RequirePermission } from "@/routes/guards";
 const ManagementLayout = lazy(() => import("@/layouts/ManagementLayout"));
 const StayPage = lazy(() => import("@/pages/public/StayPage"));
 const LoginPage = lazy(() => import("@/pages/public/AuthPages").then((m) => ({ default: m.LoginPage })));
+const TwoStepPage = lazy(() => import("@/pages/public/AuthPages").then((m) => ({ default: m.TwoStepPage })));
 const ChangePasswordPage = lazy(() => import("@/pages/public/AuthPages").then((m) => ({ default: m.ChangePasswordPage })));
 const pages = import.meta.glob<{ default: ComponentType }>("./pages/manage/*.tsx");
 const page = (name: string) => lazy(pages[`./pages/manage/${name}.tsx`]);
@@ -91,6 +92,7 @@ export default function App() {
       {langs.map((l) => <Route key={`${l}post`} path={pagePath(l, "blog", ":slug")} element={<PostPage />} />)}
       <Route path="/stay" element={<StayPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/two-step" element={<RequireLogin><TwoStepPage /></RequireLogin>} />
       <Route path="/change-password" element={<RequireLogin><ChangePasswordPage /></RequireLogin>} />
       <Route path="/manage" element={<RequireLogin><ManagementLayout /></RequireLogin>}>
         {routes.map(([path, Component, code]) => <Route key={path} path={path} element={<RequirePermission code={code}><Component /></RequirePermission>} />)}
