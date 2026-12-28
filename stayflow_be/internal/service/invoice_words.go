@@ -95,6 +95,9 @@ var mailWords = map[string][6]string{
 	"th_button":     {"Viết đánh giá", "Write a review", "리뷰 작성하기", "撰写评价", "Escribir una reseña", "Написать отзыв"},
 	"th_note":       {"Có điều gì chưa hài lòng, bạn cứ trả lời thư này để chúng tôi biết.", "If anything was not right, just reply to this email and let us know.", "불편하셨던 점이 있다면 이 메일에 답장으로 알려 주세요.", "如有任何不满意之处，请直接回复此邮件告诉我们。", "Si algo no fue de su agrado, responda a este correo y cuéntenoslo.", "Если что-то вам не понравилось, просто ответьте на это письмо."},
 	"adjust":        {"Điều chỉnh", "Adjustment", "금액 조정", "金额调整", "Ajuste", "Корректировка"},
+	"damaged":       {"Hỏng", "Damaged", "파손", "损坏", "Dañado", "Повреждено"},
+	"lost":          {"Mất", "Lost", "분실", "遗失", "Perdido", "Утеряно"},
+	"removed":       {"Trừ lại", "Reversed", "취소", "冲销", "Anulado", "Отменено"},
 	"item_ROOM":     {"", "Room charge", "객실 요금", "房费", "Alojamiento", "Проживание"},
 	"item_ELECTRIC": {"", "Electricity", "전기 요금", "电费", "Electricidad", "Электричество"},
 	"item_WATER":    {"", "Water", "수도 요금", "水费", "Agua", "Вода"},
@@ -177,6 +180,9 @@ func mailDate(lang string, d day.Day) string {
 	return d.VN()
 }
 
+// removedPrefix đứng trước tên khoản ở dòng trừ lại.
+const removedPrefix = "Bỏ khoản ghi nhầm: "
+
 var (
 	fullDate  = regexp.MustCompile(`(\d{2})/(\d{2})/(\d{4})`)
 	monthOnly = regexp.MustCompile(`(\d{2})/(\d{4})(?: \((\d+) đêm, (\d+)%\))?`)
@@ -209,6 +215,16 @@ func itemDetail(it repo.InvoiceItem, lang string, services []repo.Service) strin
 	}
 	if strings.HasPrefix(it.Description, "Điều chỉnh: ") { // lý do là ghi chú nội bộ
 		return w("adjust")
+	}
+	if text, back := strings.CutPrefix(it.Description, removedPrefix); lang != "vi" && it.Type == "DAMAGE" {
+		for kind, word := range map[string]string{"DAMAGED": "damaged", "LOST": "lost"} {
+			if name, ok := strings.CutPrefix(text, "Bồi thường "+issueNames[kind]+": "); ok {
+				if back {
+					return w("removed") + ": " + name
+				}
+				return w(word) + ": " + name
+			}
+		}
 	}
 	for _, s := range services {
 		if it.Description == s.NameVi || it.Description == s.NameVi+" ("+s.Unit+")" {

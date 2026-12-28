@@ -438,6 +438,9 @@ func (s *Service) CheckIn(ctx context.Context, actor *Actor, id int64, in CheckI
 			}
 		}
 		err = errors.Join(q.SetBookingStatus(ctx, repo.SetBookingStatusParams{ID: id, Status: "CHECKED_IN"}), q.ArriveGuests(ctx, id))
+		if err == nil {
+			_, err = handOver(ctx, q, id, b.RoomID)
+		}
 		return Log{Action: "CHECK_IN", Entity: "bookings", EntityID: id, Summary: fmt.Sprintf("Nhận phòng %s, booking %s", room.RoomNumber, b.Code)}, err
 	})
 }
@@ -505,6 +508,8 @@ type Settlement struct {
 	DepositUsed   int64              `json:"deposit_used"`
 	DepositRefund int64              `json:"deposit_refund"`
 	Remaining     int64              `json:"remaining"`
+	// Có bản bàn giao mà chưa đối chiếu: nhắc người bấm trả phòng.
+	AssetsUnchecked bool `json:"assets_unchecked"`
 }
 
 var errDryRun = errors.New("dry run")
@@ -556,15 +561,31 @@ func (s *Service) CheckOut(ctx context.Context, actor *Actor, id int64, in Check
 			return Log{}, err
 		}
 		out.Remaining = debtOf(invoices)
+		assets, err := q.ListBookingAssets(ctx, id)
+		if err != nil {
+			return Log{}, err
+		}
+		out.AssetsUnchecked = unchecked(b, len(assets))
 		if in.DryRun {
 			return Log{}, errDryRun
 		}
-		if out.Remaining > 0 && !in.Confirm {
-			return Log{}, apperr.Confirm("confirm", "Khách còn nợ "+vnd(out.Remaining)+". Vẫn cho trả phòng?")
+		var warnings []string
+		if out.Remaining > 0 {
+			warnings = append(warnings, "Khách còn nợ "+vnd(out.Remaining)+".")
+		}
+		if out.AssetsUnchecked {
+			warnings = append(warnings, "Chưa kiểm tra tài sản trong phòng.")
+		}
+		if len(warnings) > 0 && !in.Confirm {
+			return Log{}, apperr.Confirm("confirm", strings.Join(warnings, " ")+" Vẫn cho trả phòng?")
 		}
 		err = errors.Join(q.SetBookingStatus(ctx, repo.SetBookingStatusParams{ID: id, Status: "CHECKED_OUT"}), q.LeaveGuests(ctx, id), q.LeaveVisitors(ctx, id),
 			q.SetCleanStatus(ctx, repo.SetCleanStatusParams{ID: b.RoomID, CleanStatus: "DIRTY"}))
-		return Log{Action: "CHECK_OUT", Entity: "bookings", EntityID: id, Summary: fmt.Sprintf("Trả phòng booking %s, còn nợ %s", b.Code, vnd(out.Remaining))}, err
+		summary := fmt.Sprintf("Trả phòng booking %s, còn nợ %s", b.Code, vnd(out.Remaining))
+		if out.AssetsUnchecked {
+			summary += ", chưa kiểm tra tài sản"
+		}
+		return Log{Action: "CHECK_OUT", Entity: "bookings", EntityID: id, Summary: summary}, err
 	})
 	if errors.Is(err, errDryRun) {
 		err = nil
@@ -719,6 +740,9 @@ func (s *Service) MoveRoom(ctx context.Context, actor *Actor, id int64, in MoveI
 			}
 		}
 		err = errors.Join(q.SetBookingRoom(ctx, repo.SetBookingRoomParams{ID: id, RoomID: in.RoomID}))
+		if err == nil && b.Status == "CHECKED_IN" {
+			_, err = handOver(ctx, q, id, in.RoomID)
+		}
 		if err == nil {
 			err = q.InsertBookingChange(ctx, repo.InsertBookingChangeParams{BookingID: id, Type: "MOVE_ROOM", OldValue: old.RoomNumber, NewValue: room.RoomNumber, Notes: in.Notes})
 		}

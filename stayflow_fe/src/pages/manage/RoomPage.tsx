@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { RoomTags, useCatalog } from "@/features/catalog";
 import { EventChange, eventDays } from "@/features/price-events";
 import { StatusButtons, useRoomForms } from "@/features/room-actions";
+import { RoomAssetsForm, RoomAssetsPanel } from "@/features/room-assets";
 import { RoomContentForm } from "@/features/room-content";
 import { RoomMaintenancePanel, RoomServicesPanel, roomServices } from "@/features/room-panels";
 import { PhotoManager, useSlides } from "@/features/room-photos";
@@ -40,10 +41,11 @@ function Detail({ r }: { r: RoomDetail }) {
       {r.is_public && <Button variant="outline" asChild><a href={`/phong/${r.room_number.toLowerCase()}`} target="_blank" rel="noreferrer">Trang khách xem<IconExternalLink /></a></Button>}
       {edit && <Button variant="outline" onClick={() => forms.edit(r)}>Sửa giá, loại phòng</Button>}
       {can("bookings:create") && !r.stay && !r.block_id && <Button asChild><Link to={`/manage/bookings/new?room=${r.id}`}><IconCalendarPlus />Đặt phòng này</Link></Button>}</>}>
-      {edit && <div className="flex"><Chips label="Phần của phòng" value={tab} onChange={go} options={[{ value: "", label: "Tổng quan", icon: IconDoor }, { value: "photos", label: `Ảnh (${r.photos.length})`, icon: IconPhoto }, { value: "content", label: "Thông số, tiện ích, SEO", icon: IconArmchair }]} /></div>}
-      {/* Giữ hai phần đang sửa khi chuyển tab, để không mất chữ gõ dở. */}
+      {edit && <div className="flex"><Chips label="Phần của phòng" value={tab} onChange={go} options={[{ value: "", label: "Tổng quan", icon: IconDoor }, { value: "photos", label: `Ảnh (${r.photos.length})`, icon: IconPhoto }, { value: "assets", label: "Tài sản", icon: IconListCheck }, { value: "content", label: "Thông số, tiện ích, SEO", icon: IconArmchair }]} /></div>}
+      {/* Giữ các phần đang sửa khi chuyển tab, để không mất chữ gõ dở. */}
       {tab === "" && <Overview r={r} onTab={edit ? go : undefined} />}
       {edit && opened.includes("photos") && <div hidden={tab !== "photos"}><PhotoManager room={r} /></div>}
+      {edit && opened.includes("assets") && <div hidden={tab !== "assets"}><RoomAssetsForm room={r} /></div>}
       {edit && opened.includes("content") && <div hidden={tab !== "content"}><RoomContentForm room={r} canCatalog={can("settings:manage")} /></div>}
     </Page>
   );
@@ -129,6 +131,7 @@ function Overview({ r, onTab }: { r: RoomDetail; onTab?: (tab: string) => void }
         {all && <RoomServicesPanel room={r.id} all={all} />}
         {p && <Panel icon={IconListCheck} tone="occupied" title="Giờ giấc và nội quy" action={can("settings:manage") && <Button size="sm" variant="outline" asChild><Link to="/manage/site">Sửa</Link></Button>}><p className="flex flex-wrap gap-2"><Badge tone="ready"><IconLogin2 className="size-3.5" />Nhận phòng từ {p.check_in_time}</Badge><Badge tone="dirty"><IconLogout className="size-3.5" />Trả phòng trước {p.check_out_time}</Badge></p>{rules?.length ? <ol className="mt-4 list-inside list-decimal space-y-2 text-sm">{rules.map((x) => <li key={x}>{x}</li>)}</ol> : <p className="mt-4 text-sm text-muted-foreground">Chưa viết nội quy.</p>}</Panel>}
       </div>
+      <RoomAssetsPanel room={r.id} onEdit={onTab && (() => onTab("assets"))} />
       {(r.description_vi || r.description_en) && <Panel icon={IconAlignLeft} tone="teal" title="Mô tả cho khách" action={fill}><div className="grid gap-6 text-sm leading-relaxed lg:grid-cols-2">{r.description_vi && <p className="max-w-prose whitespace-pre-wrap">{r.description_vi}</p>}{r.description_en && <p lang="en" className="max-w-prose whitespace-pre-wrap text-muted-foreground">{r.description_en}</p>}</div></Panel>}
       <div className="grid items-start gap-5 xl:grid-cols-2">
         {can("bookings:view") && <Panel icon={IconCalendarEvent} tone="violet" title="Đang ở và sắp tới" flush><DataTable rows={r.bookings ?? []} rowKey={(b) => b.id} onRow={(b) => navigate(`/manage/bookings/${b.id}`)} empty="Chưa có ai đặt phòng này." columns={[

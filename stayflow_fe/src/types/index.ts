@@ -87,7 +87,12 @@ export interface MonthlyRow {
   billed: boolean; items?: InvoiceItem[]; total: number; tax_mode?: TaxMode; tax_total: number; invoice_id?: number;
 }
 export interface Expense { id: number; date: string; category: string; amount: number; room_id: number | null; room_number: string | null; description: string }
-export interface Maintenance { id: number; room_id: number; room_number: string; equipment: string; description: string; status: string; due_date: string | null; interval_days: number | null; performed_date: string | null; cost: number }
+export interface Maintenance { id: number; room_id: number; room_number: string; equipment: string; description: string; status: string; due_date: string | null; interval_days: number | null; performed_date: string | null; cost: number; /** Khác rỗng khi việc này do kiểm tra tài sản lập ra. */ issue_kind?: "" | "DAMAGED" | "LOST"; booking_id?: number }
+export interface RoomAsset { id: number; room_id: number; name: string; name_en: string; quantity: number; condition: string; price: number; note: string; damaged: number; lost: number }
+export interface RoomAssets { version: number; items: RoomAsset[] }
+export interface AssetIssue { id: number; kind: "DAMAGED" | "LOST"; quantity: number; note: string; amount: number; billed: boolean; maintenance_status: "" | "PENDING" | "DONE" }
+export interface BookingAsset extends Omit<RoomAsset, "damaged" | "lost"> { room_number: string; issues: AssetIssue[] }
+export interface BookingAssets { items: BookingAsset[]; draft: boolean; version: number; room_count: number; checked_at: string | null; checked_by: string; unchecked: boolean }
 export interface Product { id: number; name: string; unit: string; sale_price: number; min_stock: number; is_active: boolean; version: number; stock: number; last_in_at?: string | null; last_in_quantity?: number | null }
 export interface StockSummary { id: number; name: string; unit: string; opening: number; stock_in: number; sold: number; used: number; adjusted: number; closing: number; cost: number }
 export interface Expenses extends List<Expense> { totals: { category: string; amount: number }[] }
@@ -153,10 +158,10 @@ export interface GuestPageData {
 }
 /** Khách cần điền gì khi chọn một kênh liên lạc. */
 export type ContactInput = "" | "PHONE" | "EMAIL" | "ACCOUNT";
-export type LookupKind = "CONTACT" | "ROOM_STATUS" | "ROOM_TYPE" | "SPEC" | "AMENITY_GROUP" | "AMENITY" | "PHOTO_TAG" | "SOURCE" | "PURPOSE" | "EXPENSE" | "CHANNEL" | "SOCIAL" | "LANGUAGE";
+export type LookupKind = "ASSET" | "CONTACT" | "ROOM_STATUS" | "ROOM_TYPE" | "SPEC" | "AMENITY_GROUP" | "AMENITY" | "PHOTO_TAG" | "SOURCE" | "PURPOSE" | "EXPENSE" | "CHANNEL" | "SOCIAL" | "LANGUAGE";
 export interface Lookup {
   id: number; kind: LookupKind; code: string; parent_id: number | null; name_vi: string; name_en: string; unit: string; icon: string; url: string;
-  color: "" | "green" | "blue" | "amber" | "red" | "violet" | "teal" | "gray"; position: number; is_active: boolean; is_public: boolean; is_system: boolean; warn_check_in: boolean; clear_on_clean: boolean; input: ContactInput;
+  color: "" | "green" | "blue" | "amber" | "red" | "violet" | "teal" | "gray"; position: number; quantity: number; is_active: boolean; is_public: boolean; is_system: boolean; warn_check_in: boolean; clear_on_clean: boolean; input: ContactInput;
 }
 export interface RoomPhoto { id: string; small_id: string; room_id: number; tag_id: number | null; caption_vi: string; caption_en: string; width: number; height: number; position: number }
 export interface RoomDetail extends Room {

@@ -60,6 +60,7 @@ const prints: [string, ComponentType, string][] = [
   ["deposit/:bookingId/:depositId", lazy(() => import("@/print/DepositPrint")), "bookings:view"],
   ["settlement/:bookingId", lazy(() => import("@/print/SettlementPrint")), "bookings:view"],
   ["registration/:bookingId", lazy(() => import("@/print/RegistrationPrint")), "bookings:view"],
+  ["handover/:bookingId", lazy(() => import("@/print/HandoverPrint")), "bookings:view"],
   ["contract/:id", lazy(() => import("@/print/ContractPrint")), "bookings:update"],
   ["addendum/:id", lazy(() => import("@/print/AddendumPrint")), "bookings:update"],
   ["confirmation/:bookingId", lazy(() => import("@/print/ConfirmPrint")), "bookings:update"],

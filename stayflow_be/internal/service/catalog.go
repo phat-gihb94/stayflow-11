@@ -17,7 +17,7 @@ func (s *Service) ListLookups(ctx context.Context, _ *Actor) ([]repo.Lookup, err
 }
 
 type LookupInput struct {
-	Kind         string `json:"kind" binding:"required,oneof=ROOM_STATUS ROOM_TYPE SPEC AMENITY_GROUP AMENITY PHOTO_TAG SOURCE PURPOSE EXPENSE CHANNEL SOCIAL LANGUAGE CONTACT"`
+	Kind         string `json:"kind" binding:"required,oneof=ROOM_STATUS ROOM_TYPE SPEC AMENITY_GROUP AMENITY PHOTO_TAG SOURCE PURPOSE EXPENSE CHANNEL SOCIAL LANGUAGE CONTACT ASSET"`
 	ParentID     *int64 `json:"parent_id"`
 	NameVi       string `json:"name_vi" binding:"required,max=100"`
 	NameEn       string `json:"name_en" binding:"max=100"`
@@ -26,6 +26,7 @@ type LookupInput struct {
 	Icon         string `json:"icon" binding:"max=30"`
 	Color        string `json:"color" binding:"omitempty,oneof=green blue amber red violet teal gray"`
 	Input        string `json:"input" binding:"omitempty,oneof=PHONE EMAIL ACCOUNT"` // chỉ dùng cho kênh liên lạc
+	Quantity     int32  `json:"quantity" binding:"min=0,max=999"`                    // số lượng gợi ý, chỉ dùng cho tài sản
 	Position     int32  `json:"position" binding:"min=0,max=10000"`
 	IsActive     bool   `json:"is_active"`
 	IsPublic     bool   `json:"is_public"`
@@ -42,6 +43,9 @@ func (s *Service) SaveLookup(ctx context.Context, actor *Actor, id int64, in Loo
 			return Log{}, apperr.Field("parent_id", "Hãy chọn nhóm tiện ích.")
 		} else if g, err := q.GetLookup(ctx, *in.ParentID); err != nil || g.Kind != "AMENITY_GROUP" {
 			return Log{}, apperr.Field("parent_id", "Nhóm tiện ích không đúng.")
+		}
+		if in.Kind != "ASSET" || in.Quantity == 0 {
+			in.Quantity = 1
 		}
 		if in.Kind != "CONTACT" {
 			in.Input = ""
@@ -62,7 +66,7 @@ func (s *Service) SaveLookup(ctx context.Context, actor *Actor, id int64, in Loo
 		}
 		if id == 0 {
 			id, err = q.CreateLookup(ctx, repo.CreateLookupParams{Kind: in.Kind, Code: strings.ToUpper(uuid.NewString()[:8]), ParentID: in.ParentID, NameVi: in.NameVi, NameEn: in.NameEn,
-				Unit: in.Unit, Icon: in.Icon, Color: in.Color, Position: in.Position, IsActive: in.IsActive, IsPublic: in.IsPublic, WarnCheckIn: in.WarnCheckIn, ClearOnClean: in.ClearOnClean, Url: in.URL, Input: in.Input})
+				Unit: in.Unit, Icon: in.Icon, Color: in.Color, Position: in.Position, IsActive: in.IsActive, IsPublic: in.IsPublic, WarnCheckIn: in.WarnCheckIn, ClearOnClean: in.ClearOnClean, Url: in.URL, Input: in.Input, Quantity: in.Quantity})
 			return Log{Action: "CREATE", Entity: "lookups", EntityID: id, Summary: "Thêm vào danh mục: " + in.NameVi}, err
 		}
 		old, err := q.GetLookup(ctx, id)
@@ -81,7 +85,7 @@ func (s *Service) SaveLookup(ctx context.Context, actor *Actor, id int64, in Loo
 			}
 		}
 		return Log{Action: "UPDATE", Entity: "lookups", EntityID: id, Summary: "Sửa danh mục: " + in.NameVi}, q.UpdateLookup(ctx, repo.UpdateLookupParams{ID: id, ParentID: in.ParentID,
-			NameVi: in.NameVi, NameEn: in.NameEn, Unit: in.Unit, Icon: in.Icon, Color: in.Color, Position: in.Position, IsActive: in.IsActive, IsPublic: in.IsPublic, WarnCheckIn: in.WarnCheckIn, ClearOnClean: in.ClearOnClean, Url: in.URL, Input: in.Input})
+			NameVi: in.NameVi, NameEn: in.NameEn, Unit: in.Unit, Icon: in.Icon, Color: in.Color, Position: in.Position, IsActive: in.IsActive, IsPublic: in.IsPublic, WarnCheckIn: in.WarnCheckIn, ClearOnClean: in.ClearOnClean, Url: in.URL, Input: in.Input, Quantity: in.Quantity})
 	})
 }
 

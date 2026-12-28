@@ -78,8 +78,8 @@ func (q *Queries) ClearStatusOnClean(ctx context.Context, id int64) error {
 }
 
 const createLookup = `-- name: CreateLookup :one
-INSERT INTO lookups (kind, code, parent_id, name_vi, name_en, unit, icon, color, position, is_active, is_public, warn_check_in, clear_on_clean, url, input)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id
+INSERT INTO lookups (kind, code, parent_id, name_vi, name_en, unit, icon, color, position, is_active, is_public, warn_check_in, clear_on_clean, url, input, quantity)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id
 `
 
 type CreateLookupParams struct {
@@ -98,6 +98,7 @@ type CreateLookupParams struct {
 	ClearOnClean bool   `json:"clear_on_clean"`
 	Url          string `json:"url"`
 	Input        string `json:"input"`
+	Quantity     int32  `json:"quantity"`
 }
 
 func (q *Queries) CreateLookup(ctx context.Context, arg CreateLookupParams) (int64, error) {
@@ -117,6 +118,7 @@ func (q *Queries) CreateLookup(ctx context.Context, arg CreateLookupParams) (int
 		arg.ClearOnClean,
 		arg.Url,
 		arg.Input,
+		arg.Quantity,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -147,7 +149,7 @@ func (q *Queries) DeleteRoomFiles(ctx context.Context, arg DeleteRoomFilesParams
 }
 
 const getLookup = `-- name: GetLookup :one
-SELECT id, kind, code, parent_id, name_vi, name_en, unit, icon, url, color, position, is_active, is_public, is_system, warn_check_in, clear_on_clean, input FROM lookups WHERE id = $1
+SELECT id, kind, code, parent_id, name_vi, name_en, unit, icon, url, color, position, is_active, is_public, is_system, warn_check_in, clear_on_clean, input, quantity FROM lookups WHERE id = $1
 `
 
 func (q *Queries) GetLookup(ctx context.Context, id int64) (Lookup, error) {
@@ -171,12 +173,13 @@ func (q *Queries) GetLookup(ctx context.Context, id int64) (Lookup, error) {
 		&i.WarnCheckIn,
 		&i.ClearOnClean,
 		&i.Input,
+		&i.Quantity,
 	)
 	return i, err
 }
 
 const getLookupByCode = `-- name: GetLookupByCode :one
-SELECT id, kind, code, parent_id, name_vi, name_en, unit, icon, url, color, position, is_active, is_public, is_system, warn_check_in, clear_on_clean, input FROM lookups WHERE kind = $1 AND code = $2
+SELECT id, kind, code, parent_id, name_vi, name_en, unit, icon, url, color, position, is_active, is_public, is_system, warn_check_in, clear_on_clean, input, quantity FROM lookups WHERE kind = $1 AND code = $2
 `
 
 type GetLookupByCodeParams struct {
@@ -205,6 +208,7 @@ func (q *Queries) GetLookupByCode(ctx context.Context, arg GetLookupByCodeParams
 		&i.WarnCheckIn,
 		&i.ClearOnClean,
 		&i.Input,
+		&i.Quantity,
 	)
 	return i, err
 }
@@ -382,7 +386,7 @@ func (q *Queries) ListCovers(ctx context.Context) ([]RoomPhoto, error) {
 }
 
 const listLookups = `-- name: ListLookups :many
-SELECT id, kind, code, parent_id, name_vi, name_en, unit, icon, url, color, position, is_active, is_public, is_system, warn_check_in, clear_on_clean, input FROM lookups ORDER BY kind, position, id
+SELECT id, kind, code, parent_id, name_vi, name_en, unit, icon, url, color, position, is_active, is_public, is_system, warn_check_in, clear_on_clean, input, quantity FROM lookups ORDER BY kind, position, id
 `
 
 func (q *Queries) ListLookups(ctx context.Context) ([]Lookup, error) {
@@ -412,6 +416,7 @@ func (q *Queries) ListLookups(ctx context.Context) ([]Lookup, error) {
 			&i.WarnCheckIn,
 			&i.ClearOnClean,
 			&i.Input,
+			&i.Quantity,
 		); err != nil {
 			return nil, err
 		}
@@ -653,7 +658,7 @@ func (q *Queries) SetRoomStatus(ctx context.Context, arg SetRoomStatusParams) er
 
 const updateLookup = `-- name: UpdateLookup :exec
 UPDATE lookups SET parent_id = $1, name_vi = $2, name_en = $3, unit = $4, icon = $5, color = $6, position = $7,
-  is_active = $8, is_public = $9, warn_check_in = $10, clear_on_clean = $11, url = $12, input = $13 WHERE id = $14
+  is_active = $8, is_public = $9, warn_check_in = $10, clear_on_clean = $11, url = $12, input = $13, quantity = $14 WHERE id = $15
 `
 
 type UpdateLookupParams struct {
@@ -670,6 +675,7 @@ type UpdateLookupParams struct {
 	ClearOnClean bool   `json:"clear_on_clean"`
 	Url          string `json:"url"`
 	Input        string `json:"input"`
+	Quantity     int32  `json:"quantity"`
 	ID           int64  `json:"id"`
 }
 
@@ -688,6 +694,7 @@ func (q *Queries) UpdateLookup(ctx context.Context, arg UpdateLookupParams) erro
 		arg.ClearOnClean,
 		arg.Url,
 		arg.Input,
+		arg.Quantity,
 		arg.ID,
 	)
 	return err

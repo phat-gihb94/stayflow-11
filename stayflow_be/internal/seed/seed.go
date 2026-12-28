@@ -324,6 +324,7 @@ func ClearSample(ctx context.Context, a *app.App) error {
 		const p = "(SELECT id FROM products WHERE name LIKE '%(mẫu)')"
 		const g = "(SELECT id FROM guests WHERE full_name LIKE '%(mẫu)' AND notes = 'Dữ liệu mẫu')"
 		for _, sql := range []string{
+			"DELETE FROM maintenances m WHERE m.id IN (SELECT i.maintenance_id FROM asset_issues i JOIN booking_assets a ON a.id = i.booking_asset_id WHERE a.booking_id IN " + b + ") AND NOT EXISTS (SELECT 1 FROM expenses WHERE maintenance_id = m.id)",
 			"DELETE FROM deposit_entries WHERE booking_id IN " + b, "DELETE FROM payments WHERE booking_id IN " + b, "DELETE FROM booking_charges WHERE booking_id IN " + b,
 			"DELETE FROM invoices WHERE booking_id IN " + b, "DELETE FROM meter_readings WHERE booking_id IN " + b,
 			"DELETE FROM stock_movements WHERE booking_id IN " + b + " OR product_id IN " + p, "DELETE FROM products WHERE name LIKE '%(mẫu)'",

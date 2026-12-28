@@ -941,8 +941,10 @@ func (q *Queries) ListInvoicesOfBooking(ctx context.Context, bookingID int64) ([
 }
 
 const listMaintenances = `-- name: ListMaintenances :many
-SELECT m.id, m.room_id, m.equipment, m.description, m.status, m.due_date, m.interval_days, m.performed_date, m.created_at, m.updated_at, r.room_number, COALESCE((SELECT sum(e.amount) FROM expenses e WHERE e.maintenance_id = m.id), 0)::bigint AS cost, count(*) OVER () AS total_count
+SELECT m.id, m.room_id, m.equipment, m.description, m.status, m.due_date, m.interval_days, m.performed_date, m.created_at, m.updated_at, r.room_number, COALESCE((SELECT sum(e.amount) FROM expenses e WHERE e.maintenance_id = m.id), 0)::bigint AS cost, count(*) OVER () AS total_count,
+  COALESCE(x.kind, '')::text AS issue_kind, COALESCE(x.booking_id, 0)::bigint AS booking_id
 FROM maintenances m JOIN rooms r ON r.id = m.room_id
+LEFT JOIN (SELECT i.maintenance_id, i.kind, a.booking_id FROM asset_issues i JOIN booking_assets a ON a.id = i.booking_asset_id) x ON x.maintenance_id = m.id
 WHERE ($1::text = '' OR m.status = $1::text) AND strpos(fold_text(concat_ws(' ', m.equipment, m.description, r.room_number)), fold_text($2::text)) > 0
 ORDER BY m.status DESC, CASE WHEN m.status = 'DONE' THEN m.performed_date END DESC, m.due_date NULLS LAST, m.id DESC LIMIT $4 OFFSET $3
 `
@@ -968,6 +970,8 @@ type ListMaintenancesRow struct {
 	RoomNumber    string    `json:"room_number"`
 	Cost          int64     `json:"cost"`
 	TotalCount    int64     `json:"total_count"`
+	IssueKind     string    `json:"issue_kind"`
+	BookingID     int64     `json:"booking_id"`
 }
 
 func (q *Queries) ListMaintenances(ctx context.Context, arg ListMaintenancesParams) ([]ListMaintenancesRow, error) {
@@ -998,6 +1002,8 @@ func (q *Queries) ListMaintenances(ctx context.Context, arg ListMaintenancesPara
 			&i.RoomNumber,
 			&i.Cost,
 			&i.TotalCount,
+			&i.IssueKind,
+			&i.BookingID,
 		); err != nil {
 			return nil, err
 		}
@@ -1332,7 +1338,7 @@ func (q *Queries) LockProduct(ctx context.Context, id int64) (Product, error) {
 }
 
 const longTermInMonth = `-- name: LongTermInMonth :many
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, r.room_number, g.full_name AS guest_name FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, r.room_number, g.full_name AS guest_name FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
 WHERE b.type = 'LONG_TERM' AND b.status = 'CHECKED_IN' AND b.check_in < $1 AND b.check_out > $2 ORDER BY r.floor, r.position
 `
 
@@ -1367,6 +1373,8 @@ type LongTermInMonthRow struct {
 	ConfirmSentAt    *time.Time `json:"confirm_sent_at"`
 	ConfirmSentVia   string     `json:"confirm_sent_via"`
 	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
+	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
+	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
 	RoomNumber       string     `json:"room_number"`
 	GuestName        string     `json:"guest_name"`
 }
@@ -1406,6 +1414,8 @@ func (q *Queries) LongTermInMonth(ctx context.Context, arg LongTermInMonthParams
 			&i.ConfirmSentAt,
 			&i.ConfirmSentVia,
 			&i.ConfirmSentBy,
+			&i.AssetsCheckedAt,
+			&i.AssetsCheckedBy,
 			&i.RoomNumber,
 			&i.GuestName,
 		); err != nil {

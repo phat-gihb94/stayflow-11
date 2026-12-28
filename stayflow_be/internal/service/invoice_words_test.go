@@ -39,6 +39,11 @@ func TestItemDetail(t *testing.T) {
 		{"SERVICE", "Giặt ủi (kg)", "zh", "Laundry"},
 		{"DISCOUNT", "Điều chỉnh: khách quen", "es", "Ajuste"},
 		{"EXTRA", "Coca Cola", "ru", "Coca Cola"},
+		{"DAMAGE", damageText("DAMAGED", "Ấm siêu tốc", "Electric kettle", 1), "ko", "파손: Ấm siêu tốc (Electric kettle)"},
+		{"DAMAGE", damageText("LOST", "Ly", "", 2), "en", "Lost: Ly × 2"},
+		{"DAMAGE", removedPrefix + damageText("LOST", "Ly", "Glass", 2), "en", "Reversed: Ly (Glass) × 2"},
+		{"DAMAGE", damageText("LOST", "Ly", "Glass", 2), "vi", "Bồi thường mất: Ly (Glass) × 2"},
+		{"DAMAGE", "Vỡ gương", "en", "Vỡ gương"},
 	} {
 		if got := itemDetail(repo.InvoiceItem{Type: c[0], Description: c[1]}, c[2], services); got != c[3] {
 			t.Errorf("%s: %q", c[1], got)

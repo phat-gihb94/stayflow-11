@@ -41,9 +41,9 @@
 
 | Việc | Hiện trạng bản này | Tham khảo |
 |---|---|---|
-| Danh sách tài sản từng phòng, tình trạng, giá đền, chép sang phòng khác | Chưa có | `src/server/assets.ts`, `src/lib/assets.ts` |
-| Biên bản bàn giao khi nhận phòng | Chưa có. Hợp đồng có nhắc tới biên bản này | như trên |
-| Đối chiếu khi trả phòng, tự ghi tiền đền và việc bảo trì | Tiền hư hỏng nhập tay | như trên |
+| Danh sách tài sản từng phòng, tình trạng, giá đền, chép sang phòng khác | **Xong 28/12/2026.** Món gợi ý sửa ở Danh mục | `src/server/assets.ts`, `src/lib/assets.ts` |
+| Biên bản bàn giao khi nhận phòng | **Xong 28/12/2026.** Chưa in thử ra giấy | như trên |
+| Đối chiếu khi trả phòng, tự ghi tiền đền và việc bảo trì | **Xong 28/12/2026.** Khoản khác vẫn nhập tay được ở bước trả phòng | như trên |
 
 ## Đợt 4. Tiền và thuế
 

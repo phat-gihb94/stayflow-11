@@ -166,7 +166,7 @@ func (q *Queries) CountDeclarations(ctx context.Context, arg CountDeclarationsPa
 
 const createBooking = `-- name: CreateBooking :one
 INSERT INTO bookings (code, room_id, primary_guest_id, type, source, check_in, check_out, monthly_price, deposit_required, notes, group_code, stay_purpose)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by, assets_checked_at, assets_checked_by
 `
 
 type CreateBookingParams struct {
@@ -226,6 +226,8 @@ func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (B
 		&i.ConfirmSentAt,
 		&i.ConfirmSentVia,
 		&i.ConfirmSentBy,
+		&i.AssetsCheckedAt,
+		&i.AssetsCheckedBy,
 	)
 	return i, err
 }
@@ -355,7 +357,7 @@ func (q *Queries) ExpiredGuestFiles(ctx context.Context, cutoff day.Day) ([]stri
 }
 
 const getBooking = `-- name: GetBooking :one
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, r.room_number, r.max_guests, g.full_name AS guest_name, g.nationality
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, r.room_number, r.max_guests, g.full_name AS guest_name, g.nationality
 FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id WHERE b.id = $1
 `
 
@@ -385,6 +387,8 @@ type GetBookingRow struct {
 	ConfirmSentAt    *time.Time `json:"confirm_sent_at"`
 	ConfirmSentVia   string     `json:"confirm_sent_via"`
 	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
+	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
+	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
 	RoomNumber       string     `json:"room_number"`
 	MaxGuests        int32      `json:"max_guests"`
 	GuestName        string     `json:"guest_name"`
@@ -420,6 +424,8 @@ func (q *Queries) GetBooking(ctx context.Context, id int64) (GetBookingRow, erro
 		&i.ConfirmSentAt,
 		&i.ConfirmSentVia,
 		&i.ConfirmSentBy,
+		&i.AssetsCheckedAt,
+		&i.AssetsCheckedBy,
 		&i.RoomNumber,
 		&i.MaxGuests,
 		&i.GuestName,
@@ -705,7 +711,7 @@ func (q *Queries) ListBookingGuests(ctx context.Context, bookingID int64) ([]Lis
 }
 
 const listBookings = `-- name: ListBookings :many
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, r.room_number, g.full_name AS guest_name, g.nationality, count(*) OVER () AS total_count,
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, b.assets_checked_at, b.assets_checked_by, r.room_number, g.full_name AS guest_name, g.nationality, count(*) OVER () AS total_count,
   COALESCE((SELECT sum(i.total - i.paid) FROM invoices i WHERE i.booking_id = b.id AND i.status IN ('UNPAID','PARTIAL')), 0)::bigint AS debt
 FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
 WHERE ($1::text = '' OR b.status = $1::text) AND ($2::text = '' OR b.type = $2::text)
@@ -747,6 +753,8 @@ type ListBookingsRow struct {
 	ConfirmSentAt    *time.Time `json:"confirm_sent_at"`
 	ConfirmSentVia   string     `json:"confirm_sent_via"`
 	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
+	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
+	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
 	RoomNumber       string     `json:"room_number"`
 	GuestName        string     `json:"guest_name"`
 	Nationality      string     `json:"nationality"`
@@ -795,6 +803,8 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]L
 			&i.ConfirmSentAt,
 			&i.ConfirmSentVia,
 			&i.ConfirmSentBy,
+			&i.AssetsCheckedAt,
+			&i.AssetsCheckedBy,
 			&i.RoomNumber,
 			&i.GuestName,
 			&i.Nationality,
@@ -1016,7 +1026,7 @@ func (q *Queries) ListNights(ctx context.Context, bookingID int64) ([]BookingNig
 }
 
 const lockBooking = `-- name: LockBooking :one
-SELECT id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by FROM bookings WHERE id = $1 FOR UPDATE
+SELECT id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by, assets_checked_at, assets_checked_by FROM bookings WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockBooking(ctx context.Context, id int64) (Booking, error) {
@@ -1048,6 +1058,8 @@ func (q *Queries) LockBooking(ctx context.Context, id int64) (Booking, error) {
 		&i.ConfirmSentAt,
 		&i.ConfirmSentVia,
 		&i.ConfirmSentBy,
+		&i.AssetsCheckedAt,
+		&i.AssetsCheckedBy,
 	)
 	return i, err
 }

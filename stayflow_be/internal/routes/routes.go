@@ -124,6 +124,9 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.post("/rooms", constants.RoomsUpdate, ct.Post(func(c ctx, a actor, in service.RoomInput) error { return s.SaveRoom(c, a, 0, in) }))
 	r.put("/rooms/:id", constants.RoomsUpdate, ct.PostID(s.SaveRoom))
 	r.post("/rooms/:id/clean", constants.RoomsClean, ct.Do(func(c ctx, a actor, id int64) error { return s.SetClean(c, a, id, true) }))
+	r.get("/rooms/:id/assets", constants.RoomsView, ct.ReadID(s.ListRoomAssets))
+	r.put("/rooms/:id/assets", constants.RoomsUpdate, ct.PostID(s.SaveRoomAssets))
+	r.post("/rooms/:id/assets/copy", constants.RoomsUpdate, ct.PostIDData(s.CopyRoomAssets))
 	r.post("/rooms/:id/dirty", constants.RoomsClean, ct.Do(func(c ctx, a actor, id int64) error { return s.SetClean(c, a, id, false) }))
 	r.get("/rooms/:id/door-code", constants.RoomsDoorCode, h.DoorCode)
 	r.put("/rooms/:id/door-code", constants.RoomsDoorCode, ct.PostID(func(c ctx, a actor, id int64, in struct {
@@ -152,6 +155,10 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.post("/bookings/:id/check-in", constants.BookingsCheckin, ct.PostID(s.CheckIn))
 	r.post("/bookings/:id/check-out", constants.BookingsCheckin, ct.PostIDData(s.CheckOut))
 	r.post("/bookings/:id/dates", constants.BookingsUpdate, ct.PostID(s.ChangeDates))
+	r.get("/bookings/:id/assets", constants.BookingsView, ct.ReadID(s.GetBookingAssets))
+	r.post("/bookings/:id/assets/check", constants.BookingsCheckin, ct.PostID(s.CheckAssets))
+	r.post("/bookings/:id/assets/refresh", constants.BookingsCheckin, ct.Do(s.RefreshHandover))
+	r.del("/asset-issues/:id", constants.BookingsCheckin, ct.Do(s.RemoveAssetIssue))
 	r.post("/bookings/:id/move", constants.BookingsUpdate, ct.PostID(s.MoveRoom))
 	r.post("/bookings/:id/charges", constants.BookingsUpdate, ct.PostID(s.AddCharge))
 	r.put("/bookings/:id/fees", constants.BookingsUpdate, ct.PostID(func(c ctx, a actor, id int64, in struct {

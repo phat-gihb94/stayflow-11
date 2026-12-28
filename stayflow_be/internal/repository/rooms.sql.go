@@ -276,7 +276,7 @@ func (q *Queries) GetPriceEvent(ctx context.Context, id int64) (PriceEvent, erro
 }
 
 const getRoom = `-- name: GetRoom :one
-SELECT id, room_number, floor, position, room_type, area_m2, max_guests, daily_price, weekend_price, monthly_price, clean_status, door_code_enc, notes, version, created_at, updated_at, description_vi, description_en, seo_title_vi, seo_title_en, seo_description_vi, seo_description_en, is_public, status_id, status_note, status_at FROM rooms WHERE id = $1
+SELECT id, room_number, floor, position, room_type, area_m2, max_guests, daily_price, weekend_price, monthly_price, clean_status, door_code_enc, notes, version, created_at, updated_at, description_vi, description_en, seo_title_vi, seo_title_en, seo_description_vi, seo_description_en, is_public, status_id, status_note, status_at, assets_version FROM rooms WHERE id = $1
 `
 
 func (q *Queries) GetRoom(ctx context.Context, id int64) (Room, error) {
@@ -309,6 +309,7 @@ func (q *Queries) GetRoom(ctx context.Context, id int64) (Room, error) {
 		&i.StatusID,
 		&i.StatusNote,
 		&i.StatusAt,
+		&i.AssetsVersion,
 	)
 	return i, err
 }
@@ -446,7 +447,7 @@ func (q *Queries) ListRates(ctx context.Context, arg ListRatesParams) ([]RoomRat
 }
 
 const listRooms = `-- name: ListRooms :many
-SELECT id, room_number, floor, position, room_type, area_m2, max_guests, daily_price, weekend_price, monthly_price, clean_status, door_code_enc, notes, version, created_at, updated_at, description_vi, description_en, seo_title_vi, seo_title_en, seo_description_vi, seo_description_en, is_public, status_id, status_note, status_at FROM rooms ORDER BY floor, position
+SELECT id, room_number, floor, position, room_type, area_m2, max_guests, daily_price, weekend_price, monthly_price, clean_status, door_code_enc, notes, version, created_at, updated_at, description_vi, description_en, seo_title_vi, seo_title_en, seo_description_vi, seo_description_en, is_public, status_id, status_note, status_at, assets_version FROM rooms ORDER BY floor, position
 `
 
 func (q *Queries) ListRooms(ctx context.Context) ([]Room, error) {
@@ -485,6 +486,7 @@ func (q *Queries) ListRooms(ctx context.Context) ([]Room, error) {
 			&i.StatusID,
 			&i.StatusNote,
 			&i.StatusAt,
+			&i.AssetsVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -497,7 +499,7 @@ func (q *Queries) ListRooms(ctx context.Context) ([]Room, error) {
 }
 
 const lockRoom = `-- name: LockRoom :one
-SELECT id, room_number, floor, position, room_type, area_m2, max_guests, daily_price, weekend_price, monthly_price, clean_status, door_code_enc, notes, version, created_at, updated_at, description_vi, description_en, seo_title_vi, seo_title_en, seo_description_vi, seo_description_en, is_public, status_id, status_note, status_at FROM rooms WHERE id = $1 FOR UPDATE
+SELECT id, room_number, floor, position, room_type, area_m2, max_guests, daily_price, weekend_price, monthly_price, clean_status, door_code_enc, notes, version, created_at, updated_at, description_vi, description_en, seo_title_vi, seo_title_en, seo_description_vi, seo_description_en, is_public, status_id, status_note, status_at, assets_version FROM rooms WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockRoom(ctx context.Context, id int64) (Room, error) {
@@ -530,6 +532,7 @@ func (q *Queries) LockRoom(ctx context.Context, id int64) (Room, error) {
 		&i.StatusID,
 		&i.StatusNote,
 		&i.StatusAt,
+		&i.AssetsVersion,
 	)
 	return i, err
 }

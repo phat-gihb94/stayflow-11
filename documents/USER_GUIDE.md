@@ -20,14 +20,14 @@ Khách gửi yêu cầu thì yêu cầu nằm ở **Yêu cầu đặt phòng**, 
 2. Khách tới: mở đặt phòng, **Nhận phòng**, thêm đủ người ở cùng. Khách nào còn thiếu số giấy tờ, ngày sinh, giới tính (khách nước ngoài thêm ngày được tạm trú) thì app nhắc trước khi cho nhận phòng.
 3. **Khai báo lưu trú**: khách nước ngoài khai ngay khi tới; khách Việt trước 23 giờ.
 4. Khách dùng nước, giặt ủi: **Thêm khoản**, hoặc bán từ **Kho**.
-5. Khách đi: **Trả phòng**, xem quyết toán, thu tiền.
+5. Khách đi: **Kiểm tra tài sản**, rồi **Trả phòng**, xem quyết toán, thu tiền.
 6. Dọn xong: **Dọn phòng → Đã dọn xong**.
 
 ## Khách theo tháng
 1. Khi tạo đặt phòng, chọn **Theo tháng**. Tiền cọc mặc định bằng một tháng.
 2. **Nhận phòng**: ghi số điện, số nước, tiền cọc. Phiếu tháng đầu được lập ngay.
 3. Đầu mỗi tháng: **Chốt tháng**, nhập số mới, **Xem trước**, **Lập phiếu**, rồi gửi ảnh hóa đơn cho khách.
-4. Khi khách đi: ghi số cuối, trừ nợ vào cọc, hoàn phần còn lại.
+4. Khi khách đi: **Kiểm tra tài sản**, ghi số cuối, trừ nợ vào cọc, hoàn phần còn lại.
 
 ## Cuối tháng
 1. Nhập hóa đơn điện nước của tòa nhà trong **Chi phí**. App cảnh báo nếu giá thu của khách cao hơn giá trên hóa đơn.
@@ -146,6 +146,21 @@ Luôn đối chiếu lại với giấy tờ, nhất là các ô app nhắc. H�
 3. In phụ lục cho hai bên ký, rồi bấm **Tải bản đã ký lên**.
 
 Tháng đã lập phiếu thì giữ giá cũ. Nếu tháng cũ mới tính theo số đêm lẻ mà khách ở thêm, phiếu sau tự cộng phần còn thiếu. Lập nhầm thì bấm **Hủy phụ lục**; đã lập phiếu theo giá mới thì phải hủy phiếu đó trước.
+
+## Tài sản trong phòng
+**Lập danh sách, làm một lần cho mỗi phòng**
+1. **Phòng và giá**, mở phòng, chọn phần **Tài sản**, bấm **Lấy danh sách gợi ý**.
+2. Bỏ món không có, sửa số lượng, tình trạng, điền giá đền một cái, bấm **Lưu danh sách**.
+3. Phòng khác có đồ giống vậy: **Chép sang phòng khác**. Phòng nhận chỉ được thêm món còn thiếu.
+
+**Khi khách nhận phòng:** danh sách tự chép vào biên bản. Bấm **In**, **Biên bản bàn giao phòng, tài sản** để hai bên ký. Khách chưa tới vẫn in trước được.
+
+**Khi khách trả phòng**
+1. Mở đặt phòng, bấm **Kiểm tra tài sản**. Đủ cả thì bấm **Ghi: đủ, không hư hỏng**.
+2. Món nào hỏng hoặc mất thì bấm vào món đó. Tiền đền điền sẵn theo giá, sửa được để trừ hao mòn. Để trống là không bắt đền.
+3. Tiền đền vào hóa đơn của khách theo đêm ngay; của khách theo tháng thì vào phiếu cuối. Việc sửa hoặc mua bù nằm ở **Bảo trì**.
+
+Chưa kiểm tra mà trả phòng thì app nhắc, vẫn cho trả và ghi vào nhật ký. Trả phòng rồi mới phát hiện hỏng thì vẫn kiểm tra và ghi thêm được. Khách sau không nhận món đang mất cho tới khi việc mua bù được bấm **Hoàn thành**.
 
 ## Nhắn khách
 

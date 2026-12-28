@@ -46,8 +46,8 @@ export const guides = make({
   },
   booking: {
     title: "Chi tiết đặt phòng", intro: "Mọi việc của một lần ở: nhận phòng, thêm khách, phát sinh, gia hạn, chuyển phòng, trả phòng.",
-    steps: ["Khách tới: bấm Nhận phòng. Khách theo tháng phải ghi số điện, số nước và tiền cọc.", "Thêm đủ người ở cùng trong mục Khách, để khai báo lưu trú đúng.", "Có đồ uống, giặt ủi, hư hỏng: bấm Thêm khoản.", "Khách đi: bấm Trả phòng, xem bản quyết toán rồi xác nhận. Phòng tự chuyển sang Chờ dọn.", "Khách trả phòng rồi: Thao tác khác, Gửi quyết toán qua email để gửi bản tổng kết kèm PDF.", "Bấm In để mở phiếu xác nhận đặt phòng, phiếu đăng ký lưu trú, hợp đồng (khách theo tháng) hoặc bảng quyết toán. Biên nhận cọc in ở từng dòng trong Sổ tiền cọc.", "Khách theo tháng ở tiếp: Thao tác khác, Gia hạn hợp đồng. Nhập ngày trả mới, giá mới, tiền cọc mới, rồi in phụ lục ở mục Phụ lục gia hạn.", "Khách cần chuyển tiền cọc: Thao tác khác, Phiếu chuyển tiền cọc có mã QR."],
-    notes: ["Khoản phát sinh của khách theo đêm cộng thẳng vào hóa đơn; của khách theo tháng chờ tới phiếu kế tiếp.", "Chỉ hủy được khi khách chưa nhận phòng.", "Hoàn cọc và cấn trừ cọc làm ngay trong bước trả phòng.", "Nên đổi mã cửa mỗi lần khách đi. Ô Mã cửa mới có sẵn khi nhận và trả phòng.", "Hợp đồng và phụ lục là mẫu tham khảo, cần luật sư xem lại trước khi dùng. Trang in báo rõ còn thiếu thông tin gì.", "Giá mới chỉ tính từ tháng đã chọn, các tháng trước giữ giá cũ. Hủy được phụ lục mới nhất khi chưa lập phiếu theo giá mới.", "Khách trả phòng và trả đủ tiền thì tự nhận thư cảm ơn kèm link đánh giá, nếu có email và bạn đã dán link ở Cấu hình, tab Thông số hệ thống."],
+    steps: ["Khách tới: bấm Nhận phòng. Khách theo tháng phải ghi số điện, số nước và tiền cọc.", "Thêm đủ người ở cùng trong mục Khách, để khai báo lưu trú đúng.", "Có đồ uống, giặt ủi, hư hỏng: bấm Thêm khoản.", "Trước khi khách đi: bấm Kiểm tra tài sản, chỉ bấm vào món hỏng hoặc mất. Tiền đền và việc bảo trì tự lập.", "Khách đi: bấm Trả phòng, xem bản quyết toán rồi xác nhận. Phòng tự chuyển sang Chờ dọn.", "Khách trả phòng rồi: Thao tác khác, Gửi quyết toán qua email để gửi bản tổng kết kèm PDF.", "Bấm In để mở phiếu xác nhận đặt phòng, phiếu đăng ký lưu trú, biên bản bàn giao phòng và tài sản, hợp đồng (khách theo tháng) hoặc bảng quyết toán. Biên nhận cọc in ở từng dòng trong Sổ tiền cọc.", "Khách theo tháng ở tiếp: Thao tác khác, Gia hạn hợp đồng. Nhập ngày trả mới, giá mới, tiền cọc mới, rồi in phụ lục ở mục Phụ lục gia hạn.", "Khách cần chuyển tiền cọc: Thao tác khác, Phiếu chuyển tiền cọc có mã QR."],
+    notes: ["Khoản phát sinh của khách theo đêm cộng thẳng vào hóa đơn; của khách theo tháng chờ tới phiếu kế tiếp.", "Biên bản bàn giao giữ đúng danh sách lúc khách nhận phòng. Vừa sửa danh sách của phòng thì bấm Lấy lại danh sách.", "Kiểm tra tài sản quá 48 giờ trước khi trả phòng thì app nhắc kiểm tra lại.", "Ghi nhầm món hỏng thì bấm dấu × ở món đó. Khoản đã vào hóa đơn được trừ lại bằng một dòng mới.", "Chỉ hủy được khi khách chưa nhận phòng.", "Hoàn cọc và cấn trừ cọc làm ngay trong bước trả phòng.", "Nên đổi mã cửa mỗi lần khách đi. Ô Mã cửa mới có sẵn khi nhận và trả phòng.", "Hợp đồng và phụ lục là mẫu tham khảo, cần luật sư xem lại trước khi dùng. Trang in báo rõ còn thiếu thông tin gì.", "Giá mới chỉ tính từ tháng đã chọn, các tháng trước giữ giá cũ. Hủy được phụ lục mới nhất khi chưa lập phiếu theo giá mới.", "Khách trả phòng và trả đủ tiền thì tự nhận thư cảm ơn kèm link đánh giá, nếu có email và bạn đã dán link ở Cấu hình, tab Thông số hệ thống."],
   },
   housekeeping: {
     title: "Dọn phòng", intro: "Danh sách phòng chờ dọn và sổ đồ khách để quên, làm nhanh được trên điện thoại.",
@@ -61,8 +61,8 @@ export const guides = make({
   },
   room: {
     title: "Chi tiết phòng", intro: "Mọi thứ về một phòng: ảnh, giá, thông số, tiện ích, tình trạng, khách sắp tới và lịch sử sửa chữa.",
-    steps: ["Mở phần Ảnh, chọn hoặc kéo ảnh vào. Xem trước, bỏ ảnh không ưng rồi bấm Tải lên.", "Kéo ảnh, hoặc bấm Lên, Xuống để xếp thứ tự. Ảnh đầu tiên là ảnh bìa. Xong thì bấm Lưu thứ tự, chú thích.", "Mở phần Thông số, tiện ích, SEO để điền cho khách xem, rồi bấm Lưu nội dung phòng.", "Mục Dịch vụ của phòng: bấm vào một dịch vụ để sửa giá, bấm dịch vụ Chưa bật để điền giá và dùng.", "Có đồ hỏng thì bấm Báo hỏng ở mục Sửa chữa, bảo dưỡng. Làm xong bấm Hoàn thành và ghi chi phí.", "Bấm Đổi tình trạng khi phòng đang dọn, chờ kiểm tra hoặc có lỗi nhỏ.", "Bấm Trang khách xem để kiểm tra phòng hiện ra thế nào."],
-    notes: ["Ảnh cần ít nhất 1024 × 683, nên chụp ngang, ban ngày, bật hết đèn.", "Mỗi phòng nên có 5 đến 10 ảnh: chỗ ngủ, phòng tắm, bếp, cửa sổ.", "Khách không thấy tình trạng, ghi chú nội bộ và lịch của phòng.", "Bỏ dấu ở Hiện phòng này trên trang giới thiệu thì khách không thấy phòng và ảnh nữa."],
+    steps: ["Mở phần Ảnh, chọn hoặc kéo ảnh vào. Xem trước, bỏ ảnh không ưng rồi bấm Tải lên.", "Kéo ảnh, hoặc bấm Lên, Xuống để xếp thứ tự. Ảnh đầu tiên là ảnh bìa. Xong thì bấm Lưu thứ tự, chú thích.", "Mở phần Tài sản để lập danh sách đồ đạc và giá đền: lấy danh sách gợi ý, bỏ món không có, rồi chép sang phòng khác.", "Mở phần Thông số, tiện ích, SEO để điền cho khách xem, rồi bấm Lưu nội dung phòng.", "Mục Dịch vụ của phòng: bấm vào một dịch vụ để sửa giá, bấm dịch vụ Chưa bật để điền giá và dùng.", "Có đồ hỏng thì bấm Báo hỏng ở mục Sửa chữa, bảo dưỡng. Làm xong bấm Hoàn thành và ghi chi phí.", "Bấm Đổi tình trạng khi phòng đang dọn, chờ kiểm tra hoặc có lỗi nhỏ.", "Bấm Trang khách xem để kiểm tra phòng hiện ra thế nào."],
+    notes: ["Ảnh cần ít nhất 1024 × 683, nên chụp ngang, ban ngày, bật hết đèn.", "Mỗi phòng nên có 5 đến 10 ảnh: chỗ ngủ, phòng tắm, bếp, cửa sổ.", "Khách không thấy tình trạng, ghi chú nội bộ và lịch của phòng.", "Món khách làm hỏng hoặc mất hiện nhãn ở danh sách tài sản cho tới khi việc đó xong ở Bảo trì.", "Bỏ dấu ở Hiện phòng này trên trang giới thiệu thì khách không thấy phòng và ảnh nữa."],
   },
   guests: {
     title: "Khách lưu trú", intro: "Hồ sơ của mọi khách đã và đang ở: giấy tờ, ảnh, lịch sử lưu trú.",
@@ -123,7 +123,7 @@ export const guides = make({
   maintenance: {
     title: "Bảo trì", intro: "Theo dõi việc sửa chữa và bảo dưỡng định kỳ.",
     steps: ["Bấm Báo hỏng, chọn phòng và thiết bị.", "Việc định kỳ như vệ sinh máy lạnh thì nhập số ngày lặp lại.", "Xong việc thì bấm Hoàn thành và ghi chi phí nếu có."],
-    notes: ["Việc định kỳ tự tạo lần kế tiếp khi hoàn thành.", "Báo hỏng không tự khóa phòng. Phòng không cho thuê được thì khóa ở Sơ đồ tòa nhà."],
+    notes: ["Việc có nhãn Đang hỏng hoặc Đang thiếu là do kiểm tra tài sản lập ra. Hoàn thành thì món đó tự đủ lại cho khách sau.", "Việc định kỳ tự tạo lần kế tiếp khi hoàn thành.", "Báo hỏng không tự khóa phòng. Phòng không cho thuê được thì khóa ở Sơ đồ tòa nhà."],
   },
   reports: {
     title: "Báo cáo", intro: "Thu, chi, lợi nhuận và công suất phòng theo tháng, theo phòng và theo kênh.",
@@ -151,7 +151,7 @@ export const guides = make({
     notes: ["Đổi tài khoản nhận tiền được ghi rõ trong nhật ký.", "Đổi đơn giá không ảnh hưởng hóa đơn đã lập."],
   },
   catalog: {
-    title: "Danh mục", intro: "Các danh sách dùng trong app: tình trạng phòng, tiện ích, thông số, kênh đặt, kênh liên lạc, loại chi. Sửa ở đây thì mọi màn hình đổi theo.",
+    title: "Danh mục", intro: "Các danh sách dùng trong app: tình trạng phòng, tiện ích, thông số, kênh đặt, kênh liên lạc, loại chi, tài sản gợi ý. Sửa ở đây thì mọi màn hình đổi theo.",
     steps: ["Chọn danh sách bên trái (trên điện thoại chọn ở ô trên cùng).", "Bấm Thêm mục để thêm, Sửa để đổi tên, màu hoặc hình.", "Bấm mũi tên để đổi thứ tự hiện ra.", "Không dùng nữa thì bấm Tắt: không chọn mới được, dữ liệu cũ vẫn hiện đúng tên."],
     notes: ["Mục có nhãn App cần thì chỉ đổi được tên và màu.", "Mục đang được dùng thì không xóa được, hãy tắt.", "Link Booking.com, Airbnb, Facebook, Zalo gắn ở hai danh sách cuối."],
   },

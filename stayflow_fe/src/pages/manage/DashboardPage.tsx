@@ -17,7 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCatalog } from "@/features/catalog";
 import { useApi } from "@/features/useApi";
 import { date, nightsBetween, num, shortDate, shortMoney } from "@/lib/format";
-import type { Tone } from "@/lib/labels";
+import { assetWork, type Tone } from "@/lib/labels";
 import type { Analytics, Dashboard } from "@/types";
 
 function Stat({ label, value, note, to, icon, tone }: { label: string; value: ReactNode; note?: ReactNode; to: string; icon: Icon; tone: Tone }) {
@@ -43,7 +43,7 @@ function todos(d: Dashboard) {
   for (const p of d.permits ?? []) out.push({ text: `Nhắc ${p.full_name} (${p.room_number}): hạn tạm trú ${date(p.expiry)}`, icon: IconHourglass, to: "/manage/permits?status=REMIND", urgent: p.level === "LATE" || p.level === "URGENT" });
   for (const r of d.data_requests ?? []) out.push({ text: `Yêu cầu dữ liệu của ${r.person_name}: ${r.acked ? "làm xong" : "báo đã nhận"} trước ${date(r.step_due)}`, icon: IconFileCheck, to: "/manage/data-requests", urgent: r.late });
   if (d.states.DIRTY) out.push({ text: `${d.states.DIRTY} phòng chờ dọn`, icon: IconBrush, to: "/manage/housekeeping" });
-  for (const m of d.maintenance ?? []) if (m.due_date && nightsBetween(d.today, m.due_date) <= 7) out.push({ text: `${m.room_number}: ${m.equipment}, hẹn ${date(m.due_date)}`, icon: IconTool, to: "/manage/maintenance", urgent: m.due_date < d.today });
+  for (const m of d.maintenance ?? []) if (m.issue_kind && !m.due_date) out.push({ text: `${m.room_number}: ${m.equipment}, ${assetWork[m.issue_kind]}`, icon: IconTool, to: "/manage/maintenance" }); else if (m.due_date && nightsBetween(d.today, m.due_date) <= 7) out.push({ text: `${m.room_number}: ${m.equipment}, hẹn ${date(m.due_date)}`, icon: IconTool, to: "/manage/maintenance", urgent: m.due_date < d.today });
   for (const p of d.low_stock ?? []) out.push({ text: `${p.name} chỉ còn ${p.stock} ${p.unit}`, icon: IconPackage, to: "/manage/inventory" });
   return out;
 }

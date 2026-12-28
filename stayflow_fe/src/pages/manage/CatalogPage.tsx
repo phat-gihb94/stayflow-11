@@ -17,13 +17,14 @@ import { api } from "@/services/api";
 import type { Lookup, LookupKind } from "@/types";
 
 // Mỗi danh sách có những ô riêng; ô không liên quan thì không hiện, giá trị cũ vẫn được gửi lại nguyên vẹn.
-type Extra = "en" | "color" | "status" | "icon" | "brand" | "unit" | "url" | "parent" | "public" | "input";
+type Extra = "en" | "color" | "status" | "icon" | "brand" | "unit" | "url" | "parent" | "public" | "input" | "quantity";
 const kinds: { kind: LookupKind; title: string; hint: string; extra: Extra[] }[] = [
   { kind: "ROOM_STATUS", title: "Tình trạng phòng", hint: "Tình trạng có nhãn App cần do app tự đặt theo đặt phòng và dọn phòng. Còn lại do nhân viên chọn ở từng phòng.", extra: ["color", "status"] },
   { kind: "ROOM_TYPE", title: "Loại phòng", hint: "Đổi tên ở đây thì các phòng đang dùng loại đó đổi theo.", extra: ["en"] },
   { kind: "SPEC", title: "Thông số phòng", hint: "Các dòng điền cho từng phòng, như loại giường, hướng nhìn.", extra: ["en", "unit", "icon", "public"] },
   { kind: "AMENITY_GROUP", title: "Nhóm tiện ích", hint: "Dùng để gom tiện ích thành từng phần cho dễ đọc.", extra: ["en"] },
   { kind: "AMENITY", title: "Tiện ích", hint: "Danh sách để đánh dấu ở từng phòng.", extra: ["parent", "en", "icon", "public"] },
+  { kind: "ASSET", title: "Tài sản gợi ý", hint: "Các món hiện sẵn để chọn khi lập danh sách tài sản của phòng. Sửa ở đây không đổi danh sách đã lập.", extra: ["en", "quantity"] },
   { kind: "PHOTO_TAG", title: "Khu vực trong ảnh", hint: "Nhãn cho ảnh phòng, như chỗ ngủ, phòng tắm.", extra: ["en"] },
   { kind: "SOURCE", title: "Khách đến từ", hint: "Kênh chọn khi tạo đặt phòng, dùng trong báo cáo.", extra: [] },
   { kind: "PURPOSE", title: "Lý do lưu trú", hint: "Chọn khi tạo đặt phòng, dùng khi khai báo lưu trú.", extra: ["en"] },
@@ -35,7 +36,7 @@ const kinds: { kind: LookupKind; title: string; hint: string; extra: Extra[] }[]
 ];
 const colors: { value: Lookup["color"]; label: string }[] = [{ value: "green", label: "Xanh lá" }, { value: "blue", label: "Xanh dương" }, { value: "teal", label: "Xanh ngọc" }, { value: "amber", label: "Vàng" }, { value: "red", label: "Đỏ" }, { value: "violet", label: "Tím" }, { value: "gray", label: "Xám" }];
 
-const body = ({ kind, parent_id, name_vi, name_en, url, unit, icon, color, position, is_active, is_public, warn_check_in, clear_on_clean, input }: Lookup) => ({ kind, parent_id, name_vi, name_en, url, unit, icon, color, position, is_active, is_public, warn_check_in, clear_on_clean, input });
+const body = ({ kind, parent_id, name_vi, name_en, url, unit, icon, color, position, is_active, is_public, warn_check_in, clear_on_clean, input, quantity }: Lookup) => ({ kind, parent_id, name_vi, name_en, url, unit, icon, color, position, is_active, is_public, warn_check_in, clear_on_clean, input, quantity });
 const inputs = [{ value: "PHONE", label: "Số điện thoại" }, { value: "EMAIL", label: "Địa chỉ email" }, { value: "ACCOUNT", label: "ID hoặc tên tài khoản" }];
 
 const colorField: Field = { name: "color", label: "Màu", type: "custom", render: (v, set) => <Choices legend="Màu">{colors.map((c) => <label key={c.value} className={cn(choice, "min-h-9 px-3")}><input type="radio" name="color" className="sr-only" checked={v.color === c.value} onChange={() => set({ color: c.value })} /><span className="size-3 rounded-full" style={{ background: `var(--st-${colorTone[c.value]})` }} />{c.label}</label>)}</Choices> };
@@ -61,13 +62,14 @@ export default function CatalogPage() {
       ...(has("en") ? [{ name: "name_en", label: "Tên tiếng Anh", half: true, hint: "Hiện cho khách nước ngoài." }] : []),
       ...(has("parent") ? [{ name: "parent_id", label: "Nhóm", type: "select" as const, required: true, options: groups.map((g) => ({ value: String(g.id), label: g.name_vi })) }] : []),
       ...(has("input") ? [{ name: "input", label: "Khách cần điền gì", type: "select" as const, required: true, options: inputs }] : []),
+      ...(has("quantity") ? [{ name: "quantity", label: "Số lượng điền sẵn", type: "number" as const, whole: true, min: "1", max: "999", required: true, half: true }] : []),
       ...(has("unit") ? [{ name: "unit", label: "Đơn vị", placeholder: "m², đêm", half: true }] : []),
       ...(has("url") ? [{ name: "url", label: "Link", placeholder: "https://…", hint: "Chép nguyên địa chỉ trên trình duyệt." }] : []),
       ...(has("color") ? [colorField] : []), ...(has("icon") ? [iconField(false)] : []), ...(has("brand") ? [iconField(true)] : []),
       ...(has("status") && !l?.is_system ? [{ name: "warn_check_in", label: "Hỏi lại khi nhận phòng", type: "checkbox" as const, hint: "Nhân viên phải xác nhận mới nhận khách vào phòng đang ở tình trạng này." }, { name: "clear_on_clean", label: "Tự bỏ khi bấm Đã dọn xong", type: "checkbox" as const }] : []),
       ...(has("public") ? [{ name: "is_public", label: "Hiện cho khách trên trang giới thiệu", type: "checkbox" as const }] : []),
     ];
-    const blank: Omit<Lookup, "id" | "code" | "is_system"> = { kind: at.kind, parent_id: null, name_vi: "", name_en: "", unit: "", icon: "", url: "", color: has("color") ? "gray" : "", position: Math.max(0, ...rows.map((r) => r.position)) + 1, is_active: true, is_public: true, warn_check_in: false, clear_on_clean: false, input: has("input") ? "ACCOUNT" : "" };
+    const blank: Omit<Lookup, "id" | "code" | "is_system"> = { kind: at.kind, parent_id: null, name_vi: "", name_en: "", unit: "", icon: "", url: "", color: has("color") ? "gray" : "", position: Math.max(0, ...rows.map((r) => r.position)) + 1, quantity: 1, is_active: true, is_public: at.kind !== "ASSET", warn_check_in: false, clear_on_clean: false, input: has("input") ? "ACCOUNT" : "" };
     open({
       title: l ? `Sửa ${l.name_vi}` : `Thêm vào ${at.title.toLowerCase()}`, description: l?.is_system ? "App cần mục này để chạy, nên chỉ đổi được tên và màu, không tắt hay xóa được." : undefined, fields, action: l ? "Lưu" : "Thêm", done: l ? "Đã lưu." : "Đã thêm.",
       initial: { ...(l ?? blank), parent_id: String(l?.parent_id ?? parent ?? groups[0]?.id ?? "") },
@@ -86,7 +88,7 @@ export default function CatalogPage() {
       <span className="flex shrink-0"><Button size="icon-sm" variant="ghost" aria-label={`Đưa ${l.name_vi} lên`} disabled={Boolean(q) || i === 0 || sort.isPending} onClick={() => move(list, i, i - 1)}><IconArrowUp /></Button><Button size="icon-sm" variant="ghost" aria-label={`Đưa ${l.name_vi} xuống`} disabled={Boolean(q) || i === list.length - 1 || sort.isPending} onClick={() => move(list, i, i + 1)}><IconArrowDown /></Button></span>
       <div className={cn("flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-3 gap-y-1", !l.is_active && "opacity-60")}>
         {(at.extra.includes("icon") || at.extra.includes("brand")) && <LookupIcon name={l.icon} className="size-5 shrink-0 text-muted-foreground" />}
-        {at.extra.includes("color") ? <Tag label={l.name_vi} tone={colorTone[l.color]} /> : <span className="font-medium">{l.name_vi}{l.unit && <span className="font-normal text-muted-foreground"> ({l.unit})</span>}</span>}
+        {at.extra.includes("color") ? <Tag label={l.name_vi} tone={colorTone[l.color]} /> : <span className="font-medium">{l.name_vi}{l.unit && <span className="font-normal text-muted-foreground"> ({l.unit})</span>}{at.extra.includes("quantity") && l.quantity > 1 && ` × ${l.quantity}`}</span>}
         {at.extra.includes("en") && l.name_en && l.name_en !== l.name_vi && <span className="text-muted-foreground">{l.name_en}</span>}
         {at.extra.includes("url") && (l.url ? <a href={l.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 text-primary underline-offset-4 hover:underline"><span className="truncate">{l.url}</span><IconExternalLink className="size-4 shrink-0" /></a> : <span className="text-muted-foreground">Chưa gắn link</span>)}
         {at.extra.includes("input") && <span className="text-muted-foreground">{inputs.find((x) => x.value === l.input)?.label}</span>}

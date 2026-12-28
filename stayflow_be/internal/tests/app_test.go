@@ -657,6 +657,7 @@ func TestBackupAcrossUpgrade(t *testing.T) {
 	ctx := context.Background()
 	e.sql("INSERT INTO expenses (date, category, amount) VALUES (now(), 'OTHER', 12345)")
 	e.sql("UPDATE rooms SET status_id = NULL")
+	e.sql("DROP TABLE asset_issues, booking_assets, room_assets; ALTER TABLE bookings DROP COLUMN assets_checked_at, DROP COLUMN assets_checked_by; ALTER TABLE rooms DROP COLUMN assets_version")
 	e.sql("DROP TABLE lookups, room_amenities, room_specs, room_photos, site_content, post_photos, posts, faqs, site_slides CASCADE")
 	e.sql("ALTER TABLE rooms DROP COLUMN description_vi, DROP COLUMN description_en, DROP COLUMN seo_title_vi, DROP COLUMN seo_title_en, DROP COLUMN seo_description_vi, DROP COLUMN seo_description_en, DROP COLUMN is_public, DROP COLUMN status_id, DROP COLUMN status_note, DROP COLUMN status_at")
 	e.sql("DROP TABLE booking_renewals, contract_settings, confirm_template; ALTER TABLE bookings DROP COLUMN confirm_sent_at, DROP COLUMN confirm_sent_via, DROP COLUMN confirm_sent_by; ALTER TABLE booking_changes DROP CONSTRAINT booking_changes_type_check, ADD CONSTRAINT booking_changes_type_check CHECK (type IN ('EXTEND','SHORTEN','MOVE_ROOM'))")

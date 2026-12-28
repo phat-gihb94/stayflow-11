@@ -37,6 +37,10 @@ export const idType: Record<string, string> = { CCCD: "Căn cước / CCCD", PAS
 export const depositType: Record<string, string> = { RECEIVED: "Nhận cọc", APPLIED: "Cấn trừ vào hóa đơn", REFUNDED: "Hoàn cọc", FORFEITED: "Giữ cọc" };
 export const chargeType: Record<string, string> = { EXTRA: "Phát sinh", SERVICE: "Dịch vụ", DAMAGE: "Hư hỏng", DISCOUNT: "Giảm giá" };
 export const stockType: Record<string, string> = { IN: "Nhập kho", OUT: "Xuất dùng", SALE: "Bán cho khách", ADJUST: "Kiểm kho" };
+/** Tình trạng và lỗi của tài sản, in song ngữ trên biên bản bàn giao. */
+export const assetCondition: Record<string, { vi: string; en: string }> = { NEW: { vi: "Mới", en: "New" }, GOOD: { vi: "Tốt", en: "Good" }, WORN: { vi: "Đã cũ, dùng được", en: "Worn, working" }, FAULTY: { vi: "Có lỗi", en: "Has a fault" } };
+export const assetIssue = { DAMAGED: { vi: "Hỏng", en: "Damaged" }, LOST: { vi: "Mất", en: "Lost" } };
+export const assetWork: Record<string, string> = { DAMAGED: "đang hỏng, cần sửa", LOST: "đang thiếu, cần mua bù" };
 export const readingKind: Record<string, string> = { MOVE_IN: "Nhận phòng", MONTHLY: "Chốt tháng", MOVE_OUT: "Trả phòng", OLD_END: "Đồng hồ cũ, số cuối", NEW_START: "Đồng hồ mới, số đầu" };
 
 export const options = (labels: Record<string, string>, ...skip: string[]) =>

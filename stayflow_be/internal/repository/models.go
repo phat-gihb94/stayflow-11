@@ -10,6 +10,17 @@ import (
 	day "github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/day"
 )
 
+type AssetIssue struct {
+	ID             int64     `json:"id"`
+	BookingAssetID int64     `json:"booking_asset_id"`
+	Kind           string    `json:"kind"`
+	Quantity       int32     `json:"quantity"`
+	Note           string    `json:"note"`
+	ChargeID       *int64    `json:"charge_id"`
+	MaintenanceID  *int64    `json:"maintenance_id"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
 type AuditLog struct {
 	ID        int64     `json:"id"`
 	UserID    *int64    `json:"user_id"`
@@ -47,6 +58,21 @@ type Booking struct {
 	ConfirmSentAt    *time.Time `json:"confirm_sent_at"`
 	ConfirmSentVia   string     `json:"confirm_sent_via"`
 	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
+	AssetsCheckedAt  *time.Time `json:"assets_checked_at"`
+	AssetsCheckedBy  *int64     `json:"assets_checked_by"`
+}
+
+type BookingAsset struct {
+	ID        int64  `json:"id"`
+	BookingID int64  `json:"booking_id"`
+	RoomID    int64  `json:"room_id"`
+	AssetID   *int64 `json:"asset_id"`
+	Name      string `json:"name"`
+	NameEn    string `json:"name_en"`
+	Quantity  int32  `json:"quantity"`
+	Condition string `json:"condition"`
+	Price     int64  `json:"price"`
+	Note      string `json:"note"`
 }
 
 type BookingChange struct {
@@ -373,6 +399,7 @@ type Lookup struct {
 	WarnCheckIn  bool   `json:"warn_check_in"`
 	ClearOnClean bool   `json:"clear_on_clean"`
 	Input        string `json:"input"`
+	Quantity     int32  `json:"quantity"`
 }
 
 type LostItem struct {
@@ -544,11 +571,24 @@ type Room struct {
 	StatusID         *int64     `json:"status_id"`
 	StatusNote       string     `json:"status_note"`
 	StatusAt         *time.Time `json:"status_at"`
+	AssetsVersion    int32      `json:"assets_version"`
 }
 
 type RoomAmenity struct {
 	RoomID   int64 `json:"room_id"`
 	LookupID int64 `json:"lookup_id"`
+}
+
+type RoomAsset struct {
+	ID        int64  `json:"id"`
+	RoomID    int64  `json:"room_id"`
+	Position  int32  `json:"position"`
+	Name      string `json:"name"`
+	NameEn    string `json:"name_en"`
+	Quantity  int32  `json:"quantity"`
+	Condition string `json:"condition"`
+	Price     int64  `json:"price"`
+	Note      string `json:"note"`
 }
 
 type RoomBlock struct {

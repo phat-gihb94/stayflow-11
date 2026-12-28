@@ -179,6 +179,9 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 
 **Vận hành**
 - **`Maintenance`**: `roomId`, `equipment`, `description`, `reportedAt`, `performedDate`, `intervalDays`, `nextDueDate`, `status` (`PENDING | DONE`). Chi phí chỉ lưu ở `Expense` để không tính hai lần.
+- **`RoomAsset`**: tài sản của phòng. `roomId`, `position`, `name`, `nameEn`, `quantity`, `condition` (`NEW | GOOD | WORN | FAULTY`), `price`, `note`.
+- **`BookingAsset`**: bản bàn giao, chép từ `RoomAsset` lúc nhận phòng. Thêm `bookingId`, `assetId`.
+- **`AssetIssue`**: món hỏng hoặc mất. `bookingAssetId`, `kind` (`DAMAGED | LOST`), `quantity`, `note`, `chargeId`, `maintenanceId`.
 - **`LostItem`**: `roomId`, `bookingId`, `description`, `foundAt`, `returnedAt`.
 - **`CleaningLog`**: `roomId`, `userId`, `cleanedAt`.
 
@@ -197,6 +200,9 @@ Các bảng chính đều có `id`, `createdAt`, `updatedAt`.
 - **Check-in:** nhập đủ người ở, chụp giấy tờ, thu tiền, đặt mã cửa. Dài hạn thêm chỉ số điện nước và tiền cọc. Kết thúc bằng màn hình khai báo lưu trú.
 - **Check-out:** kiểm tra công nợ, nhắc đổi mã cửa, chuyển phòng sang `DIRTY`. Dài hạn thêm chỉ số cuối và quyết toán cọc. Còn nợ thì cảnh báo, vẫn cho trả phòng nếu xác nhận.
 - Gia hạn, trả sớm, chuyển phòng, hủy, khách không đến.
+- **Tài sản trong phòng** (`internal/service/assets.go`): mỗi phòng có danh sách món, số lượng, tình trạng, giá đền; chép sang phòng khác chỉ thêm món thiếu. Nhận phòng hoặc chuyển phòng thì chép lại vào booking, nên sửa danh sách sau đó không đổi biên bản cũ. Món đang mất không giao cho khách sau, món đang hỏng được ghi rõ.
+- **Đối chiếu khi trả phòng:** mỗi món hỏng hoặc mất lập một khoản `DAMAGE` và một việc bảo trì, trong cùng một giao dịch. Khách theo đêm cộng vào hóa đơn đang có; khách theo tháng chờ phiếu kế tiếp, đã trả phòng thì vào phiếu cuối. Bỏ món ghi nhầm thì thêm dòng trừ lại, không xóa dòng cũ; khách đã trả tiền thì phải hoàn trước. Chưa kiểm tra trong 48 giờ thì trả phòng phải xác nhận.
+- **Biên bản bàn giao phòng và tài sản:** hai thứ tiếng, một tờ ký hai lần, lúc nhận và lúc trả. Chưa nhận phòng thì in bản xem trước.
 - **Hợp đồng thuê tháng:** app soạn sẵn hai thứ tiếng, in hoặc tải Word (`internal/papers`). Bên cho thuê điền một lần ở Cấu hình, số CCCD được mã hóa. Thiếu mục nào thì giấy để dòng chấm và màn hình liệt kê mục đó. Mẫu chỉ để tham khảo, cần luật sư xem trước khi dùng thật. Bản đã ký tải lên lưu kèm đặt phòng.
 - **Phụ lục gia hạn** (`booking_renewals`): ngày trả mới, giá mới, tháng bắt đầu giá mới, tiền cọc mới (chỉ giữ hoặc tăng). Chỉ lập khi khách thuê tháng đang ở. Hợp đồng gốc in lại vẫn ghi điều khoản ban đầu. Chỉ hủy được phụ lục mới nhất, khi chưa qua ngày trả cũ và chưa có phiếu tính theo phụ lục.
 - **Phiếu xác nhận đặt phòng:** tiếng Anh trước với khách nước ngoài, tiếng Việt với khách Việt. In, tải ảnh, chép chữ hoặc gửi email. Lưu lần gửi gần nhất. Ảnh bìa, logo, chính sách hủy sửa ở Cấu hình.

@@ -7,6 +7,7 @@ import { Badge, DataTable, Empty, Facts, Loaded, Page, Panel, Status } from "@/c
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
+import { BookingAssetsPanel } from "@/features/booking-assets";
 import { useBookingForms } from "@/features/booking-actions";
 import { CheckOutDialog } from "@/features/checkout";
 import { GuestMessages } from "@/features/guest-messages";
@@ -51,7 +52,7 @@ function Detail({ b }: { b: BookingDetail }) {
   ].filter(Boolean) as [string, () => void][];
   const live = b.status !== "CANCELLED" && b.status !== "NO_SHOW", papers = can("bookings:update") && live;
   const contracts = b.files.filter((f) => f.kind === "CONTRACT");
-  const prints = [papers && ["Phiếu xác nhận đặt phòng", "confirmation"], ["Phiếu đăng ký lưu trú", "registration"], papers && long && can("guests:sensitive") && ["Hợp đồng thuê phòng", "contract"], b.money && ["Quyết toán trả phòng", "settlement"]].filter(Boolean) as [string, string][];
+  const prints = [papers && ["Phiếu xác nhận đặt phòng", "confirmation"], ["Phiếu đăng ký lưu trú", "registration"], live && ["Biên bản bàn giao phòng, tài sản", "handover"], papers && long && can("guests:sensitive") && ["Hợp đồng thuê phòng", "contract"], b.money && ["Quyết toán trả phòng", "settlement"]].filter(Boolean) as [string, string][];
   return (
     <Page title={`${b.room_number}, ${b.guest_name}`} guide="booking" actions={<>
       <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline"><IconPrinter />In<IconChevronDown /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{prints.map(([label, path]) => <DropdownMenuItem key={path} asChild><Link to={`/print/${path}/${b.id}`} target="_blank">{label}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
@@ -74,7 +75,8 @@ function Detail({ b }: { b: BookingDetail }) {
         {b.money && <Panel title="Hóa đơn" flush className="lg:col-span-2" action={b.money.debt > 0 && <span className="text-sm">Còn nợ <b className="text-destructive">{money(b.money.debt)}</b></span>}>
           <DataTable rows={b.money.invoices} rowKey={(i) => i.id} onRow={(i) => navigate(`/manage/invoices/${i.id}`)} faded={(i) => i.status === "VOID"} empty="Chưa có hóa đơn." columns={[{ head: "Hóa đơn", cell: (i) => <span><b className="font-medium">{i.title}</b><span className="block text-xs text-muted-foreground">{i.number}</span></span> }, { head: "Trạng thái", cell: (i) => <Status value={i.status} map={invoiceStatus} /> }, { head: "Tổng", right: true, cell: (i) => money(i.total) }, { head: "Đã thu", right: true, cell: (i) => money(i.paid) }, { head: "Còn lại", right: true, cell: (i) => (i.status === "VOID" ? "–" : money(i.total - i.paid)) }]} />
         </Panel>}
-        {b.pending_charges.length > 0 && <Panel title="Chờ tính vào phiếu kế tiếp" flush><ul className="divide-y border-t text-sm">{b.pending_charges.map((c) => <li key={c.id} className="flex justify-between gap-4 px-5 py-2.5"><span>{c.description}{c.quantity > 1 && ` × ${c.quantity}`}</span><span className="tabular-nums">{money(c.quantity * c.unit_price)}</span></li>)}</ul></Panel>}
+        <BookingAssetsPanel b={b} />
+        {b.pending_charges.length > 0 && <Panel title="Chờ tính vào phiếu kế tiếp" flush><ul className="divide-y border-t text-sm">{b.pending_charges.map((c) => <li key={c.id} className="flex justify-between gap-4 px-5 py-2.5"><span>{c.description}{c.quantity > 1 && ` × ${c.quantity}`}</span><span className="whitespace-nowrap tabular-nums">{money(c.quantity * c.unit_price)}</span></li>)}</ul></Panel>}
         {b.nights.length > 0 && <Panel title="Giá từng đêm" flush><ul className="max-h-72 divide-y overflow-y-auto border-t text-sm">{b.nights.map((n) => <li key={n.date} className="flex justify-between px-5 py-2"><span>{weekdayName(n.date)} {date(n.date)}</span><span className="tabular-nums">{money(n.price)}</span></li>)}</ul></Panel>}
         {b.money && b.money.deposits.length > 0 && <Panel title="Sổ tiền cọc" flush><ul className="divide-y border-t text-sm">{b.money.deposits.map((d) => <li key={d.id} className={`flex items-center gap-3 px-5 py-2.5 ${d.voided_at ? "line-through opacity-50" : ""}`}><span className="flex-1">{depositType[d.type]}<span className="block text-xs text-muted-foreground">{date(d.date)}{d.method !== "DEPOSIT" && `, ${method[d.method]}`}</span></span><span className="tabular-nums">{d.type === "RECEIVED" ? "+" : "−"}{money(d.amount)}</span><Button size="sm" variant="ghost" asChild><Link to={`/print/deposit/${b.id}/${d.id}`} target="_blank" aria-label={`In phiếu ${depositType[d.type].toLowerCase()} ${money(d.amount)}`}><IconPrinter />Phiếu</Link></Button></li>)}</ul></Panel>}
         {b.readings.length > 0 && <Panel title="Chỉ số điện nước" flush><DataTable rows={b.readings} rowKey={(r) => r.id} empty="" columns={[{ head: "Ngày", cell: (r) => date(r.read_date) }, { head: "Lúc", cell: (r) => readingKind[r.kind] }, { head: "Điện", right: true, cell: (r) => num(r.electric) }, { head: "Nước", right: true, cell: (r) => num(r.water) }]} /></Panel>}
