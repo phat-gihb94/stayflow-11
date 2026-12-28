@@ -112,9 +112,14 @@ func (s *Service) DeleteUtilityBill(ctx context.Context, actor *Actor, id int64)
 // ───────────── Dọn phòng và đồ thất lạc ─────────────
 
 // ListLostItems: Status KEPT là đang giữ, RETURNED là đã trả khách.
-func (s *Service) ListLostItems(ctx context.Context, _ *Actor, in Query) (List[repo.ListLostItemsRow], error) {
+func (s *Service) ListLostItems(ctx context.Context, actor *Actor, in Query) (List[repo.ListLostItemsRow], error) {
 	limit, offset := in.bounds()
-	rows, err := s.q.ListLostItems(ctx, repo.ListLostItemsParams{Status: in.Status, Search: in.Search, Lim: limit, Off: offset})
+	rows, err := s.q.ListLostItems(ctx, repo.ListLostItemsParams{Status: in.Status, Search: in.Search, Names: actor.SeesNames(), Lim: limit, Off: offset})
+	if !actor.SeesNames() {
+		for i := range rows {
+			rows[i].GuestName = nil
+		}
+	}
 	return listOf(rows, err, func(r repo.ListLostItemsRow) int64 { return r.TotalCount })
 }
 

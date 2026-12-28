@@ -122,12 +122,13 @@ func (q *Queries) ListCleaningLogs(ctx context.Context, arg ListCleaningLogsPara
 const listLostItems = `-- name: ListLostItems :many
 SELECT l.id, l.room_id, l.booking_id, l.description, l.found_date, l.returned_at, l.return_note, l.created_at, r.room_number, g.full_name AS guest_name, b.code AS booking_code, count(*) OVER () AS total_count
 FROM lost_items l JOIN rooms r ON r.id = l.room_id LEFT JOIN bookings b ON b.id = l.booking_id LEFT JOIN guests g ON g.id = b.primary_guest_id
-WHERE ($1::text = '' OR (l.returned_at IS NULL) = ($1::text = 'KEPT')) AND strpos(fold_text(concat_ws(' ', l.description, r.room_number, g.full_name, b.code)), fold_text($2::text)) > 0
-ORDER BY l.returned_at IS NOT NULL, l.found_date DESC, l.id DESC LIMIT $4 OFFSET $3
+WHERE ($1::text = '' OR (l.returned_at IS NULL) = ($1::text = 'KEPT')) AND strpos(fold_text(concat_ws(' ', l.description, r.room_number, CASE WHEN $2::bool THEN g.full_name END, b.code)), fold_text($3::text)) > 0
+ORDER BY l.returned_at IS NOT NULL, l.found_date DESC, l.id DESC LIMIT $5 OFFSET $4
 `
 
 type ListLostItemsParams struct {
 	Status string `json:"status"`
+	Names  bool   `json:"names"`
 	Search string `json:"search"`
 	Off    int32  `json:"off"`
 	Lim    int32  `json:"lim"`
@@ -151,6 +152,7 @@ type ListLostItemsRow struct {
 func (q *Queries) ListLostItems(ctx context.Context, arg ListLostItemsParams) ([]ListLostItemsRow, error) {
 	rows, err := q.db.Query(ctx, listLostItems,
 		arg.Status,
+		arg.Names,
 		arg.Search,
 		arg.Off,
 		arg.Lim,

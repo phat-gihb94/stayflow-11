@@ -62,6 +62,9 @@ func (s *Service) ListRooms(ctx context.Context, actor *Actor) ([]RoomView, erro
 				if !actor.Can("invoices:view") {
 					st.Debt = 0
 				}
+				if !actor.SeesNames() {
+					st.GuestName, st.Nationality = "", ""
+				}
 				v.Stay, v.State = &StayView{st, st.CheckOut < today}, "OCCUPIED"
 			}
 		}
@@ -72,6 +75,9 @@ func (s *Service) ListRooms(ctx context.Context, actor *Actor) ([]RoomView, erro
 		}
 		for _, n := range next {
 			if n.RoomID == r.ID {
+				if !actor.SeesNames() {
+					n.GuestName = ""
+				}
 				v.NextArrival = &n
 			}
 		}

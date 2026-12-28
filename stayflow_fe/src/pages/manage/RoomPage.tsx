@@ -99,7 +99,7 @@ function Overview({ r, onTab }: { r: RoomDetail; onTab?: (tab: string) => void }
         <div className="grid min-w-0 gap-5">
           <Panel icon={IconDoor} tone="occupied" title="Tình trạng" action={<RoomTags room={r} />}>
             <div className="space-y-3 text-sm">
-              {r.stay && <p>{r.stay.guest_name}, {date(r.stay.check_in)} – {date(r.stay.check_out)}{r.stay.overdue && <span className="font-medium text-destructive">, đã quá ngày trả</span>}. {can("bookings:view") && <Link className="font-medium text-primary underline underline-offset-4" to={`/manage/bookings/${r.stay.id}`}>Mở đặt phòng</Link>}</p>}
+              {r.stay && <p>{r.stay.guest_name || "Đang có khách"}, {date(r.stay.check_in)} – {date(r.stay.check_out)}{r.stay.overdue && <span className="font-medium text-destructive">, đã quá ngày trả</span>}. {can("bookings:view") && <Link className="font-medium text-primary underline underline-offset-4" to={`/manage/bookings/${r.stay.id}`}>Mở đặt phòng</Link>}</p>}
               {r.block_id && <p>{r.block_reason}, mở lại ngày {date(r.block_end)}</p>}
               {r.status && <p>{r.status_note || r.status.name_vi}<span className="block text-xs text-muted-foreground">Đặt lúc {dateTime(r.status_at)}</span></p>}
               {!r.stay && !r.block_id && !r.status && <p className="text-muted-foreground">{r.clean_status === "CLEAN" ? "Sẵn sàng đón khách." : "Khách trước đã trả phòng, phòng chưa dọn."}</p>}

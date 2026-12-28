@@ -44,7 +44,7 @@ export default function HousekeepingPage() {
                 <li key={r.id} className={`flex flex-col gap-3 rounded-xl border bg-card p-4 ${now ? "border-[var(--st-dirty)]" : ""}`}>
                   <div className="flex items-start justify-between gap-3"><div><p className="text-2xl font-semibold">{r.room_number}</p><p className="text-sm text-muted-foreground">Tầng {r.floor}, {r.room_type}</p></div>{now && <Badge tone="dirty">{next.check_in === today() ? "Khách đến hôm nay" : "Khách đã tới hẹn"}</Badge>}</div>
                   <div className="space-y-1.5"><RoomTags room={r} />{r.status_note && <p className="text-sm">{r.status_note}</p>}</div>
-                  <p className="text-sm">{next ? <>Khách kế tiếp: <b>{next.guest_name}</b>, {date(next.check_in)}</> : <span className="text-muted-foreground">Chưa có khách kế tiếp</span>}</p>
+                  <p className="text-sm">{next ? <>Khách kế tiếp: {next.guest_name && <><b>{next.guest_name}</b>, </>}{date(next.check_in)}</> : <span className="text-muted-foreground">Chưa có khách kế tiếp</span>}</p>
                   {r.notes && <p className="text-sm text-muted-foreground">{r.notes}</p>}
                   {edit && <div className="mt-auto flex flex-wrap gap-2 *:flex-1"><StatusButtons room={r} /></div>}
                   {edit && <Button className="h-12 w-full text-base" disabled={done.isPending} onClick={() => done.mutate(() => api.post(`/rooms/${r.id}/clean`))}><IconCheck />Đã dọn xong</Button>}
@@ -54,10 +54,10 @@ export default function HousekeepingPage() {
       }}</Loaded>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel icon={IconPackage} tone="dirty" title="Đồ khách để quên" flush>
-          <div className="flex flex-wrap gap-3 px-4 pb-3 md:px-5"><Chips label="Tình trạng" value={lost.get("status")} onChange={(v) => lost.set({ status: v })} options={[{ value: "", label: "Tất cả" }, { value: "KEPT", label: "Đang giữ" }, { value: "RETURNED", label: "Đã trả" }]} /><Search value={lost.get("search")} onChange={lost.search} placeholder="Đồ vật, phòng, tên khách" /></div>
+          <div className="flex flex-wrap gap-3 px-4 pb-3 md:px-5"><Chips label="Tình trạng" value={lost.get("status")} onChange={(v) => lost.set({ status: v })} options={[{ value: "", label: "Tất cả" }, { value: "KEPT", label: "Đang giữ" }, { value: "RETURNED", label: "Đã trả" }]} /><Search value={lost.get("search")} onChange={lost.search} placeholder={can("bookings:view") || can("guests:view") ? "Đồ vật, phòng, tên khách" : "Đồ vật, phòng"} /></div>
           <PagedTable query={items} filters={lost} rowKey={(x) => x.id} faded={(x) => Boolean(x.returned_at)} empty="Chưa ghi đồ thất lạc nào." columns={[
             { head: "Đồ vật", cell: (x) => <span className="font-medium">{x.description}</span> }, { head: "Phòng", cell: (x) => <b>{x.room_number}</b> }, { head: "Ngày nhặt được", cell: (x) => date(x.found_date) },
-            { head: "Khách ở gần nhất", cell: (x) => x.guest_name ? <>{x.guest_name}<span className="block text-xs text-muted-foreground">{x.booking_code}</span></> : "–" },
+            { head: "Khách ở gần nhất", cell: (x) => !x.guest_name ? (x.booking_code ?? "–") : <>{x.guest_name}<span className="block text-xs text-muted-foreground">{x.booking_code}</span></> },
             { head: "Tình trạng", cell: (x) => x.returned_at ? <><Badge tone="ready">Đã trả {dateTime(x.returned_at)}</Badge>{x.return_note && <span className="mt-1 block text-xs text-muted-foreground">{x.return_note}</span>}</> : <Badge tone="dirty">Đang giữ</Badge> },
             ...(edit ? [{ head: "", right: true, cell: (x: LostItem) => !x.returned_at && <Button size="sm" variant="outline" onClick={() => giveBack(x)}>Đã trả</Button> }] : []),
           ]} /></Panel>

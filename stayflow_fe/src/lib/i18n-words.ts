@@ -92,6 +92,7 @@ export const words: Record<string, [ko: string, zh: string, es: string, ru: stri
   "The minimum is {n}.": ["최솟값은 {n}입니다.", "最小为 {n}。", "El mínimo es {n}.", "Минимум: {n}."],
   "The maximum is {n}.": ["최댓값은 {n}입니다.", "最大为 {n}。", "El máximo es {n}.", "Максимум: {n}."],
   "Enter a number.": ["숫자를 입력해 주세요.", "请输入数字。", "Escribe un número.", "Введите число."],
+  "Enter a whole number.": ["정수를 입력해 주세요.", "请输入整数。", "Escribe un número entero.", "Введите целое число."],
   "Choose": ["선택", "请选择", "Elegir", "Выберите"],
   "Search": ["검색", "搜索", "Buscar", "Поиск"],
   "Search the list": ["목록에서 검색", "在列表中搜索", "Buscar en la lista", "Поиск по списку"],

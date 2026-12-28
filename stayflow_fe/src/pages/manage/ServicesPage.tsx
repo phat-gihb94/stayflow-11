@@ -29,7 +29,7 @@ export default function ServicesPage() {
     <Page title="Dịch vụ" guide="services" actions={edit && <Button onClick={() => void save()}>Thêm dịch vụ</Button>}>
       <div className="flex flex-wrap gap-3"><Chips label="Cách tính tiền" value={f.get("status")} onChange={(v) => f.set({ status: v })} options={[{ value: "", label: "Tất cả" }, { value: "MONTHLY", label: "Hằng tháng", icon: IconCalendarMonth }, { value: "USE", label: "Theo lần dùng", icon: IconHandClick }]} /><Search value={f.get("search")} onChange={f.search} placeholder="Tên dịch vụ, bên cung cấp" /></div>
       <Panel flush>{table}</Panel>
-      <p className="text-sm text-muted-foreground">Nước uống, mì ly và hàng có tồn kho nằm ở <Link to="/manage/inventory" className="text-primary underline underline-offset-4">Kho</Link>. Điện nước nhập giá ở <Link to="/manage/settings" className="text-primary underline underline-offset-4">Cấu hình</Link>.</p>
+      <p className="text-sm text-muted-foreground">Nước uống, mì ly và hàng có tồn kho nằm ở <Link to="/manage/inventory" className="text-primary underline underline-offset-4">Kho</Link>. {can("settings:manage") && <>Điện nước nhập giá ở <Link to="/manage/settings" className="text-primary underline underline-offset-4">Cấu hình</Link>.</>}</p>
     </Page>
   );
 }

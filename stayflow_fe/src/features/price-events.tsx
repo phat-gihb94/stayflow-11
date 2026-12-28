@@ -39,7 +39,7 @@ export function useEventForm() {
       { name: "name", label: "Tên sự kiện", required: true, placeholder: "Tết Dương lịch, lễ hội pháo hoa" },
       { name: "from_date", label: "Từ đêm", type: "date", required: true, half: true }, { name: "to_date", label: "Đến hết đêm", type: "date", required: true, half: true },
       { name: "mode", label: "Cách tính", type: "select", half: true, options: modes },
-      { name: "percent", label: "Mức (%)", type: "number", min: "1", max: "500", required: true, half: true, show: (v) => String(v.mode).startsWith("PERCENT") },
+      { name: "percent", label: "Mức (%)", type: "number", whole: true, min: "1", max: "500", required: true, half: true, show: (v) => String(v.mode).startsWith("PERCENT") },
       { name: "amount", label: "Số tiền mỗi đêm", type: "money", required: true, half: true, show: (v) => String(v.mode).startsWith("AMOUNT") },
       { name: "room_ids", label: "Phòng", type: "custom", render: (v, set) => <RoomPicker rooms={rooms} ids={v.room_ids} onChange={(room_ids) => set({ room_ids })} /> },
       { name: "preview", label: "Giá mới", type: "custom", render: (v) => <Preview v={v} id={e?.id} /> },

@@ -15,7 +15,6 @@ const page = (name: string) => lazy(pages[`./pages/manage/${name}.tsx`]);
 
 // [đường dẫn, tên file trong pages/manage, quyền xem]
 const routes: [string, ComponentType, string][] = [
-  ["", page("DashboardPage"), "dashboard:view"],
   ["building", page("BuildingPage"), "rooms:view"],
   ["calendar", page("CalendarPage"), "bookings:view"],
   ["bookings", page("BookingsPage"), "bookings:view"],
@@ -54,8 +53,8 @@ const routes: [string, ComponentType, string][] = [
 const prints: [string, ComponentType, string][] = [
   ["invoice/:id", lazy(() => import("@/print/InvoicePrint")), "invoices:view"],
   ["receipt/:invoiceId/:paymentId", lazy(() => import("@/print/ReceiptPrint")), "invoices:view"],
-  ["deposit/:bookingId/:depositId", lazy(() => import("@/print/DepositPrint")), "invoices:view"],
-  ["settlement/:bookingId", lazy(() => import("@/print/SettlementPrint")), "invoices:view"],
+  ["deposit/:bookingId/:depositId", lazy(() => import("@/print/DepositPrint")), "bookings:view"],
+  ["settlement/:bookingId", lazy(() => import("@/print/SettlementPrint")), "bookings:view"],
   ["registration/:bookingId", lazy(() => import("@/print/RegistrationPrint")), "bookings:view"],
   ["contract/:bookingId", lazy(() => import("@/print/ContractPrint")), "bookings:view"],
   ["register", lazy(() => import("@/print/RegisterPrint")), "guests:view"],
@@ -64,6 +63,7 @@ const prints: [string, ComponentType, string][] = [
   ["cleaning", lazy(() => import("@/print/CleaningPrint")), "rooms:view"],
 ];
 const GuidePage = page("GuidePage");
+const HomePage = page("HomePage");
 
 const publicPages: Record<PageKey, ComponentType> = { about: lazy(() => import("@/pages/public/AboutPage")), faq: lazy(() => import("@/pages/public/FaqPage")), blog: lazy(() => import("@/pages/public/BlogPage")) };
 const PostPage = lazy(() => import("@/pages/public/PostPage"));
@@ -83,6 +83,7 @@ export default function App() {
       <Route path="/change-password" element={<RequireLogin><ChangePasswordPage /></RequireLogin>} />
       <Route path="/manage" element={<RequireLogin><ManagementLayout /></RequireLogin>}>
         {routes.map(([path, Component, code]) => <Route key={path} path={path} element={<RequirePermission code={code}><Component /></RequirePermission>} />)}
+        <Route index element={<HomePage />} />
         <Route path="guide" element={<GuidePage />} />
       </Route>
       {prints.map(([path, Component, code]) => <Route key={path} path={`/print/${path}`} element={<RequireLogin><RequirePermission code={code}><Suspense><Component /></Suspense></RequirePermission></RequireLogin>} />)}

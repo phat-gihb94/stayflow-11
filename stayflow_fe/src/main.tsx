@@ -19,8 +19,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange scriptProps={{ type: "application/json" }}>
       <QueryClientProvider client={client}>
-        <BrowserRouter><AuthProvider><TooltipProvider><FormProvider><App /></FormProvider></TooltipProvider></AuthProvider></BrowserRouter>
-        <Toaster richColors closeButton position="top-center" />
+        <BrowserRouter>
+          <AuthProvider><TooltipProvider><FormProvider><App /></FormProvider></TooltipProvider></AuthProvider>
+          {/* Nằm trong BrowserRouter vì có thông báo kèm đường dẫn */}
+          <Toaster richColors closeButton position="top-center" />
+        </BrowserRouter>
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>,

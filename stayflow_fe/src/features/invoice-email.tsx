@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import type { Field } from "@/components/fields";
+import { useAuth } from "@/contexts/AuthContext";
 import { useForm } from "@/contexts/FormContext";
 import { useApi } from "@/features/useApi";
 import { dateTime } from "@/lib/format";
@@ -27,10 +28,11 @@ interface Letter { url: string; title: string; done: string; description: ReactN
 function useEmailForm(url: string | null) {
   const info = useApi<InvoiceEmail>(url).data;
   const openForm = useForm();
+  const { can } = useAuth();
   const address: Field = { name: "to", label: "Email của khách", type: "email", required: !info?.masked, placeholder: info?.masked ? info.to : "ten@example.com", hint: info?.masked ? "Để trống thì gửi tới email trong hồ sơ khách." : undefined };
   const open = (x: Letter) => {
     if (!info) return;
-    if (!info.enabled) return void toast.error(<>Máy chủ chưa cấu hình email. Xem hướng dẫn ở <Link className="underline" to="/manage/settings">Cấu hình</Link>.</>);
+    if (!info.enabled) return void toast.error(<>Máy chủ chưa cấu hình email. {can("settings:manage") ? <>Xem hướng dẫn ở <Link className="underline" to="/manage/settings">Cấu hình</Link>.</> : "Hãy nhờ quản lý cấu hình."}</>);
     openForm({
       title: x.title, action: "Gửi", done: x.done,
       description: <>{x.description}{info.emailed_at && ` Lần gửi gần nhất: ${dateTime(info.emailed_at)}.`}{info.test_to && <span className="mt-2 block rounded-md bg-[var(--st-dirty-bg)] p-3 text-foreground"><EmailNote info={info} /></span>}</>,

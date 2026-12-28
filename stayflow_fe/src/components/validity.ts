@@ -13,6 +13,7 @@ function message(c: Control) {
   if (v.valueMissing) return name ? L("Bạn chưa điền {name}.", "Please fill in: {name}.", { name }) : L("Bạn chưa điền mục này.", "Please fill this in.");
   if (v.rangeUnderflow) return L("Nhỏ nhất là {n}.", "The minimum is {n}.", { n: num(Number(i.min)) });
   if (v.rangeOverflow) return L("Lớn nhất là {n}.", "The maximum is {n}.", { n: num(Number(i.max)) });
+  if (v.stepMismatch) return L("Chỉ nhập số nguyên.", "Enter a whole number.");
   if (v.badInput) return L("Chỉ nhập số.", "Enter a number.");
   return L("Kiểm tra lại mục này.", "Please check this field.");
 }

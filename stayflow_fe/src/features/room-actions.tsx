@@ -34,8 +34,8 @@ export function useRoomForms() {
     edit: (r?: Room) => open({
       title: r ? `Sửa phòng ${r.room_number}` : "Thêm phòng", done: "Đã lưu phòng.",
       fields: [
-        ...(r ? [] : [{ name: "room_number", label: "Số phòng", required: true, placeholder: "P603" }, { name: "floor", label: "Tầng", type: "number" as const, required: true, half: true }, { name: "position", label: "Vị trí trên tầng", type: "number" as const, required: true, half: true, hint: "1 là phòng ngoài cùng bên trái." }]),
-        { name: "room_type", label: "Loại phòng", type: "select", options: roomTypes(r?.room_type), required: true, hint: "Thêm loại mới ở Danh mục." }, { name: "area_m2", label: "Diện tích (m²)", type: "number", required: true, half: true }, { name: "max_guests", label: "Số khách tối đa", type: "number", required: true, half: true },
+        ...(r ? [] : [{ name: "room_number", label: "Số phòng", required: true, placeholder: "P603" }, { name: "floor", label: "Tầng", type: "number" as const, whole: true, required: true, half: true }, { name: "position", label: "Vị trí trên tầng", type: "number" as const, whole: true, required: true, half: true, hint: "1 là phòng ngoài cùng bên trái." }]),
+        { name: "room_type", label: "Loại phòng", type: "select", options: roomTypes(r?.room_type), required: true, hint: "Thêm loại mới ở Danh mục." }, { name: "area_m2", label: "Diện tích (m²)", type: "number", whole: true, required: true, half: true }, { name: "max_guests", label: "Số khách tối đa", type: "number", whole: true, required: true, half: true },
         { name: "daily_price", label: "Giá ngày thường", type: "money", required: true, half: true }, { name: "weekend_price", label: "Giá đêm cuối tuần", type: "money", required: true, half: true },
         { name: "monthly_price", label: "Giá theo tháng", type: "money", required: true }, { name: "notes", label: "Ghi chú nội bộ", type: "textarea" },
       ],

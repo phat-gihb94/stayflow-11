@@ -18,6 +18,7 @@ import (
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/backup"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/cache"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/config"
+	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/constants"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/mail"
 	repo "github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/repository"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/storage"
@@ -82,6 +83,11 @@ type Actor struct {
 	GrantRole          string     `json:"grant_role,omitempty"`
 	GrantEndsAt        *time.Time `json:"grant_ends_at,omitempty"`
 	MustChangePassword bool       `json:"must_change_password"`
+}
+
+// SeesNames: người chỉ có quyền phòng, như nhân viên dọn phòng, không thấy tên khách.
+func (a *Actor) SeesNames() bool {
+	return a.Can(constants.BookingsView) || a.Can(constants.GuestsView)
 }
 
 func (a *Actor) Can(permission string) bool { return slices.Contains(a.Permissions, permission) }

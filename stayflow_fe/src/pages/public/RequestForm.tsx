@@ -54,7 +54,7 @@ export function RequestForm({ lang, initial, compact }: { lang: Lang; initial?: 
     { name: "contact_via", label: t.via, type: "select", required: true, half: true, options: contacts.map((c) => ({ value: c.code, label: pickText(lang, c.name.vi, c.name.en, c.name.i18n) })) },
     { name: "contact", label: t[input], type: input === "EMAIL" ? "email" : input === "PHONE" ? "tel" : "text", required: true, half: true, hint: input === "PHONE" && lang !== "vi" ? t.abroad : undefined },
     { name: "check_in", label: t.in, type: "date", required: true, half: true, min: today() }, { name: "check_out", label: t.out, type: "date", required: true, half: true, min: addDays(v.check_in || today(), 1) },
-    { name: "type", label: t.type, type: "select", half: true, options: [{ value: "SHORT_TERM", label: t.night }, { value: "LONG_TERM", label: t.month }] }, { name: "guests", label: t.guests, type: "number", required: true, half: true, min: "1", max: "30" },
+    { name: "type", label: t.type, type: "select", half: true, options: [{ value: "SHORT_TERM", label: t.night }, { value: "LONG_TERM", label: t.month }] }, { name: "guests", label: t.guests, type: "number", whole: true, required: true, half: true, min: "1", max: "30" },
     { name: "note", label: t.note, type: "textarea" }, { name: "consent", label: t.consent, type: "checkbox" },
   ];
   async function submit(e: FormEvent) {

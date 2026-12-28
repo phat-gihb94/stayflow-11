@@ -46,7 +46,7 @@ const (
 
 var Permissions = []Permission{
 	{DashboardView, "Tổng quan", "Xem tổng quan"},
-	{RoomsView, "Phòng", "Xem sơ đồ tòa nhà, phòng và lịch"},
+	{RoomsView, "Phòng", "Xem sơ đồ tòa nhà và phòng, không thấy tên khách"},
 	{RoomsUpdate, "Phòng", "Sửa thông tin và giá phòng"},
 	{RoomsClean, "Phòng", "Dọn phòng, ghi đồ thất lạc"},
 	{RoomsBlock, "Phòng", "Khóa phòng để sửa chữa"},
