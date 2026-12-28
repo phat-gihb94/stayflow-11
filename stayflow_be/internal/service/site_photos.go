@@ -16,6 +16,9 @@ import (
 
 const maxSitePhotos = 5 // ảnh mỗi vị trí, tính cả ảnh đầu
 
+// Hai vị trí này dùng cho phiếu in và thư, không hiện trên trang giới thiệu.
+const logoSlot, slipCoverSlot = "LOGO", "SLIP_COVER"
+
 type SitePhotoView struct {
 	repo.SitePhoto
 	More []repo.SiteSlide `json:"more"`
@@ -99,7 +102,11 @@ func (s *Service) DeleteSiteSlide(ctx context.Context, actor *Actor, id string) 
 }
 
 func (s *Service) SetSitePhoto(ctx context.Context, actor *Actor, slot string, body io.Reader) error {
-	p, undo, err := s.storePicture(ctx, body, minPhotoWidth, minPhotoHeight)
+	w, h := minPhotoWidth, minPhotoHeight
+	if slot == logoSlot {
+		w, h = 200, 60
+	}
+	p, undo, err := s.storePicture(ctx, body, w, h)
 	if err != nil {
 		return err
 	}
@@ -129,7 +136,7 @@ func (s *Service) replaceSitePhoto(ctx context.Context, actor *Actor, slot strin
 			set.PhotoID, set.SmallID, set.Width, set.Height = &p.id, &p.smallID, int32(p.size.X), int32(p.size.Y)
 			log.Action, log.Summary = "UPLOAD", "Đổi ảnh trang giới thiệu: "+old.Name
 		} else if old.PhotoID == nil {
-			return Log{}, apperr.Bad("Vị trí này đang dùng ảnh minh họa.")
+			return Log{}, apperr.Bad("Vị trí này chưa có ảnh nào để bỏ.")
 		} else {
 			slides, err := q.ListSiteSlides(ctx)
 			if err != nil {
@@ -211,7 +218,7 @@ type PublicSlide struct {
 func publicSitePhotos(rows []repo.SitePhoto, slides []repo.SiteSlide) []PublicSitePhoto {
 	out := []PublicSitePhoto{}
 	for _, r := range rows {
-		if !r.IsShown {
+		if !r.IsShown || r.Slot == logoSlot || r.Slot == slipCoverSlot {
 			continue
 		}
 		p := PublicSitePhoto{Slot: r.Slot}

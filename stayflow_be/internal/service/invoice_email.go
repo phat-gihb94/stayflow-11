@@ -70,7 +70,7 @@ func (s *Service) emailInfo(ctx context.Context, actor *Actor, g mailGuest) (*In
 
 // emailGuest gửi một chứng từ cho khách rồi ghi nhật ký. done chạy khi khách thật sự nhận được, không chạy ở chế độ thử.
 func (s *Service) emailGuest(ctx context.Context, actor *Actor, g mailGuest, in InvoiceEmailInput, entity string, id int64, name, from string,
-	build func(lang string) (mail.Invoice, error), done func(q *repo.Queries) error) error {
+	build func(lang string) (mail.Mail, error), done func(q *repo.Queries) error) error {
 	if !s.cfg.Email.Enabled() {
 		return apperr.Bad("Chưa cấu hình email. Điền mục email trong config/local.yaml rồi khởi động lại.")
 	}
@@ -147,7 +147,7 @@ func (s *Service) SendInvoice(ctx context.Context, actor *Actor, id int64, in In
 		return err
 	}
 	return s.emailGuest(ctx, actor, mailGuest(g), in, "invoices", id, "hóa đơn "+d.Number, d.Property.Name,
-		func(lang string) (mail.Invoice, error) { return s.invoiceMail(ctx, d, lang) },
+		func(lang string) (mail.Mail, error) { return s.invoiceMail(ctx, d, lang) },
 		func(q *repo.Queries) error { return q.MarkInvoiceEmailed(ctx, id) })
 }
 

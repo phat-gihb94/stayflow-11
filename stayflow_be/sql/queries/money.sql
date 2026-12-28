@@ -159,11 +159,6 @@ FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.prima
 WHERE (b.status = 'CONFIRMED' AND b.check_in <= @soon::date) OR (b.status = 'CHECKED_IN' AND b.check_out <= @soon::date)
   OR (b.status = 'CHECKED_IN' AND b.type = 'LONG_TERM' AND b.check_out <= @horizon::date) ORDER BY CASE b.status WHEN 'CONFIRMED' THEN b.check_in ELSE b.check_out END;
 
--- name: ExpiringPermits :many
-SELECT g.id, g.full_name, g.residence_permit_expiry, r.room_number, b.id AS booking_id
-FROM guests g JOIN booking_guests bg ON bg.guest_id = g.id AND bg.left_at IS NULL JOIN bookings b ON b.id = bg.booking_id AND b.status = 'CHECKED_IN'
-JOIN rooms r ON r.id = b.room_id WHERE g.residence_permit_expiry <= @horizon::date ORDER BY g.residence_permit_expiry;
-
 -- name: PublicRoomTypes :many
 SELECT room_type, count(*) AS room_count, min(area_m2)::int AS min_area, max(area_m2)::int AS max_area, max(max_guests)::int AS max_guests,
   min(daily_price)::bigint AS from_daily, min(monthly_price)::bigint AS from_monthly

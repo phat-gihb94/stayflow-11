@@ -168,7 +168,11 @@ func (s *Service) billMonth(ctx context.Context, q *repo.Queries, b repo.Booking
 	if err != nil {
 		return nil, err
 	}
-	room, ok := roomItem(b, tiers, month)
+	rent, err := newRentBook(ctx, q, b.ID)
+	if err != nil {
+		return nil, err
+	}
+	room, ok := roomItem(b, tiers, rent.renewals, month)
 	if !ok {
 		return nil, apperr.Bad("Booking " + b.Code + " không ở trong tháng này.")
 	}
@@ -176,7 +180,7 @@ func (s *Service) billMonth(ctx context.Context, q *repo.Queries, b repo.Booking
 	if err != nil {
 		return nil, err
 	}
-	items := []item{room}
+	items := append([]item{room}, extraRent(b, tiers, rent.renewals, rent.billed, month.MonthStart())...)
 	for _, f := range fees {
 		items = append(items, item{Type: "SERVICE", Description: f.Name, Quantity: float64(f.Quantity), UnitPrice: f.Amount, Amount: int64(f.Quantity) * f.Amount})
 	}
@@ -185,6 +189,19 @@ func (s *Service) billMonth(ctx context.Context, q *repo.Queries, b repo.Booking
 	d.from, d.to = month.MonthStart(), month.NextMonth()
 	inv, err := s.createInvoice(ctx, q, b.ID, d)
 	return &inv, err
+}
+
+// rentBook là các phụ lục và tiền phòng đã lên phiếu, đủ để biết mỗi tháng tính giá nào và còn thiếu bao nhiêu.
+type rentBook struct {
+	renewals []repo.BookingRenewal
+	billed   []repo.BilledRentRow
+}
+
+func newRentBook(ctx context.Context, q *repo.Queries, bookingID int64) (r rentBook, err error) {
+	var e1, e2 error
+	r.renewals, e1 = q.ListRenewals(ctx, bookingID)
+	r.billed, e2 = q.BilledRent(ctx, bookingID)
+	return r, errors.Join(e1, e2)
 }
 
 // billFinal: điện nước cuối, khoản phát sinh, và tiền phòng của các tháng chưa lập phiếu.
@@ -203,11 +220,15 @@ func (s *Service) billFinal(ctx context.Context, q *repo.Queries, b repo.Booking
 			billed[i.PeriodStart] = true
 		}
 	}
+	rent, err := newRentBook(ctx, q, b.ID)
+	if err != nil {
+		return nil, err
+	}
 	stay := b
 	stay.CheckOut = until
-	var rooms []item
+	rooms := extraRent(stay, tiers, rent.renewals, rent.billed, until)
 	for m := b.CheckIn.MonthStart(); m < until; m = m.NextMonth() {
-		if it, ok := roomItem(stay, tiers, m); ok && !billed[m] {
+		if it, ok := roomItem(stay, tiers, rent.renewals, m); ok && !billed[m] {
 			rooms = append(rooms, it)
 		}
 	}

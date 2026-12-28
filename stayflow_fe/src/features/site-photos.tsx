@@ -6,6 +6,7 @@ import { HoverPhotos, Slider, useHeroPhotos, type Scene } from "@/components/mot
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useAction, useApi } from "@/features/useApi";
+import { slipSlots } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { useLang, useProperty } from "@/pages/public/site";
 import { api } from "@/services/api";
@@ -83,7 +84,7 @@ export function SitePhotoManager() {
   return (
     <Panel title="Ảnh trên trang">
       <p className="mb-4 max-w-prose text-sm text-muted-foreground">Vị trí chưa có ảnh thật thì trang dùng ảnh minh họa và ghi rõ “Ảnh minh họa”. Tải ảnh thật lên là nhãn tự mất. Mỗi vị trí thêm được tối đa 5 ảnh thật, khách bấm hoặc rê chuột để xem lần lượt. Mỗi lần đổi có hiệu lực ngay.</p>
-      <Loaded query={query}>{(list) => <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{list.map((p) => <Slot key={p.slot} p={p} />)}</ul>}</Loaded>
+      <Loaded query={query}>{(list) => <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{list.filter((p) => !slipSlots.includes(p.slot)).map((p) => <Slot key={p.slot} p={p} />)}</ul>}</Loaded>
     </Panel>
   );
 }

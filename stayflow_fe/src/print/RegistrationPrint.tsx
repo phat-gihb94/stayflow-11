@@ -3,9 +3,10 @@ import { useParams } from "react-router-dom";
 import { Loaded } from "@/components/page";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApi } from "@/features/useApi";
-import { country, date, money, nightsBetween } from "@/lib/format";
+import { country, date, money, nightsBetween, num } from "@/lib/format";
 import { gender, idType } from "@/lib/labels";
-import { Fields, Heading, Letterhead, splitLines, PrintPage, Signatures, Strip, Table, Title, dayName, useProperty, type Fact } from "@/print/kit";
+import { Blank, Fields, Heading, Letterhead, splitLines, PrintPage, Signatures, Strip, Table, Title, dayName, useProperty, type Fact } from "@/print/kit";
+import { privacyEn, privacyVi, type Notice } from "@/print/privacy";
 import { api } from "@/services/api";
 import type { BookingDetail, GuestDetail } from "@/types";
 
@@ -19,6 +20,7 @@ export default function RegistrationPrint() {
   const { can } = useAuth();
   const query = useApi<BookingDetail>(`/bookings/${bookingId}`);
   const { data: p } = useProperty();
+  const { data: notice } = useApi<Notice>(can("guests:view") ? "/data-requests/notice" : null);
   const guests = useQueries({ queries: (query.data?.guests ?? []).map((g) => ({ queryKey: [`/guests/${g.guest_id}`, undefined], queryFn: () => api.get<GuestDetail>(`/guests/${g.guest_id}`), enabled: can("guests:view") })) });
   // Nội quy sửa ở Trang giới thiệu, mỗi dòng một ý.
   const vi = splitLines(p?.site.house_rules_vi), en = splitLines(p?.site.house_rules_en);
@@ -31,13 +33,16 @@ export default function RegistrationPrint() {
       <Loaded query={query}>{(b) => {
         const long = b.type === "LONG_TERM", nights = nightsBetween(b.check_in, b.check_out), total = b.nights.reduce((a, n) => a + n.price, 0);
         const prices = [...new Set(b.nights.map((n) => n.price))].map((price) => `${b.nights.filter((n) => n.price === price).length} × ${money(price)}`).join(" + ");
+        const start = b.readings.find((r) => r.kind === "MOVE_IN"), bills = b.money?.invoices.filter((i) => i.status !== "VOID") ?? [];
+        const paid = bills.reduce((a, i) => a + i.paid, 0), owed = bills.reduce((a, i) => a + i.total - i.paid, 0);
         // Gọn trong một trang A4 kể cả khách nước ngoài.
-        return <div className="[&_dl.keep]:mt-3 [&_h1]:text-2xl [&_h2]:mt-3 [&_h2]:mb-1">
+        return <div className="[&_dl]:gap-y-1 [&_dl.keep]:mt-3 [&_section_.keep]:mt-3 [&>div]:mt-3 [&_h1]:text-2xl [&_h2]:mt-3 [&_h2]:mb-1">
           <Letterhead meta={[["Đặt phòng Booking", b.code], ["Ngày nhận Arrival", date(b.check_in)]]} />
           <Title vi="Phiếu đăng ký lưu trú" en="Guest registration card" />
           <Strip cells={[{ vi: "Nhận phòng", en: "Check-in", value: date(b.check_in), sub: [dayName(b.check_in), p && `từ ${p.check_in_time}`].filter(Boolean).join(", ") }, { vi: "Trả phòng", en: "Check-out", value: date(b.check_out), sub: [dayName(b.check_out), p && `trước ${p.check_out_time}`].filter(Boolean).join(", ") }, { vi: "Khách", en: "Guests", value: b.guests.length, sub: long ? "Thuê tháng" : `${nights} đêm` }]}
             main={{ vi: "Phòng", en: "Room", value: b.room_number, sub: long ? `${money(b.monthly_price ?? 0)} mỗi tháng` : `Tiền phòng ${money(total)}` }} />
-          <p className="mt-2 text-xs text-[#55645e]">{[!long && prices && `Giá từng đêm: ${prices}`, `Tiền cọc: ${b.deposit_required ? money(b.deposit_required) : "không"}`].filter(Boolean).join(". ")}.</p>
+          <p className="mt-2 text-xs text-[#55645e]">{[!long && prices && `Giá từng đêm: ${prices}`, b.money && `Đã trả Paid: ${money(paid)}, còn lại Left: ${money(Math.max(owed, 0))}`, b.deposit_required ? `Tiền cọc Deposit: ${money(b.deposit_required)}${b.money ? `, đã nhận ${money(b.money.deposit_held)}` : ""}` : "Tiền cọc: không"].filter(Boolean).join(". ")}.</p>
+          {long && <p className="mt-1 text-xs">Chỉ số lúc nhận phòng <span className="text-[#55645e]">Meter readings at check-in</span>: điện Electricity {start ? <b>{num(start.electric)}</b> : <Blank w="22mm" />} kWh, nước Water {start ? <b>{num(start.water)}</b> : <Blank w="22mm" />} m³.</p>}
           {b.guests.slice(0, 1).map((g, i) => {
             const d = guests[i]?.data, x = d?.private, foreign = g.nationality !== "VN";
             const free = /miễn/i.test(x?.residence_permit_type ?? ""), day = (v?: string | null) => v && date(v);
@@ -54,11 +59,14 @@ export default function RegistrationPrint() {
               rows={[...b.guests.map((g, i) => ({ g, d: guests[i]?.data })).slice(1).map(({ g, d }) => [<b>{g.full_name}</b>, nation(g.nationality), d?.gender && gender[d.gender], d?.private?.date_of_birth && date(d.private.date_of_birth), d?.private?.id_number, d?.private?.residence_permit_expiry && date(d.private.residence_permit_expiry)]),
                 ...Array.from({ length: Math.max(0, 2 - b.guests.length) }, () => [<>&nbsp;</>, "", "", "", "", ""])]} /></section>
           <section className="keep"><Heading vi="Nội quy" en="House rules" />
-            <ol className="text-[11px] leading-snug">{rules.map(([v, e], i) => <li key={v} className="grid gap-x-5 py-px @lg:grid-cols-[1.7fr_1fr]"><span className="flex gap-2"><b className="w-3 shrink-0 tabular-nums">{i + 1}</b>{v}</span><span className="pl-5 text-[#55645e] @lg:pl-0">{e}</span></li>)}</ol></section>
+            <ol className="text-[11px] leading-snug">{rules.map(([v, e], i) => <li key={v} className="grid gap-x-5 py-px @lg:grid-cols-[1.15fr_1fr]"><span className="flex gap-2"><b className="w-3 shrink-0 tabular-nums">{i + 1}</b>{v}</span><span className="pl-5 text-[#55645e] @lg:pl-0">{e}</span></li>)}</ol></section>
           <section className="keep">
-            <div className="mt-2 -mb-3 grid gap-x-5 gap-y-1 border-t border-[#b9c7c1] pt-2 text-xs leading-snug @lg:grid-cols-2"><p>Thông tin trên là đúng. Tôi đã đọc nội quy và biết nhà phải dùng thông tin này để khai báo lưu trú với cơ quan công an.</p><p className="text-[#55645e]">The details above are correct. I have read the house rules and understand that these details must be reported to the local police.</p></div>
+            <div className="mt-2 -mb-3 grid gap-x-5 gap-y-1 border-t border-[#b9c7c1] pt-2 text-xs leading-snug @lg:grid-cols-2"><p>Thông tin trên là đúng. Tôi đã đọc nội quy và thông báo về dữ liệu cá nhân ở trang sau.</p><p className="text-[#55645e]">The details above are correct. I have read the house rules and the personal data notice on the next page.</p></div>
             <Signatures day gap="10mm" people={[["Khách ký tên", "Guest signature", b.guest_name], ["Người tiếp nhận", "Received by"]]} />
           </section>
+          {notice && <section className="mt-10 break-before-page border-t border-[#b9c7c1] pt-2 print:mt-0 print:border-0">
+            <Heading vi="Thông báo về dữ liệu cá nhân" en="Personal data notice" />
+            <ul className="space-y-2 text-[13px] leading-relaxed">{privacyVi(notice).map((v, i) => <li key={v} className="grid gap-x-6 @lg:grid-cols-2"><span>{v}</span><span className="text-[#55645e]">{privacyEn(notice)[i]}</span></li>)}</ul></section>}
         </div>;
       }}</Loaded>
     </PrintPage>

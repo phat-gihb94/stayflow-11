@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { FieldInput, type Field, type Values } from "@/components/fields";
 import { useSearchParams } from "react-router-dom";
 import { Chips } from "@/components/filters";
+import { ContractSettingsTab } from "@/features/contract-settings";
 import { SystemConfig } from "@/features/system-config";
 import { Loaded, Page, Panel } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -17,10 +18,10 @@ import type { Settings } from "@/types";
 export default function SettingsPage() {
   const query = useApi<Settings>("/settings");
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "system" ? "system" : "general";
-  return <Page form title="Cấu hình" guide={tab === "system" ? "config" : "settings"}><div className="space-y-5">
-    <Chips label="Phần cấu hình" value={tab} onChange={(t) => setParams(t === "system" ? { tab: t } : {}, { replace: true })} options={[{ value: "general", label: "Cấu hình chung" }, { value: "system", label: "Thông số hệ thống" }]} />
-    {tab === "system" ? <SystemConfig /> : <Loaded query={query}>{(s) => <Form key={s.version} s={s} />}</Loaded>}</div></Page>;
+  const asked = params.get("tab"), tab = asked === "system" || asked === "contract" ? asked : "general";
+  return <Page form title="Cấu hình" guide={tab === "system" ? "config" : tab === "contract" ? "contractSettings" : "settings"}><div className="space-y-5">
+    <Chips label="Phần cấu hình" value={tab} onChange={(t) => setParams(t === "general" ? {} : { tab: t }, { replace: true })} options={[{ value: "general", label: "Cấu hình chung" }, { value: "contract", label: "Hợp đồng và phiếu" }, { value: "system", label: "Thông số hệ thống" }]} />
+    {tab === "system" ? <SystemConfig /> : tab === "contract" ? <ContractSettingsTab /> : <Loaded query={query}>{(s) => <Form key={s.version} s={s} />}</Loaded>}</div></Page>;
 }
 
 function Form({ s }: { s: Settings }) {

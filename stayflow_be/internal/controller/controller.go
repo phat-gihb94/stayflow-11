@@ -362,25 +362,45 @@ func Sensitive(next gin.HandlerFunc) gin.HandlerFunc {
 	}
 }
 
-func (h *Controller) upload(c *gin.Context, guestID, bookingID *int64) {
+func (h *Controller) upload(c *gin.Context, of service.FileOwner) {
 	f, _, err := c.Request.FormFile("file")
 	if err != nil {
 		response.Fail(c, apperr.Bad(fmt.Sprintf("Hãy chọn file, tối đa %d MB.", h.cfg.Storage.MaxUploadMB)))
 		return
 	}
 	defer f.Close()
-	send(c, done, h.s.Upload(c, ActorOf(c), guestID, bookingID, c.PostForm("kind"), io.Reader(f)))
+	send(c, done, h.s.Upload(c, ActorOf(c), of, c.PostForm("kind"), io.Reader(f)))
 }
 
 func (h *Controller) UploadGuestFile(c *gin.Context) {
 	if id, ok := paramID(c); ok {
-		h.upload(c, &id, nil)
+		h.upload(c, service.FileOwner{GuestID: &id})
 	}
 }
 
 func (h *Controller) UploadContract(c *gin.Context) {
 	if id, ok := paramID(c); ok {
-		h.upload(c, nil, &id)
+		h.upload(c, service.FileOwner{BookingID: &id})
+	}
+}
+
+func (h *Controller) UploadRenewal(c *gin.Context) {
+	id, ok := paramID(c)
+	if !ok {
+		return
+	}
+	f, _, err := c.Request.FormFile("file")
+	if err != nil {
+		response.Fail(c, apperr.Bad(fmt.Sprintf("Hãy chọn file, tối đa %d MB.", h.cfg.Storage.MaxUploadMB)))
+		return
+	}
+	defer f.Close()
+	send(c, done, h.s.UploadRenewal(c, ActorOf(c), id, f))
+}
+
+func (h *Controller) UploadVisitorFile(c *gin.Context) {
+	if id, ok := paramID(c); ok {
+		h.upload(c, service.FileOwner{VisitorID: &id})
 	}
 }
 

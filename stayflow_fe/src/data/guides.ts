@@ -1,4 +1,3 @@
-import { ready } from "@/data/features";
 // Hướng dẫn sử dụng cho từng màn hình. Thêm màn mới thì thêm một mục ở đây (Page bắt buộc có guide).
 interface Guide { title: string; intro: string; steps: string[]; notes?: string[]; links?: { label: string; href: string }[] }
 
@@ -27,7 +26,7 @@ export const guides = make({
   },
   newBooking: {
     title: "Tạo đặt phòng", intro: "Đặt một phòng, hoặc nhiều phòng cùng lúc cho một đoàn.",
-    steps: ["Chọn Theo đêm hoặc Theo tháng, rồi chọn ngày nhận và ngày trả.", "Chọn phòng. Chọn từ hai phòng trở lên là đặt theo đoàn, các phòng có chung mã đoàn.", "Chọn khách cũ hoặc nhập khách mới. Khách mới cần họ tên và số điện thoại hoặc email. Tải ảnh căn cước hoặc hộ chiếu ngay tại đây; ảnh căn cước rõ mã QR thì các ô tự điền.", "Kiểm tra tiền. Bấm vào giá từng đêm để sửa nếu đã thỏa thuận giá khác.", "Bấm Lưu đặt phòng."],
+    steps: ["Chọn Theo đêm hoặc Theo tháng, rồi chọn ngày nhận và ngày trả.", "Chọn phòng. Chọn từ hai phòng trở lên là đặt theo đoàn, các phòng có chung mã đoàn.", "Chọn khách cũ hoặc nhập khách mới. Khách mới cần họ tên và số điện thoại hoặc email. Tải ảnh căn cước hoặc hộ chiếu ngay tại đây; căn cước rõ mã QR, hộ chiếu rõ hai dòng mã ở cuối trang thì các ô tự điền.", "Kiểm tra tiền. Bấm vào giá từng đêm để sửa nếu đã thỏa thuận giá khác.", "Bấm Lưu đặt phòng."],
     notes: ["Giá lấy theo thứ tự: giá sửa tay, giá riêng của ngày lễ, giá cuối tuần, giá ngày thường.", "Tháng lẻ của khách dài hạn tính theo số đêm: tới 7 đêm 25%, tới 14 đêm 50%, tới 21 đêm 75%, trên nữa 100%. Có thể đổi trong Cấu hình."],
   },
   requests: {
@@ -40,18 +39,15 @@ export const guides = make({
     steps: ["Các dịch vụ thường gặp có sẵn nhưng đang tắt vì chưa có giá. Bấm Nhập giá, điền giá rồi lưu là dùng được.", "Phí tháng (Internet, rác, gửi xe): bật Tự điền thì đặt phòng theo tháng mới sẽ có sẵn khoản này. Khách đang ở thì mở đặt phòng, bấm Phí hằng tháng để thêm.", "Dịch vụ theo lần (giặt ủi, đưa đón): mở đặt phòng, bấm Thêm khoản, chọn dịch vụ, nhập số lượng.", "Nước uống, mì ly: nhập hàng ở Kho, rồi cũng bấm Thêm khoản để bán. App tự trừ kho.", "Dịch vụ chỉ có ở vài phòng thì chọn Chỉ một số phòng."],
     notes: ["Khách theo đêm: khoản thêm vào thẳng hóa đơn. Khách theo tháng: nằm chờ tới phiếu kế tiếp.", "Phí tháng tính trọn tháng, kể cả tháng đầu ở lẻ ngày. Muốn giảm thì thêm một khoản giảm giá.", "Đổi giá hoặc tắt dịch vụ không ảnh hưởng khoản đã tính và khách đang có phí đó.", "Thuê xe máy cần giấy phép và bằng lái hợp lệ, nên giới thiệu bên cho thuê thay vì tự giao xe."],
   },
-  guestMessages: ready.guestMessages ? {
+  guestMessages: {
     title: "Gửi khách", intro: "Tin nhắn mẫu và trang thông tin riêng cho từng khách.",
-    steps: ["Điền Wi-Fi, link bản đồ, liên hệ khẩn cấp, nội quy bằng hai thứ tiếng.", "Sửa các tin nhắn mẫu cho hợp cách nói của bạn. Phần trong ngoặc nhọn được điền tự động.", "Mở một đặt phòng, bấm Nhắn khách để chép tin nhắn hoặc tạo link kèm mã QR."],
+    steps: ["Điền Wi-Fi, link bản đồ, liên hệ khẩn cấp, nội quy bằng hai thứ tiếng.", "Sửa các tin nhắn mẫu cho hợp cách nói của bạn. Phần trong ngoặc nhọn được điền tự động.", "Chọn Dùng khi cho từng mẫu: khách sắp đến, còn nợ tiền, sắp trả phòng, sắp hết hạn hợp đồng.", "Mở một đặt phòng, bấm Nhắn khách. Mẫu đang cần đứng đầu. Chép tin nhắn, hoặc tạo link kèm mã QR."],
     notes: ["App không tự gửi tin. Bạn chép rồi dán vào Zalo, WhatsApp.", "Mật khẩu Wi-Fi chỉ hiện cho khách sau khi nhận phòng.", "Link hết hạn một ngày sau khi trả phòng và thu hồi được bất cứ lúc nào. Mã cửa không nằm trong trang này."],
-  } : {
-    title: "Gửi khách", intro: "Chức năng đang phát triển.",
-    steps: ["Hiện chưa dùng được. Khi mở, bạn sẽ có tin nhắn mẫu và trang thông tin riêng cho từng khách."],
   },
   booking: {
     title: "Chi tiết đặt phòng", intro: "Mọi việc của một lần ở: nhận phòng, thêm khách, phát sinh, gia hạn, chuyển phòng, trả phòng.",
-    steps: ["Khách tới: bấm Nhận phòng. Khách theo tháng phải ghi số điện, số nước và tiền cọc.", "Thêm đủ người ở cùng trong mục Khách, để khai báo lưu trú đúng.", "Có đồ uống, giặt ủi, hư hỏng: bấm Thêm khoản.", "Khách đi: bấm Trả phòng, xem bản quyết toán rồi xác nhận. Phòng tự chuyển sang Chờ dọn.", "Khách trả phòng rồi: Thao tác khác, Gửi quyết toán qua email để gửi bản tổng kết kèm PDF.", "Bấm In để in phiếu đăng ký lưu trú, hợp đồng (khách theo tháng) hoặc bảng quyết toán. Biên nhận cọc in ở từng dòng trong Sổ tiền cọc."],
-    notes: ["Khoản phát sinh của khách theo đêm cộng thẳng vào hóa đơn; của khách theo tháng chờ tới phiếu kế tiếp.", "Chỉ hủy được khi khách chưa nhận phòng.", "Hoàn cọc và cấn trừ cọc làm ngay trong bước trả phòng.", "Nên đổi mã cửa mỗi lần khách đi. Ô Mã cửa mới có sẵn khi nhận và trả phòng.", "Hợp đồng in ra là mẫu tham khảo, cần luật sư xem lại trước khi dùng.", "Khách trả phòng và trả đủ tiền thì tự nhận thư cảm ơn kèm link đánh giá, nếu có email và bạn đã dán link ở Cấu hình, tab Thông số hệ thống."],
+    steps: ["Khách tới: bấm Nhận phòng. Khách theo tháng phải ghi số điện, số nước và tiền cọc.", "Thêm đủ người ở cùng trong mục Khách, để khai báo lưu trú đúng.", "Có đồ uống, giặt ủi, hư hỏng: bấm Thêm khoản.", "Khách đi: bấm Trả phòng, xem bản quyết toán rồi xác nhận. Phòng tự chuyển sang Chờ dọn.", "Khách trả phòng rồi: Thao tác khác, Gửi quyết toán qua email để gửi bản tổng kết kèm PDF.", "Bấm In để mở phiếu xác nhận đặt phòng, phiếu đăng ký lưu trú, hợp đồng (khách theo tháng) hoặc bảng quyết toán. Biên nhận cọc in ở từng dòng trong Sổ tiền cọc.", "Khách theo tháng ở tiếp: Thao tác khác, Gia hạn hợp đồng. Nhập ngày trả mới, giá mới, tiền cọc mới, rồi in phụ lục ở mục Phụ lục gia hạn.", "Khách cần chuyển tiền cọc: Thao tác khác, Phiếu chuyển tiền cọc có mã QR."],
+    notes: ["Khoản phát sinh của khách theo đêm cộng thẳng vào hóa đơn; của khách theo tháng chờ tới phiếu kế tiếp.", "Chỉ hủy được khi khách chưa nhận phòng.", "Hoàn cọc và cấn trừ cọc làm ngay trong bước trả phòng.", "Nên đổi mã cửa mỗi lần khách đi. Ô Mã cửa mới có sẵn khi nhận và trả phòng.", "Hợp đồng và phụ lục là mẫu tham khảo, cần luật sư xem lại trước khi dùng. Trang in báo rõ còn thiếu thông tin gì.", "Giá mới chỉ tính từ tháng đã chọn, các tháng trước giữ giá cũ. Hủy được phụ lục mới nhất khi chưa lập phiếu theo giá mới.", "Khách trả phòng và trả đủ tiền thì tự nhận thư cảm ơn kèm link đánh giá, nếu có email và bạn đã dán link ở Cấu hình, tab Thông số hệ thống."],
   },
   housekeeping: {
     title: "Dọn phòng", intro: "Danh sách phòng chờ dọn và sổ đồ khách để quên, làm nhanh được trên điện thoại.",
@@ -70,14 +66,34 @@ export const guides = make({
   },
   guests: {
     title: "Khách lưu trú", intro: "Hồ sơ của mọi khách đã và đang ở: giấy tờ, ảnh, lịch sử lưu trú.",
-    steps: ["Tìm theo tên. Có quyền xem giấy tờ thì tìm được cả theo số giấy tờ và số điện thoại.", "Bấm vào khách để xem hồ sơ, lịch sử ở và ảnh giấy tờ.", "Bấm Thêm khách, quét mã QR trên căn cước để tự điền tên, ngày sinh, số căn cước.", "Tải ảnh mặt trước và mặt sau giấy tờ trong hồ sơ khách."],
+    steps: ["Tìm theo tên. Có quyền xem giấy tờ thì tìm được cả theo số giấy tờ và số điện thoại.", "Bấm vào khách để xem hồ sơ, lịch sử ở và ảnh giấy tờ.", "Bấm Thêm khách rồi chọn ảnh căn cước hoặc hộ chiếu, app đọc và tự điền. Căn cước cần rõ mã QR, hộ chiếu cần rõ hai dòng mã ở cuối trang.", "Tải ảnh mặt trước và mặt sau giấy tờ trong hồ sơ khách."],
     notes: ["Số giấy tờ và ảnh được mã hóa. Người không có quyền chỉ thấy tên và quốc tịch.", "Ảnh giấy tờ được xóa khi quá thời hạn giữ trong Cấu hình.", "Không gửi ảnh giấy tờ của khách qua Zalo hay email."],
   },
   declarations: {
     title: "Khai báo lưu trú", intro: "Theo dõi từng khách đã khai báo với công an hay chưa, và xuất danh sách Excel.",
-    steps: ["Khách nhận phòng xong sẽ tự vào danh sách Chưa khai báo.", "Cột Còn thiếu cho biết hồ sơ khách thiếu mục gì. Bấm tên khách để bổ sung.", "Chọn Khách nước ngoài hoặc Khách Việt Nam để làm từng nhóm, vì thời hạn khác nhau.", "Bấm Khai báo ở từng khách: bấm Mở cổng, rồi bấm Chép ở từng ô để dán sang.", "Gửi xong trên cổng thì quay lại bấm Đã khai báo và chép mã hồ sơ cổng vừa cấp. Chưa có mã thì để trống, sau này bấm Ghi mã ở phần Đã khai báo.", "Cần bản giấy: bấm Phiếu NA17, CT14 cho nhiều khách, hoặc Mở phiếu ở từng khách. Phiếu đúng mẫu của Bộ Công an, in hoặc tải Word.", "Khai nhiều khách một lần thì bấm Xuất Excel, file chia sẵn sheet khách Việt Nam và khách nước ngoài.", "Cần sổ khách theo khoảng ngày thì bấm Sổ khách lưu trú để tải Excel, hoặc In để in giấy."],
-    notes: ["Khách nước ngoài: khai báo ngay khi khách tới.", "Khách Việt Nam: trước 23 giờ ngày khách tới; khách tới sau 23 giờ thì trước 8 giờ sáng hôm sau.", "File Excel có đủ các mục pháp luật yêu cầu, nhưng thứ tự cột của cổng chỉ xem được sau khi đăng nhập. Hãy đối chiếu với file mẫu trên cổng trước khi tải lên.", "Mã hồ sơ do cổng của Bộ Công an cấp, app không tự tạo. Mã đặt phòng mới là mã riêng của app.", "Tên công an nhận phiếu và người khai điền một lần ở Cấu hình, Thông số hệ thống, nhóm Phiếu khai báo lưu trú.", "App chỉ nhắc và ghi nhận, không tự gửi thông tin cho cơ quan nào."],
+    steps: ["Khách nhận phòng xong sẽ tự vào danh sách Chưa khai báo.", "Cột Còn thiếu cho biết hồ sơ khách thiếu mục gì. Bấm tên khách để bổ sung.", "Chọn Khách nước ngoài hoặc Khách Việt Nam để làm từng nhóm, vì thời hạn khác nhau.", "Bấm Khai báo ở từng khách: bấm Mở cổng, rồi bấm Chép ở từng ô để dán sang.", "Gửi xong trên cổng thì quay lại bấm Đã khai báo và chép mã hồ sơ cổng vừa cấp. Chưa có mã thì để trống, sau này bấm Ghi mã ở phần Đã khai báo.", "Cần bản giấy: bấm Phiếu NA17, CT14 cho nhiều khách, hoặc Mở phiếu ở từng khách. Phiếu đúng mẫu của Bộ Công an, in hoặc tải Word.", "Khai nhiều khách một lần: bấm File cho cổng, chọn khách, tải file rồi đưa lên cổng. Cổng nhận xong thì bấm Đánh dấu để ghi cả nhóm là đã khai báo.", "Muốn danh sách để xem và lưu thì bấm Xuất Excel.", "Cần sổ khách theo khoảng ngày thì bấm Sổ khách lưu trú để tải Excel, hoặc In để in giấy."],
+    notes: ["Khách nước ngoài: khai báo ngay khi khách tới.", "Khách Việt Nam: trước 23 giờ ngày khách tới; khách tới sau 23 giờ thì trước 8 giờ sáng hôm sau.", "File cho cổng làm theo mẫu xem ngày 27/12/2026. Cổng có thể đổi mẫu, nên lần đầu hãy thử với một khách và xem lại trên cổng trước khi gửi.", "Khách còn thiếu thông tin thì không vào file được, vì cổng sẽ từ chối cả danh sách. Bấm Mở hồ sơ để bổ sung.", "Mã hồ sơ do cổng của Bộ Công an cấp, app không tự tạo. Mã đặt phòng mới là mã riêng của app.", "Tên công an nhận phiếu và người khai điền một lần ở Cấu hình, Thông số hệ thống, nhóm Phiếu khai báo lưu trú.", "App chỉ nhắc và ghi nhận, không tự gửi thông tin cho cơ quan nào."],
     links: [{ label: "Cổng khai báo lưu trú, tạm trú của Bộ Công an", href: "https://tbltkbtt.bocongan.gov.vn" }, { label: "Thông tư 87/2026/TT-BCA về khai báo tạm trú của người nước ngoài", href: "https://congbao.chinhphu.vn/van-ban/thong-tu-so-87-2026-tt-bca-469804/66062.htm" }],
+  },
+  visitors: {
+    title: "Người đến thăm", intro: "Sổ ghi người vào nhà thăm khách: ai, thăm phòng nào, vào và ra lúc mấy giờ.",
+    steps: ["Bấm Ghi người đến thăm, chọn phòng đang có khách, nhập tên và số giấy tờ. Giờ vào là lúc bấm lưu.", "Người từng đến thì chọn ở ô Người từng đến, khỏi nhập lại và khỏi chụp lại ảnh.", "Khi họ về, bấm Đã về để ghi giờ ra.", "Cần xem hoặc thêm ảnh giấy tờ thì bấm Ảnh."],
+    notes: ["Người ở lại qua đêm thì phải thêm vào danh sách khách của đặt phòng và khai báo lưu trú, không chỉ ghi ở đây.", "Khách trả phòng thì app tự ghi giờ ra cho người đến thăm còn lại của phòng đó.", "Số giấy tờ và ảnh được mã hóa. Ảnh tự xóa theo thời hạn giữ ảnh trong Cấu hình."],
+  },
+  history: {
+    title: "Lịch sử khách", intro: "Phòng nào, ai đã ở, từ lúc nào tới lúc nào. Người đến thăm hiện bằng chữ nhỏ hơn.",
+    steps: ["Chọn Đang ở để xem phòng nào đang có khách tên gì, số giấy tờ gì.", "Chọn phòng hoặc tháng để xem lại những ai đã ở.", "Tìm theo tên, mã đặt phòng, hoặc gõ đủ số giấy tờ.", "Bấm Xuất Excel để lấy file hai trang: khách ở và người đến thăm."],
+    notes: ["Khách chuyển phòng giữa kỳ thì có mỗi phòng một dòng, đúng ngày giờ chuyển.", "Xem theo từng người thì mở Khách lưu trú."],
+  },
+  permits: {
+    title: "Hạn tạm trú", intro: "Theo dõi ngày được ở lại Việt Nam của khách nước ngoài đang ở hoặc sắp đến.",
+    steps: ["Chọn Cần nhắc để thấy khách tới lúc phải nhắc.", "Bấm Nhắc khách: lời nhắc tiếng Anh và tiếng Việt đã soạn sẵn. Bấm Chép rồi dán vào Zalo hoặc email.", "Gửi xong thì bấm Đã nhắc khách. App sẽ nhắc lại khi tới mốc kế tiếp.", "Khách gia hạn xong thì mở hồ sơ, sửa ngày Được tạm trú tới."],
+    notes: ["Ngày hết hạn là ngày cuối cùng còn được ở lại.", "Ba mốc nhắc sửa được ở Cấu hình, Thông số hệ thống, nhóm Nhắc việc. Quá hạn thì app nhắc mỗi ngày.", "Khách trả phòng trước khi hết hạn thì không cần nhắc.", "Dòng chữ đỏ ở cột Trả phòng báo khách đặt ở lâu hơn hạn được ở lại."],
+  },
+  dataRequests: {
+    title: "Yêu cầu dữ liệu", intro: "Sổ ghi khi khách muốn xem, sửa, ngừng dùng hoặc xóa dữ liệu cá nhân của họ.",
+    steps: ["Bấm Ghi yêu cầu. Khách đã có hồ sơ thì mở hồ sơ rồi bấm Yêu cầu dữ liệu.", "Báo cho khách là đã nhận, rồi bấm Đã báo nhận. Hạn là 2 ngày làm việc.", "Làm theo yêu cầu: gửi thông tin, sửa hồ sơ hoặc xóa ảnh.", "Bấm Làm xong và ghi đã làm gì."],
+    notes: ["Hạn làm xong: xem hoặc sửa 10 ngày, ngừng dùng 15 ngày, xóa 20 ngày, tính từ ngày nhận. Gia hạn được một lần, thêm đúng số ngày đó.", "App chỉ nhắc và ghi sổ, không tự sửa hay xóa dữ liệu của khách.", "Bấm In thông báo để có tờ hai thứ tiếng đặt ở quầy cho khách đọc."],
   },
   invoices: {
     title: "Hóa đơn", intro: "Mọi khoản phải thu của khách và số còn nợ.",
@@ -138,6 +154,11 @@ export const guides = make({
     title: "Danh mục", intro: "Các danh sách dùng trong app: tình trạng phòng, tiện ích, thông số, kênh đặt, kênh liên lạc, loại chi. Sửa ở đây thì mọi màn hình đổi theo.",
     steps: ["Chọn danh sách bên trái (trên điện thoại chọn ở ô trên cùng).", "Bấm Thêm mục để thêm, Sửa để đổi tên, màu hoặc hình.", "Bấm mũi tên để đổi thứ tự hiện ra.", "Không dùng nữa thì bấm Tắt: không chọn mới được, dữ liệu cũ vẫn hiện đúng tên."],
     notes: ["Mục có nhãn App cần thì chỉ đổi được tên và màu.", "Mục đang được dùng thì không xóa được, hãy tắt.", "Link Booking.com, Airbnb, Facebook, Zalo gắn ở hai danh sách cuối."],
+  },
+  contractSettings: {
+    title: "Hợp đồng và phiếu", intro: "Thông tin và câu chữ in sẵn trên hợp đồng, phụ lục và phiếu xác nhận đặt phòng.",
+    steps: ["Điền tên, CCCD và địa chỉ của chủ nhà. Hợp đồng và phụ lục tự lấy từ đây.", "Có thỏa thuận riêng thì ghi mỗi dòng một ý, tiếng Việt và tiếng Anh theo cùng thứ tự.", "Tải logo và ảnh bìa. Logo hiện trên mọi phiếu, ảnh bìa hiện trên phiếu xác nhận và thư gửi khách.", "Sửa lời chào, lời kết và chính sách hủy của phiếu xác nhận. Để trống thì dùng câu có sẵn."],
+    notes: ["Số CCCD của chủ nhà được mã hóa và chỉ người có quyền xem số giấy tờ mới thấy.", "Số ngày báo trước, ngày hoàn cọc và ngày trả tiền hằng tháng sửa ở Thông số hệ thống, nhóm Hợp đồng."],
   },
   config: {
     title: "Thông số hệ thống", intro: "Các giá trị lưu trong cơ sở dữ liệu mà app dùng để tính: thuế, số ngày nhắc việc, thời hạn giữ dữ liệu.",

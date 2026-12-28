@@ -43,6 +43,10 @@ type GuestPrivate struct {
 	VisaIssuedBy          string   `json:"visa_issued_by"`
 	EntryDate             *day.Day `json:"entry_date"`
 	EntryGate             string   `json:"entry_gate"`
+	IDIssuedOn            *day.Day `json:"id_issued_on"`
+	IDIssuedBy            string   `json:"id_issued_by"`
+	IDExpiry              *day.Day `json:"id_expiry"`
+	PermanentAddress      string   `json:"permanent_address"`
 	Notes                 string   `json:"notes"`
 }
 
@@ -70,7 +74,8 @@ func (s *Service) guestView(actor *Actor, g repo.Guest) (GuestView, error) {
 	}
 	p := &GuestPrivate{DateOfBirth: g.DateOfBirth, ResidencePermitType: g.ResidencePermitType, ResidencePermitExpiry: g.ResidencePermitExpiry,
 		Phone: g.Phone, Email: g.Email, LicensePlate: g.LicensePlate, Notes: g.Notes,
-		VisaIssuedOn: g.VisaIssuedOn, VisaIssuedBy: g.VisaIssuedBy, EntryDate: g.EntryDate, EntryGate: g.EntryGate}
+		VisaIssuedOn: g.VisaIssuedOn, VisaIssuedBy: g.VisaIssuedBy, EntryDate: g.EntryDate, EntryGate: g.EntryGate,
+		IDIssuedOn: g.IDIssuedOn, IDIssuedBy: g.IDIssuedBy, IDExpiry: g.IDExpiry, PermanentAddress: g.PermanentAddress}
 	var e1, e2 error
 	p.IDNumber, e1 = s.unseal(g.IDNumberEnc, idContext)
 	p.VisaNumber, e2 = s.unseal(g.VisaNumberEnc, visaContext)
@@ -93,7 +98,7 @@ func (s *Service) ListGuests(ctx context.Context, actor *Actor, search string, p
 		if out.Items[i], err = s.guestView(actor, repo.Guest{ID: r.ID, FullName: r.FullName, Gender: r.Gender, DateOfBirth: r.DateOfBirth, Nationality: r.Nationality,
 			IDType: r.IDType, IDNumberEnc: r.IDNumberEnc, ResidencePermitType: r.ResidencePermitType, ResidencePermitExpiry: r.ResidencePermitExpiry,
 			Phone: r.Phone, Email: r.Email, LicensePlate: r.LicensePlate, Notes: r.Notes, VisaNumberEnc: r.VisaNumberEnc, VisaIssuedOn: r.VisaIssuedOn, VisaIssuedBy: r.VisaIssuedBy,
-			EntryDate: r.EntryDate, EntryGate: r.EntryGate, Version: r.Version}); err != nil {
+			EntryDate: r.EntryDate, EntryGate: r.EntryGate, IDIssuedOn: r.IDIssuedOn, IDIssuedBy: r.IDIssuedBy, IDExpiry: r.IDExpiry, PermanentAddress: r.PermanentAddress, Version: r.Version}); err != nil {
 			return nil, err
 		}
 		out.Items[i].StayCount = r.StayCount
@@ -139,6 +144,10 @@ type GuestInput struct {
 	VisaIssuedBy          string   `json:"visa_issued_by" binding:"max=100"`
 	EntryDate             *day.Day `json:"entry_date"`
 	EntryGate             string   `json:"entry_gate" binding:"max=100"`
+	IDIssuedOn            *day.Day `json:"id_issued_on"`
+	IDIssuedBy            string   `json:"id_issued_by" binding:"max=120"`
+	IDExpiry              *day.Day `json:"id_expiry"`
+	PermanentAddress      string   `json:"permanent_address" binding:"max=300"`
 	Notes                 string   `json:"notes" binding:"max=1000"`
 	Version               int32    `json:"version"`
 }
@@ -162,7 +171,8 @@ func (s *Service) insertGuest(ctx context.Context, q *repo.Queries, in GuestInpu
 	return q.CreateGuest(ctx, repo.CreateGuestParams{FullName: strings.TrimSpace(in.FullName), Gender: in.Gender, DateOfBirth: in.DateOfBirth, Nationality: in.Nationality,
 		IDType: in.IDType, IDNumberEnc: enc, IDNumberHash: hash, ResidencePermitType: in.ResidencePermitType, ResidencePermitExpiry: in.ResidencePermitExpiry,
 		Phone: in.Phone, Email: in.Email, LicensePlate: in.LicensePlate, Notes: in.Notes,
-		VisaNumberEnc: s.sealVisa(in.VisaNumber), VisaIssuedOn: in.VisaIssuedOn, VisaIssuedBy: in.VisaIssuedBy, EntryDate: in.EntryDate, EntryGate: in.EntryGate})
+		VisaNumberEnc: s.sealVisa(in.VisaNumber), VisaIssuedOn: in.VisaIssuedOn, VisaIssuedBy: in.VisaIssuedBy, EntryDate: in.EntryDate, EntryGate: in.EntryGate,
+		IDIssuedOn: in.IDIssuedOn, IDIssuedBy: strings.TrimSpace(in.IDIssuedBy), IDExpiry: in.IDExpiry, PermanentAddress: strings.TrimSpace(in.PermanentAddress)})
 }
 
 func (s *Service) CreateGuest(ctx context.Context, actor *Actor, in GuestInput) (id int64, err error) {
@@ -187,7 +197,8 @@ func (s *Service) UpdateGuest(ctx context.Context, actor *Actor, id int64, in Gu
 			ID: id, Version: in.Version, FullName: strings.TrimSpace(in.FullName), Gender: in.Gender, DateOfBirth: in.DateOfBirth, Nationality: in.Nationality, IDType: in.IDType,
 			IDNumberEnc: enc, IDNumberHash: hash, ResidencePermitType: in.ResidencePermitType, ResidencePermitExpiry: in.ResidencePermitExpiry,
 			Phone: in.Phone, Email: in.Email, LicensePlate: in.LicensePlate, Notes: in.Notes,
-			VisaNumberEnc: s.sealVisa(in.VisaNumber), VisaIssuedOn: in.VisaIssuedOn, VisaIssuedBy: in.VisaIssuedBy, EntryDate: in.EntryDate, EntryGate: in.EntryGate}))
+			VisaNumberEnc: s.sealVisa(in.VisaNumber), VisaIssuedOn: in.VisaIssuedOn, VisaIssuedBy: in.VisaIssuedBy, EntryDate: in.EntryDate, EntryGate: in.EntryGate,
+			IDIssuedOn: in.IDIssuedOn, IDIssuedBy: strings.TrimSpace(in.IDIssuedBy), IDExpiry: in.IDExpiry, PermanentAddress: strings.TrimSpace(in.PermanentAddress)}))
 	})
 }
 
@@ -276,8 +287,8 @@ func missingFields(g repo.Guest) []string {
 }
 
 // guestWarnings nêu khách nào còn thiếu thông tin để khai báo lưu trú. Chỉ nêu tên ô, không nêu giá trị.
-func guestWarnings(ctx context.Context, q *repo.Queries, bookingID int64) ([]string, error) {
-	rows, err := q.ListBookingGuests(ctx, bookingID)
+func guestWarnings(ctx context.Context, q *repo.Queries, b repo.Booking) ([]string, error) {
+	rows, err := q.ListBookingGuests(ctx, b.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -289,6 +300,9 @@ func guestWarnings(ctx context.Context, q *repo.Queries, bookingID int64) ([]str
 		}
 		if m := missingFields(g); len(m) > 0 {
 			out = append(out, g.FullName+" còn thiếu "+strings.Join(m, ", ")+" để khai báo lưu trú.")
+		}
+		if msg := permitConflict(g.ResidencePermitExpiry, b.CheckIn, b.CheckOut); msg != "" && g.Nationality != "VN" {
+			out = append(out, g.FullName+": "+msg)
 		}
 	}
 	return out, nil
@@ -307,22 +321,31 @@ func (s *Service) Declare(ctx context.Context, actor *Actor, id int64, ref strin
 
 // ───────────── File giấy tờ, hợp đồng ─────────────
 
-func (s *Service) Upload(ctx context.Context, actor *Actor, guestID, bookingID *int64, kind string, body io.Reader) error {
+// FileOwner: file thuộc về đúng một nơi.
+type FileOwner struct{ GuestID, BookingID, VisitorID *int64 }
+
+func (s *Service) readUpload(body io.Reader) (data []byte, mime string, isImage bool, err error) {
 	limit := s.cfg.Storage.MaxUploadMB << 20
-	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if data, err = io.ReadAll(io.LimitReader(body, limit+1)); err != nil {
+		return
+	}
+	if int64(len(data)) > limit {
+		return nil, "", false, apperr.Bad(fmt.Sprintf("File quá lớn, tối đa %d MB.", s.cfg.Storage.MaxUploadMB))
+	}
+	// Xem nội dung thật, không tin phần mở rộng hay Content-Type trình duyệt gửi lên.
+	mime = http.DetectContentType(data)
+	return data, mime, mime == "image/jpeg" || mime == "image/png" || mime == "image/webp", nil
+}
+
+func (s *Service) Upload(ctx context.Context, actor *Actor, of FileOwner, kind string, body io.Reader) error {
+	data, mime, isImage, err := s.readUpload(body)
 	if err != nil {
 		return err
 	}
-	if int64(len(data)) > limit {
-		return apperr.Bad(fmt.Sprintf("File quá lớn, tối đa %d MB.", s.cfg.Storage.MaxUploadMB))
-	}
-	// Xem nội dung thật, không tin phần mở rộng hay Content-Type trình duyệt gửi lên.
-	mime := http.DetectContentType(data)
-	isImage := mime == "image/jpeg" || mime == "image/png" || mime == "image/webp"
 	switch {
-	case guestID != nil && (kind != "ID_FRONT" && kind != "ID_BACK" || !isImage):
+	case of.BookingID == nil && (kind != "ID_FRONT" && kind != "ID_BACK" || !isImage):
 		return apperr.Bad("Ảnh giấy tờ phải là JPG, PNG hoặc WebP.")
-	case bookingID != nil && (kind != "CONTRACT" || !isImage && mime != "application/pdf"):
+	case of.BookingID != nil && (kind != "CONTRACT" || !isImage && mime != "application/pdf"):
 		return apperr.Bad("Hợp đồng phải là PDF hoặc ảnh.")
 	}
 	id := uuid.NewString()
@@ -331,7 +354,7 @@ func (s *Service) Upload(ctx context.Context, actor *Actor, guestID, bookingID *
 	}
 	err = s.write(ctx, actor, func(q *repo.Queries) (Log, error) {
 		return Log{Action: "UPLOAD", Entity: "files", Summary: "Tải lên " + map[string]string{"ID_FRONT": "ảnh giấy tờ mặt trước", "ID_BACK": "ảnh giấy tờ mặt sau", "CONTRACT": "hợp đồng"}[kind]},
-			q.InsertFile(ctx, repo.InsertFileParams{ID: id, GuestID: guestID, BookingID: bookingID, Kind: kind, Mime: mime, Size: int64(len(data))})
+			q.InsertFile(ctx, repo.InsertFileParams{ID: id, GuestID: of.GuestID, BookingID: of.BookingID, VisitorID: of.VisitorID, Kind: kind, Mime: mime, Size: int64(len(data))})
 	})
 	if err != nil {
 		_ = s.store.Delete(context.WithoutCancel(ctx), id)

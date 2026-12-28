@@ -24,8 +24,12 @@ export const requestStatus: Labels = {
 /** Chỗ điền tự động trong tin nhắn mẫu, xem stayflow_be/internal/service/guest_services.go. */
 export const placeholders: Record<string, string> = {
   ten_khach: "Tên khách", ma: "Mã đặt phòng", phong: "Số phòng", ngay_nhan: "Ngày nhận phòng", ngay_tra: "Ngày trả phòng", gio_nhan: "Giờ nhận phòng", gio_tra: "Giờ trả phòng",
-  con_no: "Số tiền còn nợ", dia_chi: "Địa chỉ", ban_do: "Link bản đồ", link: "Link thông tin cho khách",
+  con_no: "Số tiền còn nợ", hoa_don: "Phiếu còn nợ và hạn trả", chuyen_khoan: "Tài khoản nhận tiền và nội dung chuyển khoản", con_lai: "Số ngày còn lại tới ngày trả phòng",
+  dia_chi: "Địa chỉ", ban_do: "Link bản đồ", link: "Link thông tin cho khách", co_so: "Tên tòa nhà", dien_thoai: "Điện thoại của tòa nhà",
 };
+export const messageUse: Record<string, string> = { ANY: "Lúc nào cũng được", ARRIVAL: "Khách sắp đến", PAYMENT: "Khách còn nợ tiền", CHECKOUT: "Sắp trả phòng", RENEWAL: "Hợp đồng tháng sắp hết hạn", LEFT: "Khách đã trả phòng" };
+/** Ảnh cho phiếu in và thư, sửa ở Cấu hình chứ không ở Trang giới thiệu. */
+export const slipSlots = ["LOGO", "SLIP_COVER"];
 export const bookingType: Record<string, string> = { SHORT_TERM: "Theo đêm", LONG_TERM: "Theo tháng" };
 export const method: Record<string, string> = { CASH: "Tiền mặt", TRANSFER: "Chuyển khoản", CARD: "Thẻ", OTA: "Qua kênh đặt phòng", DEPOSIT: "Cấn trừ cọc" };
 export const gender: Record<string, string> = { "": "Chưa ghi", MALE: "Nam", FEMALE: "Nữ", OTHER: "Khác" };

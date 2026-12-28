@@ -1,5 +1,5 @@
 import {
-  IconBed, IconBrush, IconBuilding, IconCalendarEvent, IconCalendarStats, IconCash, IconChartBar, IconChartPie, IconCheck, IconChecklist, IconChevronRight, IconDoorExit, IconFileInvoice, IconHistory, IconId, IconInbox,
+  IconBed, IconBrush, IconBuilding, IconCalendarEvent, IconCalendarStats, IconCash, IconChartBar, IconChartPie, IconCheck, IconChecklist, IconChevronRight, IconDoorExit, IconFileCheck, IconFileInvoice, IconHourglass, IconHistory, IconId, IconInbox,
   IconLock, IconLogin2, IconPackage, IconPigMoney, IconSun, IconTool, IconTrendingUp, type Icon,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
@@ -40,7 +40,8 @@ function todos(d: Dashboard) {
   if (d.receivables?.overdue) out.push({ text: `${d.receivables.overdue} hóa đơn quá hạn chưa thu`, icon: IconFileInvoice, to: "/manage/invoices?status=OVERDUE", urgent: true });
   for (const b of late) out.push({ text: `${b.guest_name} (${b.room_number}) chưa tới, hẹn ngày ${date(b.check_in)}`, icon: IconCalendarEvent, to: `/manage/bookings/${b.id}`, urgent: true });
   for (const b of d.upcoming) if (b.type === "LONG_TERM" && b.status === "CHECKED_IN" && b.check_out >= d.today && nightsBetween(d.today, b.check_out) <= 30) out.push({ text: `${b.guest_name} (${b.room_number}): hợp đồng sắp hết hạn, ngày ${date(b.check_out)}`, icon: IconCalendarEvent, to: `/manage/bookings/${b.id}` });
-  for (const p of d.expiring_permits ?? []) out.push({ text: `${p.full_name} (${p.room_number}) hết hạn tạm trú ${date(p.residence_permit_expiry)}`, icon: IconId, to: `/manage/guests/${p.id}` });
+  for (const p of d.permits ?? []) out.push({ text: `Nhắc ${p.full_name} (${p.room_number}): hạn tạm trú ${date(p.expiry)}`, icon: IconHourglass, to: "/manage/permits?status=REMIND", urgent: p.level === "LATE" || p.level === "URGENT" });
+  for (const r of d.data_requests ?? []) out.push({ text: `Yêu cầu dữ liệu của ${r.person_name}: ${r.acked ? "làm xong" : "báo đã nhận"} trước ${date(r.step_due)}`, icon: IconFileCheck, to: "/manage/data-requests", urgent: r.late });
   if (d.states.DIRTY) out.push({ text: `${d.states.DIRTY} phòng chờ dọn`, icon: IconBrush, to: "/manage/housekeeping" });
   for (const m of d.maintenance ?? []) if (m.due_date && nightsBetween(d.today, m.due_date) <= 7) out.push({ text: `${m.room_number}: ${m.equipment}, hẹn ${date(m.due_date)}`, icon: IconTool, to: "/manage/maintenance", urgent: m.due_date < d.today });
   for (const p of d.low_stock ?? []) out.push({ text: `${p.name} chỉ còn ${p.stock} ${p.unit}`, icon: IconPackage, to: "/manage/inventory" });

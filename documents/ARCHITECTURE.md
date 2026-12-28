@@ -42,6 +42,7 @@ Phiên bản lấy từ `go.mod`, `package.json` và `docker-compose.yml` ngày 
 | Recharts 3 | Biểu đồ |
 | Tabler Icons | Biểu tượng |
 | html-to-image, qrcode.react | Lưu phiếu thành ảnh, vẽ mã QR |
+| jsQR, tesseract.js 7 | Đọc mã QR căn cước và mã hộ chiếu ngay trên trình duyệt. Bộ nhận chữ ở `stayflow_fe/public/ocr`, chỉ tải khi có ảnh cần đọc |
 
 ### Nơi chứa dữ liệu (Docker)
 | Công nghệ | Giữ gì | Mất thì sao |
@@ -87,6 +88,7 @@ Phiên bản lấy từ `go.mod`, `package.json` và `docker-compose.yml` ngày 
 | `internal/controller` | Đọc request, gọi service, trả JSON |
 | `internal/service` | Toàn bộ nghiệp vụ |
 | `internal/repository` | Do sqlc sinh ra từ `sql/queries` |
+| `internal/papers` | Soạn hợp đồng, phụ lục hai thứ tiếng và xuất file Word |
 | `internal/web` | Phục vụ giao diện đã build, thẻ SEO, `sitemap.xml`, `robots.txt` |
 | `internal/cache` | Redis: giữ kết quả tính sẵn, đếm số lần gọi |
 | `internal/backup` | Sao lưu, kiểm tra, khôi phục |

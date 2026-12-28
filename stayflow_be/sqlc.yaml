@@ -35,7 +35,13 @@ sql:
             go_struct_tag: 'json:"-"'
           - column: guests.id_number_enc
             go_struct_tag: 'json:"-"'
+          - column: contract_settings.owner_id_enc
+            go_struct_tag: 'json:"-"'
           - column: guests.visa_number_enc
+            go_struct_tag: 'json:"-"'
+          - column: visitors.id_number_enc
+            go_struct_tag: 'json:"-"'
+          - column: visitors.id_number_hash
             go_struct_tag: 'json:"-"'
           - column: guests.id_number_hash
             go_struct_tag: 'json:"-"'

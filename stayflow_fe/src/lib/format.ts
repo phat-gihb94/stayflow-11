@@ -1,3 +1,4 @@
+import { CODES } from "@/lib/country-codes";
 // Ngày luôn là chuỗi "YYYY-MM-DD" theo giờ Việt Nam. Không dùng new Date("...") trực tiếp để tránh lệch múi giờ.
 const TZ = "Asia/Ho_Chi_Minh";
 
@@ -55,8 +56,6 @@ export const country = (code: string) => {
     return code;
   }
 };
-const CODES =
-  "VN US GB AU CA NZ KR JP CN TW HK SG MY TH ID PH LA KH MM IN PK BD LK NP FR DE NL BE CH AT IT ES PT IE SE NO DK FI IS PL CZ SK HU RO BG GR UA RU BY KZ TR IL AE SA QA EG ZA NG KE MA BR AR CL CO PE MX CU".split(" ");
 export const countries = [
   { value: "VN", label: "Việt Nam" },
   ...CODES.slice(1)

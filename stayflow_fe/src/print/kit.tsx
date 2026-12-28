@@ -17,12 +17,15 @@ export function Paper({ size = "A4", margin, className, children, ref }: { size?
   return <div ref={ref} className={cn("sheet", className)} style={{ "--sheet-w": s.w, "--sheet-h": s.h, "--sheet-m": margin ?? s.m } as CSSProperties}>{children}</div>;
 }
 
+const button = "inline-flex h-10 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white";
+/** Nút phụ trên thanh xanh của trang in. */
+export const toolButton = `${button} hover:bg-white/15 disabled:opacity-60`;
+
 /** Trang xem trước: bàn xám, thanh nút, tờ giấy. foot hiện ở lề dưới mỗi trang cùng số trang. */
-export function PrintPage({ title, size = "A4", margin, foot = "", back = "/manage", tools, note, children }: { title: string; size?: Size; /** Giấy theo mẫu nhà nước: lề riêng, không in tên app và số trang ở chân trang. */ margin?: string; foot?: string; back?: string; tools?: ReactNode; note?: ReactNode; children: ReactNode }) {
+export function PrintPage({ title, size = "A4", margin, foot = "", back = "/manage", tools, note, children, ref }: { ref?: React.Ref<HTMLDivElement>; title: string; size?: Size; /** Giấy theo mẫu nhà nước: lề riêng, không in tên app và số trang ở chân trang. */ margin?: string; foot?: string; back?: string; tools?: ReactNode; note?: ReactNode; children: ReactNode }) {
   const navigate = useNavigate();
   const { data: p } = useProperty();
   useEffect(() => { document.title = title; }, [title]); // cũng là tên file khi lưu PDF
-  const button = "inline-flex h-10 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-white";
   const pages = size !== "A5 landscape" && !margin;
   return (
     <div className="desk">
@@ -37,7 +40,7 @@ export function PrintPage({ title, size = "A4", margin, foot = "", back = "/mana
         </div>
       </div>
       {note && <div role="note" className="no-print mx-auto mt-4 w-[min(100%-1.5rem,210mm)] rounded-md border border-[#d9b25f] bg-[#fff6df] px-4 py-3 text-sm text-[#5c4308]">{note}</div>}
-      <Paper size={size} margin={margin}>{children}</Paper>
+      <Paper ref={ref} size={size} margin={margin}>{children}</Paper>
     </div>
   );
 }
@@ -48,7 +51,12 @@ export const useProperty = () => useApi<PublicInfo>("/public/property");
 const grey = "text-[#55645e]";
 export const Bi = ({ vi, en }: { vi: ReactNode; en?: string }) => <>{vi}{en && <span className={cn("font-normal", grey)}> / {en}</span>}</>;
 
-export const Logo = ({ className }: { className?: string }) => <svg viewBox="0 0 32 32" className={cn("shrink-0", className)} aria-hidden><rect width="32" height="32" rx="4" fill="#17483a" /><path d="M10 27V7h12v20" fill="#f4f7f5" /><path d="M12.500 10h3v4h-3zM16.500 10h3v4h-3zM12.500 16h3v4h-3z" fill="#17483a" /><path d="M16.500 16h3v4h-3z" fill="#e0a63a" /><path d="M14 22.500h4V27h-4z" fill="#17483a" /></svg>;
+/** Logo riêng nếu đã tải lên ở Cấu hình, chưa có thì dùng hình ngôi nhà của app. */
+const Logo = ({ className }: { className: string }) => {
+  const id = useProperty().data?.logo_id;
+  return id ? <img src={`/api/v1/public/site-photos/${id}`} alt="" className={cn("w-auto max-w-40 shrink-0 object-contain", className)} /> : <House className={className} />;
+};
+const House = ({ className }: { className?: string }) => <svg viewBox="0 0 32 32" className={cn("shrink-0", className)} aria-hidden><rect width="32" height="32" rx="4" fill="#17483a" /><path d="M10 27V7h12v20" fill="#f4f7f5" /><path d="M12.500 10h3v4h-3zM16.500 10h3v4h-3zM12.500 16h3v4h-3z" fill="#17483a" /><path d="M16.500 16h3v4h-3z" fill="#e0a63a" /><path d="M14 22.500h4V27h-4z" fill="#17483a" /></svg>;
 
 /** Đầu thư: tên và liên hệ của tòa nhà bên trái, số và ngày chứng từ bên phải. */
 export function Letterhead({ property, meta = [] }: { property?: { name: string; address: string; phone: string; email?: string }; meta?: [string, ReactNode][] }) {
@@ -57,7 +65,7 @@ export function Letterhead({ property, meta = [] }: { property?: { name: string;
   return (
     <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 @lg:flex-nowrap">
       <div className="flex items-start gap-3">
-        <Logo className="size-11" />
+        <Logo className="h-11" />
         <div className="min-w-0"><p className="text-[17px] leading-tight font-bold">{p?.name}</p>{p?.address && <p className="mt-1 text-xs">{p.address}</p>}<p className="mt-0.5 text-xs">{[p?.phone && `ĐT: ${p.phone}`, data?.email && `Email: ${data.email}`].filter(Boolean).join("   ")}</p></div>
       </div>
       {meta.length > 0 && <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-xs">{meta.map(([k, v]) => <div key={k} className="contents"><dt className={grey}>{k}</dt><dd className="text-right font-semibold tabular-nums">{v}</dd></div>)}</dl>}
@@ -75,7 +83,7 @@ export function SheetHead({ vi, en, property }: { vi: string; en: string; proper
   return (
     <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
       <div><h1 className={big}>{vi}</h1><p className={grey}>{en}</p></div>
-      <div className="flex max-w-80 items-start gap-3"><Logo className="size-10" /><div className="min-w-0"><p className="font-bold">{p?.name}</p>{p?.address && <p>{p.address}</p>}{p?.phone && <p>{p.phone}</p>}{data?.email && <p className="break-words">{data.email}</p>}</div></div>
+      <div className="flex max-w-80 items-start gap-3"><Logo className="h-10" /><div className="min-w-0"><p className="font-bold">{p?.name}</p>{p?.address && <p>{p.address}</p>}{p?.phone && <p>{p.phone}</p>}{data?.email && <p className="break-words">{data.email}</p>}</div></div>
     </header>
   );
 }

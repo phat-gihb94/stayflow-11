@@ -33,12 +33,12 @@ import (
 
 // Tables theo thứ tự khóa ngoại: bảng được tham chiếu đứng trước. Test so danh sách này với database thật.
 var Tables = []string{"permissions", "roles", "role_permissions", "users", "role_grants", "settings", "audit_logs", "counters", "lookups", "rooms", "room_amenities", "room_specs", "price_events", "room_rates", "room_blocks",
-	"cleaning_logs", "guests", "bookings", "booking_guests", "booking_nights", "booking_changes", "booking_fees", "posts", "files", "post_photos", "room_photos", "site_content", "meter_readings", "invoices", "invoice_items",
+	"cleaning_logs", "guests", "bookings", "booking_guests", "booking_nights", "booking_changes", "booking_fees", "visitors", "data_requests", "posts", "files", "booking_renewals", "post_photos", "room_photos", "site_content", "meter_readings", "invoices", "invoice_items",
 	"payments", "deposit_entries", "maintenances", "expenses", "products", "stock_movements", "booking_charges", "utility_bills", "lost_items",
-	"guest_info", "guest_links", "message_templates", "services", "booking_requests", "translations", "config_values", "site_photos", "site_slides", "faqs"}
+	"guest_info", "guest_links", "message_templates", "services", "booking_requests", "translations", "config_values", "site_photos", "site_slides", "faqs", "contract_settings", "confirm_template"}
 
 // Initial: bảng có sẵn nội dung ban đầu do migration tạo. Khôi phục bản sao lưu cũ chưa có các bảng này thì giữ nguyên nội dung đang có.
-var Initial = []string{"lookups", "site_content", "guest_info", "message_templates", "translations", "config_values", "site_photos", "faqs"}
+var Initial = []string{"lookups", "site_content", "guest_info", "message_templates", "translations", "config_values", "site_photos", "faqs", "contract_settings", "confirm_template"}
 
 // Skipped: dữ liệu tạm, không đưa vào bản sao lưu.
 var Skipped = []string{"sessions", "login_attempts", "goose_db_version"}
@@ -463,8 +463,11 @@ func (m *Manager) Restore(ctx context.Context, name string) (*Manifest, error) {
 				clear = append(clear, t)
 			}
 		}
-		// Bản sao lưu cũ chưa có các thông số thêm về sau: nhớ lại để bù vào, với giá trị mặc định.
+		// Bản sao lưu cũ chưa có các thông số và vị trí ảnh thêm về sau: nhớ lại để bù vào, với giá trị ban đầu.
 		if _, err := tx.Exec(ctx, "CREATE TEMP TABLE kept_config ON COMMIT DROP AS SELECT * FROM config_values"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "CREATE TEMP TABLE kept_photos ON COMMIT DROP AS SELECT * FROM site_photos"); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "TRUNCATE "+strings.Join(clear, ", ")); err != nil {
@@ -493,6 +496,12 @@ func (m *Manager) Restore(ctx context.Context, name string) (*Manifest, error) {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "INSERT INTO config_values SELECT * FROM kept_config ON CONFLICT (key) DO NOTHING"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "UPDATE kept_photos SET photo_id = NULL, small_id = NULL, width = 0, height = 0"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "INSERT INTO site_photos SELECT * FROM kept_photos ON CONFLICT (slot) DO NOTHING"); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'id' AND is_identity = 'YES'")

@@ -22,7 +22,7 @@ export function sendInvoice(id: number, input: Input) {
 /** Báo khi máy chủ đang ở chế độ thử, để không tưởng nhầm là khách đã nhận. */
 export const EmailNote = ({ info }: { info?: InvoiceEmail }) => (info?.test_to ? <>Đang ở chế độ thử: thư chỉ tới {info.test_to}, khách chưa nhận được.</> : null);
 
-interface Letter { url: string; title: string; done: string; description: ReactNode }
+interface Letter { url: string; title: string; done: string; description: ReactNode; /** Lời của ô chọn thứ tiếng khi thư không kèm PDF. */ lang?: [string, string] }
 
 /** Form gửi chứng từ cho khách: địa chỉ, thứ tiếng, lưu email. Dùng chung cho hóa đơn và quyết toán. */
 function useEmailForm(url: string | null) {
@@ -37,7 +37,7 @@ function useEmailForm(url: string | null) {
       title: x.title, action: "Gửi", done: x.done,
       description: <>{x.description}{info.emailed_at && ` Lần gửi gần nhất: ${dateTime(info.emailed_at)}.`}{info.test_to && <span className="mt-2 block rounded-md bg-[var(--st-dirty-bg)] p-3 text-foreground"><EmailNote info={info} /></span>}</>,
       initial: { to: info.masked ? "" : info.to, lang: info.lang, save: info.can_save && !info.to },
-      fields: [address, { name: "lang", label: "Thư và file PDF viết bằng", type: "select", options: info.langs.map((l) => ({ value: l, label: langName(l) })), hint: "Đã chọn sẵn theo khách. File PDF viết cùng thứ tiếng." },
+      fields: [address, { name: "lang", label: x.lang?.[0] ?? "Thư và file PDF viết bằng", type: "select", options: info.langs.map((l) => ({ value: l, label: langName(l) })), hint: x.lang?.[1] ?? "Đã chọn sẵn theo khách. File PDF viết cùng thứ tiếng." },
         ...(info.can_save ? [{ name: "save", label: "Lưu email này vào hồ sơ khách", type: "checkbox" as const, show: (v: { to?: string }) => Boolean(v.to) && v.to !== info.to }] : [])],
       submit: (v) => api.post(x.url, { ...v, to: String(v.to ?? "").trim() }),
     });
@@ -55,6 +55,13 @@ export function useInvoiceEmail(id?: string) {
     open: (i: InvoiceDetail) => open({ url: `/invoices/${i.id}/email`, title: `Gửi hóa đơn ${i.number}`, done: "Đã gửi hóa đơn qua email.",
       description: `Khách nhận thư ghi các khoản, số tiền ${i.total > i.paid ? (i.qr ? "còn phải trả kèm mã QR" : "còn phải trả và cách trả tiền") : "đã trả đủ"} và file PDF.` }),
   };
+}
+
+/** Gửi phiếu xác nhận đặt phòng. */
+export function useConfirmEmail(id: number) {
+  const url = `/bookings/${id}/confirmation/email`;
+  const { open } = useEmailForm(url);
+  return (code: string) => open({ url, title: `Gửi phiếu xác nhận ${code}`, done: "Đã gửi phiếu xác nhận qua email.", description: "Khách nhận thư có đủ nội dung của phiếu, kèm logo và ảnh bìa.", lang: ["Thư viết bằng", "Đã chọn sẵn theo khách. Thư tiếng Anh có thêm bản tiếng Việt bên dưới."] });
 }
 
 /** Gửi quyết toán trả phòng. id trống khi khách chưa trả phòng hoặc người dùng không có quyền. */

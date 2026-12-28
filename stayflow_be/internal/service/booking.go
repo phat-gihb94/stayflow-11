@@ -317,6 +317,7 @@ type BookingDetail struct {
 	Readings []repo.MeterReading         `json:"readings"`
 	Charges  []repo.BookingCharge        `json:"pending_charges"`
 	Files    []repo.File                 `json:"files"`
+	Renewals []repo.BookingRenewal       `json:"renewals"` // mới nhất đứng đầu
 	Money    *BookingMoney               `json:"money,omitempty"`
 }
 
@@ -343,7 +344,8 @@ func (s *Service) GetBooking(ctx context.Context, actor *Actor, id int64) (*Book
 		return nil, err
 	}
 	d := &BookingDetail{GetBookingRow: b, Files: []repo.File{}}
-	var errs [12]error
+	var errs [13]error
+	d.Renewals, errs[11] = s.q.ListRenewals(ctx, id)
 	d.Guests, errs[0] = s.q.ListBookingGuests(ctx, id)
 	d.Nights, errs[1] = s.q.ListNights(ctx, id)
 	d.Fees, errs[2] = s.q.ListFees(ctx, id)
@@ -396,7 +398,7 @@ func (s *Service) CheckIn(ctx context.Context, actor *Actor, id int64, in CheckI
 		}
 		// Gom mọi cảnh báo vào một câu, để người bấm "Vẫn nhận phòng" thấy đủ.
 		warnings, e1 := roomWarnings(ctx, q, room)
-		missing, e2 := guestWarnings(ctx, q, id)
+		missing, e2 := guestWarnings(ctx, q, b)
 		if err := errors.Join(e1, e2); err != nil {
 			return Log{}, err
 		}
@@ -560,7 +562,7 @@ func (s *Service) CheckOut(ctx context.Context, actor *Actor, id int64, in Check
 		if out.Remaining > 0 && !in.Confirm {
 			return Log{}, apperr.Confirm("confirm", "Khách còn nợ "+vnd(out.Remaining)+". Vẫn cho trả phòng?")
 		}
-		err = errors.Join(q.SetBookingStatus(ctx, repo.SetBookingStatusParams{ID: id, Status: "CHECKED_OUT"}), q.LeaveGuests(ctx, id),
+		err = errors.Join(q.SetBookingStatus(ctx, repo.SetBookingStatusParams{ID: id, Status: "CHECKED_OUT"}), q.LeaveGuests(ctx, id), q.LeaveVisitors(ctx, id),
 			q.SetCleanStatus(ctx, repo.SetCleanStatusParams{ID: b.RoomID, CleanStatus: "DIRTY"}))
 		return Log{Action: "CHECK_OUT", Entity: "bookings", EntityID: id, Summary: fmt.Sprintf("Trả phòng booking %s, còn nợ %s", b.Code, vnd(out.Remaining))}, err
 	})
@@ -610,6 +612,7 @@ func (s *Service) settleDeposit(ctx context.Context, q *repo.Queries, actor *Act
 type ChangeDatesInput struct {
 	CheckOut day.Day `json:"check_out" binding:"required"`
 	Notes    string  `json:"notes" binding:"max=300"`
+	Confirm  bool    `json:"confirm"`
 }
 
 func (s *Service) ChangeDates(ctx context.Context, actor *Actor, id int64, in ChangeDatesInput) error {
@@ -630,6 +633,9 @@ func (s *Service) ChangeDates(ctx context.Context, actor *Actor, id int64, in Ch
 		kind, word := "SHORTEN", "Rút ngắn"
 		if in.CheckOut > b.CheckOut {
 			kind, word = "EXTEND", "Gia hạn"
+			if err := assertPermit(ctx, q, b, in.CheckOut, in.Confirm); err != nil {
+				return Log{}, err
+			}
 			if _, err := s.assertRoomFree(ctx, q, b.RoomID, b.ID, b.CheckOut, in.CheckOut); err != nil {
 				return Log{}, err
 			}

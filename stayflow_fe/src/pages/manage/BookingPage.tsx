@@ -1,6 +1,7 @@
 import { IconChevronDown, IconPrinter } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
 import { Files } from "@/components/files";
 import { Badge, DataTable, Empty, Facts, Loaded, Page, Panel, Status } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,9 @@ import { useBookingForms } from "@/features/booking-actions";
 import { CheckOutDialog } from "@/features/checkout";
 import { GuestMessages } from "@/features/guest-messages";
 import { useSettlementEmail } from "@/features/invoice-email";
+import { RenewalPanel, useRenewalForm } from "@/features/renewals";
 import { useCatalog } from "@/features/catalog";
+import { useVisitorForm } from "@/features/visitor-form";
 import { useApi } from "@/features/useApi";
 import { country, date, dateTime, money, nightsBetween, num, weekdayName } from "@/lib/format";
 import { bookingStatus, bookingType, depositType, invoiceStatus, method, readingKind } from "@/lib/labels";
@@ -22,26 +25,33 @@ export default function BookingPage() {
   return query.data ? <Detail b={query.data} /> : <Page title="Đặt phòng" guide="booking"><Loaded query={query}>{() => null}</Loaded></Page>;
 }
 
-const change: Record<string, string> = { EXTEND: "Gia hạn", SHORTEN: "Rút ngắn", MOVE_ROOM: "Chuyển phòng" };
+const change: Record<string, string> = { EXTEND: "Gia hạn", SHORTEN: "Rút ngắn", MOVE_ROOM: "Chuyển phòng", PRICE: "Đổi giá, tiền cọc" };
 
 function Detail({ b }: { b: BookingDetail }) {
   const { can } = useAuth();
   const forms = useBookingForms(b);
   const { source } = useCatalog();
   const navigate = useNavigate();
+  const visitor = useVisitorForm();
+  const renew = useRenewalForm(b);
   const [leaving, setLeaving] = useState(false);
   const active = b.status === "CONFIRMED" || b.status === "CHECKED_IN";
   const staying = b.status === "CHECKED_IN";
   const long = b.type === "LONG_TERM";
+  const owesDeposit = active && long && can("payments:create") && b.money && b.money.deposit_held < b.deposit_required;
   const settle = b.status === "CHECKED_OUT" && Boolean(b.money?.invoices.some((i) => i.status !== "VOID")) && can("payments:create");
   const sendSettlement = useSettlementEmail(settle ? b.id : undefined);
   const more = [
+    staying && can("guests:update") && can("guests:sensitive") && ["Ghi người đến thăm", () => void visitor({ id: b.id, room: b.room_number, name: b.guest_name })],
     settle && ["Gửi quyết toán qua email", () => sendSettlement(b.code)],
     b.status === "CHECKED_OUT" && can("bookings:update") && ["Gửi thư cảm ơn", forms.thanks],
+    staying && long && can("bookings:update") && ["Gia hạn hợp đồng", () => void renew().catch((e: Error) => toast.error(e.message))],
     active && can("bookings:update") && ["Đổi ngày trả phòng", forms.dates], active && can("bookings:update") && ["Chuyển phòng", () => void forms.move()], active && long && can("bookings:update") && ["Phí hằng tháng", forms.fees],
-    long && can("payments:create") && ["Ghi tiền cọc", forms.deposit], staying && long && can("invoices:create") && ["Thay đồng hồ điện nước", forms.meter], b.status === "CONFIRMED" && can("bookings:cancel") && ["Hủy đặt phòng", forms.cancel],
+    long && can("payments:create") && ["Ghi tiền cọc", forms.deposit], owesDeposit && ["Phiếu chuyển tiền cọc có mã QR", forms.depositSlip], staying && long && can("invoices:create") && ["Thay đồng hồ điện nước", forms.meter], b.status === "CONFIRMED" && can("bookings:cancel") && ["Hủy đặt phòng", forms.cancel],
   ].filter(Boolean) as [string, () => void][];
-  const prints = [["Phiếu đăng ký lưu trú", "registration"], long && ["Hợp đồng thuê phòng", "contract"], b.money && ["Quyết toán trả phòng", "settlement"]].filter(Boolean) as [string, string][];
+  const live = b.status !== "CANCELLED" && b.status !== "NO_SHOW", papers = can("bookings:update") && live;
+  const contracts = b.files.filter((f) => f.kind === "CONTRACT");
+  const prints = [papers && ["Phiếu xác nhận đặt phòng", "confirmation"], ["Phiếu đăng ký lưu trú", "registration"], papers && long && can("guests:sensitive") && ["Hợp đồng thuê phòng", "contract"], b.money && ["Quyết toán trả phòng", "settlement"]].filter(Boolean) as [string, string][];
   return (
     <Page title={`${b.room_number}, ${b.guest_name}`} guide="booking" actions={<>
       <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline"><IconPrinter />In<IconChevronDown /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{prints.map(([label, path]) => <DropdownMenuItem key={path} asChild><Link to={`/print/${path}/${b.id}`} target="_blank">{label}</Link></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
@@ -54,7 +64,7 @@ function Detail({ b }: { b: BookingDetail }) {
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <Panel title="Thông tin" action={<Status value={b.status} map={bookingStatus} />}>
           <Facts items={[["Mã đặt phòng", b.code + (b.group_code ? `, đoàn ${b.group_code}` : "")], ["Loại thuê", bookingType[b.type]], ["Nhận phòng", date(b.check_in)], ["Trả phòng", `${date(b.check_out)} (${nightsBetween(b.check_in, b.check_out)} đêm)`], ["Khách đến từ", source[b.source]], ["Lý do lưu trú", b.stay_purpose],
-            ...(b.actual_check_in_at ? [["Nhận thực tế", dateTime(b.actual_check_in_at)] as [string, string]] : []), ...(b.actual_check_out_at ? [["Trả thực tế", dateTime(b.actual_check_out_at)] as [string, string]] : []), ...(b.thanked_at ? [["Thư cảm ơn", `Đã gửi ${dateTime(b.thanked_at)}`] as [string, string]] : []),
+            ...(b.actual_check_in_at ? [["Nhận thực tế", dateTime(b.actual_check_in_at)] as [string, string]] : []), ...(b.actual_check_out_at ? [["Trả thực tế", dateTime(b.actual_check_out_at)] as [string, string]] : []), ...(b.confirm_sent_at ? [["Phiếu xác nhận", `Đã gửi ${b.confirm_sent_via === "EMAIL" ? "qua email " : ""}${dateTime(b.confirm_sent_at)}`] as [string, string]] : []), ...(b.thanked_at ? [["Thư cảm ơn", `Đã gửi ${dateTime(b.thanked_at)}`] as [string, string]] : []),
             ...(long ? ([["Giá mỗi tháng", money(b.monthly_price ?? 0)], ["Tiền cọc", b.money ? `Đang giữ ${money(b.money.deposit_held)} / ${money(b.deposit_required)}` : money(b.deposit_required)], ["Phí hằng tháng", b.fees.map((f) => `${f.name} ${money(f.amount)}${f.quantity > 1 ? ` × ${f.quantity}` : ""}`).join(", ") || "Không có"]] as [string, string][]) : []), ...(b.notes ? [["Ghi chú", b.notes] as [string, string]] : [])]} />
         </Panel>
         <Panel title={`Khách (${b.guests.length}/${b.max_guests})`} flush action={active && can("guests:update") && <Button size="sm" variant="outline" onClick={forms.guest}>Thêm khách</Button>}>
@@ -68,8 +78,9 @@ function Detail({ b }: { b: BookingDetail }) {
         {b.nights.length > 0 && <Panel title="Giá từng đêm" flush><ul className="max-h-72 divide-y overflow-y-auto border-t text-sm">{b.nights.map((n) => <li key={n.date} className="flex justify-between px-5 py-2"><span>{weekdayName(n.date)} {date(n.date)}</span><span className="tabular-nums">{money(n.price)}</span></li>)}</ul></Panel>}
         {b.money && b.money.deposits.length > 0 && <Panel title="Sổ tiền cọc" flush><ul className="divide-y border-t text-sm">{b.money.deposits.map((d) => <li key={d.id} className={`flex items-center gap-3 px-5 py-2.5 ${d.voided_at ? "line-through opacity-50" : ""}`}><span className="flex-1">{depositType[d.type]}<span className="block text-xs text-muted-foreground">{date(d.date)}{d.method !== "DEPOSIT" && `, ${method[d.method]}`}</span></span><span className="tabular-nums">{d.type === "RECEIVED" ? "+" : "−"}{money(d.amount)}</span><Button size="sm" variant="ghost" asChild><Link to={`/print/deposit/${b.id}/${d.id}`} target="_blank" aria-label={`In phiếu ${depositType[d.type].toLowerCase()} ${money(d.amount)}`}><IconPrinter />Phiếu</Link></Button></li>)}</ul></Panel>}
         {b.readings.length > 0 && <Panel title="Chỉ số điện nước" flush><DataTable rows={b.readings} rowKey={(r) => r.id} empty="" columns={[{ head: "Ngày", cell: (r) => date(r.read_date) }, { head: "Lúc", cell: (r) => readingKind[r.kind] }, { head: "Điện", right: true, cell: (r) => num(r.electric) }, { head: "Nước", right: true, cell: (r) => num(r.water) }]} /></Panel>}
-        {b.changes.length > 0 && <Panel title="Lịch sử thay đổi" flush><ul className="divide-y border-t text-sm">{b.changes.map((c) => <li key={c.id} className="px-5 py-2.5">{change[c.type]}: {c.type === "MOVE_ROOM" ? `${c.old_value} → ${c.new_value}` : `${date(c.old_value)} → ${date(c.new_value)}`}<span className="block text-xs text-muted-foreground">{dateTime(c.created_at)}{c.notes && `, ${c.notes}`}</span></li>)}</ul></Panel>}
-        {can("guests:sensitive") && <Panel title="Hợp đồng">{b.files.length === 0 && <Empty>Chưa có hợp đồng nào được tải lên.</Empty>}<Files url={`/bookings/${b.id}/files`} files={b.files} kinds={["CONTRACT"]} /></Panel>}
+        {b.changes.length > 0 && <Panel title="Lịch sử thay đổi" flush><ul className="divide-y border-t text-sm">{b.changes.map((c) => <li key={c.id} className="px-5 py-2.5">{change[c.type]}: {c.type === "MOVE_ROOM" || c.type === "PRICE" ? `${c.old_value} → ${c.new_value}` : `${date(c.old_value)} → ${date(c.new_value)}`}<span className="block text-xs text-muted-foreground">{dateTime(c.created_at)}{c.notes && `, ${c.notes}`}</span></li>)}</ul></Panel>}
+        {b.renewals.length > 0 && <RenewalPanel b={b} />}
+        {can("guests:sensitive") && <Panel title="Hợp đồng đã ký">{contracts.length === 0 && <Empty>Chưa có hợp đồng nào được tải lên.</Empty>}<Files url={`/bookings/${b.id}/files`} files={contracts} kinds={["CONTRACT"]} /></Panel>}
       </div>
     </Page>
   );

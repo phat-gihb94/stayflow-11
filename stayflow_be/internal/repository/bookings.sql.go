@@ -166,7 +166,7 @@ func (q *Queries) CountDeclarations(ctx context.Context, arg CountDeclarationsPa
 
 const createBooking = `-- name: CreateBooking :one
 INSERT INTO bookings (code, room_id, primary_guest_id, type, source, check_in, check_out, monthly_price, deposit_required, notes, group_code, stay_purpose)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by
 `
 
 type CreateBookingParams struct {
@@ -223,14 +223,18 @@ func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (B
 		&i.ThankedAt,
 		&i.ThanksTries,
 		&i.ThanksTriedAt,
+		&i.ConfirmSentAt,
+		&i.ConfirmSentVia,
+		&i.ConfirmSentBy,
 	)
 	return i, err
 }
 
 const createGuest = `-- name: CreateGuest :one
 INSERT INTO guests (full_name, gender, date_of_birth, nationality, id_type, id_number_enc, id_number_hash, residence_permit_type,
-  residence_permit_expiry, phone, email, license_plate, notes, visa_number_enc, visa_issued_on, visa_issued_by, entry_date, entry_gate)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id
+  residence_permit_expiry, phone, email, license_plate, notes, visa_number_enc, visa_issued_on, visa_issued_by, entry_date, entry_gate,
+  id_issued_on, id_issued_by, id_expiry, permanent_address)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING id
 `
 
 type CreateGuestParams struct {
@@ -252,6 +256,10 @@ type CreateGuestParams struct {
 	VisaIssuedBy          string   `json:"visa_issued_by"`
 	EntryDate             *day.Day `json:"entry_date"`
 	EntryGate             string   `json:"entry_gate"`
+	IDIssuedOn            *day.Day `json:"id_issued_on"`
+	IDIssuedBy            string   `json:"id_issued_by"`
+	IDExpiry              *day.Day `json:"id_expiry"`
+	PermanentAddress      string   `json:"permanent_address"`
 }
 
 func (q *Queries) CreateGuest(ctx context.Context, arg CreateGuestParams) (int64, error) {
@@ -274,6 +282,10 @@ func (q *Queries) CreateGuest(ctx context.Context, arg CreateGuestParams) (int64
 		arg.VisaIssuedBy,
 		arg.EntryDate,
 		arg.EntryGate,
+		arg.IDIssuedOn,
+		arg.IDIssuedBy,
+		arg.IDExpiry,
+		arg.PermanentAddress,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -318,6 +330,8 @@ WHERE f.guest_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM booking_guests bg JOIN bookings b ON b.id = bg.booking_id
     WHERE bg.guest_id = f.guest_id AND (b.status IN ('CONFIRMED','CHECKED_IN') OR b.check_out > $1::date))
   AND f.created_at < $1::date
+UNION ALL
+SELECT f.id FROM files f WHERE f.visitor_id IS NOT NULL AND f.created_at < $1::date
 `
 
 func (q *Queries) ExpiredGuestFiles(ctx context.Context, cutoff day.Day) ([]string, error) {
@@ -341,7 +355,7 @@ func (q *Queries) ExpiredGuestFiles(ctx context.Context, cutoff day.Day) ([]stri
 }
 
 const getBooking = `-- name: GetBooking :one
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, r.room_number, r.max_guests, g.full_name AS guest_name, g.nationality
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, r.room_number, r.max_guests, g.full_name AS guest_name, g.nationality
 FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id WHERE b.id = $1
 `
 
@@ -368,6 +382,9 @@ type GetBookingRow struct {
 	ThankedAt        *time.Time `json:"thanked_at"`
 	ThanksTries      int32      `json:"thanks_tries"`
 	ThanksTriedAt    *time.Time `json:"thanks_tried_at"`
+	ConfirmSentAt    *time.Time `json:"confirm_sent_at"`
+	ConfirmSentVia   string     `json:"confirm_sent_via"`
+	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
 	RoomNumber       string     `json:"room_number"`
 	MaxGuests        int32      `json:"max_guests"`
 	GuestName        string     `json:"guest_name"`
@@ -400,6 +417,9 @@ func (q *Queries) GetBooking(ctx context.Context, id int64) (GetBookingRow, erro
 		&i.ThankedAt,
 		&i.ThanksTries,
 		&i.ThanksTriedAt,
+		&i.ConfirmSentAt,
+		&i.ConfirmSentVia,
+		&i.ConfirmSentBy,
 		&i.RoomNumber,
 		&i.MaxGuests,
 		&i.GuestName,
@@ -409,7 +429,7 @@ func (q *Queries) GetBooking(ctx context.Context, id int64) (GetBookingRow, erro
 }
 
 const getFile = `-- name: GetFile :one
-SELECT id, guest_id, booking_id, kind, mime, size, created_at, room_id, site_slot, post_id FROM files WHERE id = $1 AND room_id IS NULL AND site_slot IS NULL
+SELECT id, guest_id, booking_id, kind, mime, size, created_at, room_id, site_slot, post_id, visitor_id FROM files WHERE id = $1 AND room_id IS NULL AND site_slot IS NULL
 `
 
 func (q *Queries) GetFile(ctx context.Context, id string) (File, error) {
@@ -426,12 +446,13 @@ func (q *Queries) GetFile(ctx context.Context, id string) (File, error) {
 		&i.RoomID,
 		&i.SiteSlot,
 		&i.PostID,
+		&i.VisitorID,
 	)
 	return i, err
 }
 
 const getGuest = `-- name: GetGuest :one
-SELECT id, full_name, gender, date_of_birth, nationality, id_type, id_number_enc, id_number_hash, residence_permit_type, residence_permit_expiry, phone, email, license_plate, notes, version, created_at, updated_at, visa_number_enc, visa_issued_on, visa_issued_by, entry_date, entry_gate FROM guests WHERE id = $1
+SELECT id, full_name, gender, date_of_birth, nationality, id_type, id_number_enc, id_number_hash, residence_permit_type, residence_permit_expiry, phone, email, license_plate, notes, version, created_at, updated_at, visa_number_enc, visa_issued_on, visa_issued_by, entry_date, entry_gate, id_issued_on, id_issued_by, id_expiry, permanent_address FROM guests WHERE id = $1
 `
 
 func (q *Queries) GetGuest(ctx context.Context, id int64) (Guest, error) {
@@ -460,6 +481,10 @@ func (q *Queries) GetGuest(ctx context.Context, id int64) (Guest, error) {
 		&i.VisaIssuedBy,
 		&i.EntryDate,
 		&i.EntryGate,
+		&i.IDIssuedOn,
+		&i.IDIssuedBy,
+		&i.IDExpiry,
+		&i.PermanentAddress,
 	)
 	return i, err
 }
@@ -532,13 +557,14 @@ func (q *Queries) InsertBookingChange(ctx context.Context, arg InsertBookingChan
 }
 
 const insertFile = `-- name: InsertFile :exec
-INSERT INTO files (id, guest_id, booking_id, kind, mime, size) VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO files (id, guest_id, booking_id, visitor_id, kind, mime, size) VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertFileParams struct {
 	ID        string `json:"id"`
 	GuestID   *int64 `json:"guest_id"`
 	BookingID *int64 `json:"booking_id"`
+	VisitorID *int64 `json:"visitor_id"`
 	Kind      string `json:"kind"`
 	Mime      string `json:"mime"`
 	Size      int64  `json:"size"`
@@ -549,6 +575,7 @@ func (q *Queries) InsertFile(ctx context.Context, arg InsertFileParams) error {
 		arg.ID,
 		arg.GuestID,
 		arg.BookingID,
+		arg.VisitorID,
 		arg.Kind,
 		arg.Mime,
 		arg.Size,
@@ -622,21 +649,24 @@ func (q *Queries) ListBookingChanges(ctx context.Context, bookingID int64) ([]Bo
 }
 
 const listBookingGuests = `-- name: ListBookingGuests :many
-SELECT bg.id, bg.booking_id, bg.guest_id, bg.arrived_at, bg.left_at, bg.declared_at, bg.declared_by, bg.declaration_ref, g.full_name, g.nationality, g.id_type FROM booking_guests bg JOIN guests g ON g.id = bg.guest_id WHERE bg.booking_id = $1 ORDER BY bg.id
+SELECT bg.id, bg.booking_id, bg.guest_id, bg.arrived_at, bg.left_at, bg.declared_at, bg.declared_by, bg.declaration_ref, bg.permit_reminded_at, bg.permit_reminded_for, bg.permit_reminded_by, g.full_name, g.nationality, g.id_type FROM booking_guests bg JOIN guests g ON g.id = bg.guest_id WHERE bg.booking_id = $1 ORDER BY bg.id
 `
 
 type ListBookingGuestsRow struct {
-	ID             int64      `json:"id"`
-	BookingID      int64      `json:"booking_id"`
-	GuestID        int64      `json:"guest_id"`
-	ArrivedAt      *time.Time `json:"arrived_at"`
-	LeftAt         *time.Time `json:"left_at"`
-	DeclaredAt     *time.Time `json:"declared_at"`
-	DeclaredBy     *int64     `json:"declared_by"`
-	DeclarationRef string     `json:"declaration_ref"`
-	FullName       string     `json:"full_name"`
-	Nationality    string     `json:"nationality"`
-	IDType         string     `json:"id_type"`
+	ID                int64      `json:"id"`
+	BookingID         int64      `json:"booking_id"`
+	GuestID           int64      `json:"guest_id"`
+	ArrivedAt         *time.Time `json:"arrived_at"`
+	LeftAt            *time.Time `json:"left_at"`
+	DeclaredAt        *time.Time `json:"declared_at"`
+	DeclaredBy        *int64     `json:"declared_by"`
+	DeclarationRef    string     `json:"declaration_ref"`
+	PermitRemindedAt  *time.Time `json:"permit_reminded_at"`
+	PermitRemindedFor *day.Day   `json:"permit_reminded_for"`
+	PermitRemindedBy  *int64     `json:"permit_reminded_by"`
+	FullName          string     `json:"full_name"`
+	Nationality       string     `json:"nationality"`
+	IDType            string     `json:"id_type"`
 }
 
 func (q *Queries) ListBookingGuests(ctx context.Context, bookingID int64) ([]ListBookingGuestsRow, error) {
@@ -657,6 +687,9 @@ func (q *Queries) ListBookingGuests(ctx context.Context, bookingID int64) ([]Lis
 			&i.DeclaredAt,
 			&i.DeclaredBy,
 			&i.DeclarationRef,
+			&i.PermitRemindedAt,
+			&i.PermitRemindedFor,
+			&i.PermitRemindedBy,
 			&i.FullName,
 			&i.Nationality,
 			&i.IDType,
@@ -672,7 +705,7 @@ func (q *Queries) ListBookingGuests(ctx context.Context, bookingID int64) ([]Lis
 }
 
 const listBookings = `-- name: ListBookings :many
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, r.room_number, g.full_name AS guest_name, g.nationality, count(*) OVER () AS total_count,
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, r.room_number, g.full_name AS guest_name, g.nationality, count(*) OVER () AS total_count,
   COALESCE((SELECT sum(i.total - i.paid) FROM invoices i WHERE i.booking_id = b.id AND i.status IN ('UNPAID','PARTIAL')), 0)::bigint AS debt
 FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
 WHERE ($1::text = '' OR b.status = $1::text) AND ($2::text = '' OR b.type = $2::text)
@@ -711,6 +744,9 @@ type ListBookingsRow struct {
 	ThankedAt        *time.Time `json:"thanked_at"`
 	ThanksTries      int32      `json:"thanks_tries"`
 	ThanksTriedAt    *time.Time `json:"thanks_tried_at"`
+	ConfirmSentAt    *time.Time `json:"confirm_sent_at"`
+	ConfirmSentVia   string     `json:"confirm_sent_via"`
+	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
 	RoomNumber       string     `json:"room_number"`
 	GuestName        string     `json:"guest_name"`
 	Nationality      string     `json:"nationality"`
@@ -756,6 +792,9 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]L
 			&i.ThankedAt,
 			&i.ThanksTries,
 			&i.ThanksTriedAt,
+			&i.ConfirmSentAt,
+			&i.ConfirmSentVia,
+			&i.ConfirmSentBy,
 			&i.RoomNumber,
 			&i.GuestName,
 			&i.Nationality,
@@ -774,7 +813,7 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]L
 
 const listDeclarations = `-- name: ListDeclarations :many
 SELECT bg.id, bg.guest_id, bg.booking_id, bg.arrived_at, bg.declared_at, bg.declaration_ref, u.full_name AS declared_by_name,
-  b.code, b.check_in, b.check_out, b.status, b.stay_purpose, r.room_number, g.id, g.full_name, g.gender, g.date_of_birth, g.nationality, g.id_type, g.id_number_enc, g.id_number_hash, g.residence_permit_type, g.residence_permit_expiry, g.phone, g.email, g.license_plate, g.notes, g.version, g.created_at, g.updated_at, g.visa_number_enc, g.visa_issued_on, g.visa_issued_by, g.entry_date, g.entry_gate, count(*) OVER () AS total_count
+  b.code, b.check_in, b.check_out, b.status, b.stay_purpose, r.room_number, g.id, g.full_name, g.gender, g.date_of_birth, g.nationality, g.id_type, g.id_number_enc, g.id_number_hash, g.residence_permit_type, g.residence_permit_expiry, g.phone, g.email, g.license_plate, g.notes, g.version, g.created_at, g.updated_at, g.visa_number_enc, g.visa_issued_on, g.visa_issued_by, g.entry_date, g.entry_gate, g.id_issued_on, g.id_issued_by, g.id_expiry, g.permanent_address, count(*) OVER () AS total_count
 FROM booking_guests bg JOIN bookings b ON b.id = bg.booking_id JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = bg.guest_id
 LEFT JOIN users u ON u.id = bg.declared_by
 WHERE ($1::bigint = 0 OR bg.id = $1::bigint) AND bg.arrived_at >= $2::timestamptz AND bg.arrived_at < $3::timestamptz AND ($4::text = '' OR (bg.declared_at IS NOT NULL) = ($4::text = 'DECLARED'))
@@ -865,6 +904,10 @@ func (q *Queries) ListDeclarations(ctx context.Context, arg ListDeclarationsPara
 			&i.Guest.VisaIssuedBy,
 			&i.Guest.EntryDate,
 			&i.Guest.EntryGate,
+			&i.Guest.IDIssuedOn,
+			&i.Guest.IDIssuedBy,
+			&i.Guest.IDExpiry,
+			&i.Guest.PermanentAddress,
 			&i.TotalCount,
 		); err != nil {
 			return nil, err
@@ -908,7 +951,7 @@ func (q *Queries) ListFees(ctx context.Context, bookingID int64) ([]BookingFee, 
 }
 
 const listFiles = `-- name: ListFiles :many
-SELECT id, guest_id, booking_id, kind, mime, size, created_at, room_id, site_slot, post_id FROM files WHERE guest_id = $1 OR booking_id = $2 ORDER BY created_at
+SELECT id, guest_id, booking_id, kind, mime, size, created_at, room_id, site_slot, post_id, visitor_id FROM files WHERE guest_id = $1 OR booking_id = $2 ORDER BY created_at
 `
 
 type ListFilesParams struct {
@@ -936,6 +979,7 @@ func (q *Queries) ListFiles(ctx context.Context, arg ListFilesParams) ([]File, e
 			&i.RoomID,
 			&i.SiteSlot,
 			&i.PostID,
+			&i.VisitorID,
 		); err != nil {
 			return nil, err
 		}
@@ -972,7 +1016,7 @@ func (q *Queries) ListNights(ctx context.Context, bookingID int64) ([]BookingNig
 }
 
 const lockBooking = `-- name: LockBooking :one
-SELECT id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at FROM bookings WHERE id = $1 FOR UPDATE
+SELECT id, code, room_id, primary_guest_id, type, source, check_in, check_out, actual_check_in_at, actual_check_out_at, monthly_price, deposit_required, status, group_code, stay_purpose, notes, version, created_at, updated_at, thanked_at, thanks_tries, thanks_tried_at, confirm_sent_at, confirm_sent_via, confirm_sent_by FROM bookings WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockBooking(ctx context.Context, id int64) (Booking, error) {
@@ -1001,6 +1045,9 @@ func (q *Queries) LockBooking(ctx context.Context, id int64) (Booking, error) {
 		&i.ThankedAt,
 		&i.ThanksTries,
 		&i.ThanksTriedAt,
+		&i.ConfirmSentAt,
+		&i.ConfirmSentVia,
+		&i.ConfirmSentBy,
 	)
 	return i, err
 }
@@ -1021,6 +1068,24 @@ func (q *Queries) MarkDeclared(ctx context.Context, arg MarkDeclaredParams) (int
 	var guest_id int64
 	err := row.Scan(&guest_id)
 	return guest_id, err
+}
+
+const markManyDeclared = `-- name: MarkManyDeclared :execrows
+UPDATE booking_guests SET declared_at = now(), declared_by = $1
+WHERE id = ANY($2::bigint[]) AND arrived_at IS NOT NULL AND declared_at IS NULL
+`
+
+type MarkManyDeclaredParams struct {
+	DeclaredBy *int64  `json:"declared_by"`
+	Ids        []int64 `json:"ids"`
+}
+
+func (q *Queries) MarkManyDeclared(ctx context.Context, arg MarkManyDeclaredParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markManyDeclared, arg.DeclaredBy, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markThanked = `-- name: MarkThanked :exec
@@ -1049,8 +1114,100 @@ func (q *Queries) OverstayInRoom(ctx context.Context, arg OverstayInRoomParams) 
 	return count, err
 }
 
+const portalStays = `-- name: PortalStays :many
+SELECT bg.id, bg.guest_id, bg.arrived_at, bg.left_at, bg.declared_at, b.code, b.type, b.check_out, b.stay_purpose, r.room_number, g.id, g.full_name, g.gender, g.date_of_birth, g.nationality, g.id_type, g.id_number_enc, g.id_number_hash, g.residence_permit_type, g.residence_permit_expiry, g.phone, g.email, g.license_plate, g.notes, g.version, g.created_at, g.updated_at, g.visa_number_enc, g.visa_issued_on, g.visa_issued_by, g.entry_date, g.entry_gate, g.id_issued_on, g.id_issued_by, g.id_expiry, g.permanent_address
+FROM booking_guests bg JOIN bookings b ON b.id = bg.booking_id JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = bg.guest_id
+WHERE bg.arrived_at IS NOT NULL AND (g.nationality = 'VN') = $1::bool
+  AND CASE WHEN $2::bool THEN bg.declared_at IS NULL ELSE bg.id = ANY($3::bigint[]) END
+ORDER BY bg.arrived_at, bg.id LIMIT $4
+`
+
+type PortalStaysParams struct {
+	Vietnamese bool    `json:"vietnamese"`
+	Pending    bool    `json:"pending"`
+	Ids        []int64 `json:"ids"`
+	Lim        int32   `json:"lim"`
+}
+
+type PortalStaysRow struct {
+	ID          int64      `json:"id"`
+	GuestID     int64      `json:"guest_id"`
+	ArrivedAt   *time.Time `json:"arrived_at"`
+	LeftAt      *time.Time `json:"left_at"`
+	DeclaredAt  *time.Time `json:"declared_at"`
+	Code        string     `json:"code"`
+	Type        string     `json:"type"`
+	CheckOut    day.Day    `json:"check_out"`
+	StayPurpose string     `json:"stay_purpose"`
+	RoomNumber  string     `json:"room_number"`
+	Guest       Guest      `json:"guest"`
+}
+
+// Khach dua vao file tai len cong Bo Cong an: moi nguoi chua khai bao, hoac dung nhung luot o duoc chon.
+func (q *Queries) PortalStays(ctx context.Context, arg PortalStaysParams) ([]PortalStaysRow, error) {
+	rows, err := q.db.Query(ctx, portalStays,
+		arg.Vietnamese,
+		arg.Pending,
+		arg.Ids,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalStaysRow{}
+	for rows.Next() {
+		var i PortalStaysRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.GuestID,
+			&i.ArrivedAt,
+			&i.LeftAt,
+			&i.DeclaredAt,
+			&i.Code,
+			&i.Type,
+			&i.CheckOut,
+			&i.StayPurpose,
+			&i.RoomNumber,
+			&i.Guest.ID,
+			&i.Guest.FullName,
+			&i.Guest.Gender,
+			&i.Guest.DateOfBirth,
+			&i.Guest.Nationality,
+			&i.Guest.IDType,
+			&i.Guest.IDNumberEnc,
+			&i.Guest.IDNumberHash,
+			&i.Guest.ResidencePermitType,
+			&i.Guest.ResidencePermitExpiry,
+			&i.Guest.Phone,
+			&i.Guest.Email,
+			&i.Guest.LicensePlate,
+			&i.Guest.Notes,
+			&i.Guest.Version,
+			&i.Guest.CreatedAt,
+			&i.Guest.UpdatedAt,
+			&i.Guest.VisaNumberEnc,
+			&i.Guest.VisaIssuedOn,
+			&i.Guest.VisaIssuedBy,
+			&i.Guest.EntryDate,
+			&i.Guest.EntryGate,
+			&i.Guest.IDIssuedOn,
+			&i.Guest.IDIssuedBy,
+			&i.Guest.IDExpiry,
+			&i.Guest.PermanentAddress,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchGuests = `-- name: SearchGuests :many
-SELECT g.id, g.full_name, g.gender, g.date_of_birth, g.nationality, g.id_type, g.id_number_enc, g.id_number_hash, g.residence_permit_type, g.residence_permit_expiry, g.phone, g.email, g.license_plate, g.notes, g.version, g.created_at, g.updated_at, g.visa_number_enc, g.visa_issued_on, g.visa_issued_by, g.entry_date, g.entry_gate, (SELECT count(*) FROM booking_guests bg WHERE bg.guest_id = g.id) AS stay_count, count(*) OVER () AS total_count
+SELECT g.id, g.full_name, g.gender, g.date_of_birth, g.nationality, g.id_type, g.id_number_enc, g.id_number_hash, g.residence_permit_type, g.residence_permit_expiry, g.phone, g.email, g.license_plate, g.notes, g.version, g.created_at, g.updated_at, g.visa_number_enc, g.visa_issued_on, g.visa_issued_by, g.entry_date, g.entry_gate, g.id_issued_on, g.id_issued_by, g.id_expiry, g.permanent_address, (SELECT count(*) FROM booking_guests bg WHERE bg.guest_id = g.id) AS stay_count, count(*) OVER () AS total_count
 FROM guests g
 WHERE fold_text(g.full_name) LIKE '%' || fold_text($1::text) || '%'
   OR ($2::bool AND (g.phone ILIKE '%' || $1::text || '%' OR g.id_number_hash = $3::text))
@@ -1088,6 +1245,10 @@ type SearchGuestsRow struct {
 	VisaIssuedBy          string    `json:"visa_issued_by"`
 	EntryDate             *day.Day  `json:"entry_date"`
 	EntryGate             string    `json:"entry_gate"`
+	IDIssuedOn            *day.Day  `json:"id_issued_on"`
+	IDIssuedBy            string    `json:"id_issued_by"`
+	IDExpiry              *day.Day  `json:"id_expiry"`
+	PermanentAddress      string    `json:"permanent_address"`
 	StayCount             int64     `json:"stay_count"`
 	TotalCount            int64     `json:"total_count"`
 }
@@ -1130,6 +1291,10 @@ func (q *Queries) SearchGuests(ctx context.Context, arg SearchGuestsParams) ([]S
 			&i.VisaIssuedBy,
 			&i.EntryDate,
 			&i.EntryGate,
+			&i.IDIssuedOn,
+			&i.IDIssuedBy,
+			&i.IDExpiry,
+			&i.PermanentAddress,
 			&i.StayCount,
 			&i.TotalCount,
 		); err != nil {
@@ -1288,8 +1453,9 @@ UPDATE guests SET full_name = $1, gender = $2, date_of_birth = $3, nationality =
   id_number_enc = $6, id_number_hash = $7, residence_permit_type = $8,
   residence_permit_expiry = $9, phone = $10, email = $11, license_plate = $12, notes = $13,
   visa_number_enc = $14, visa_issued_on = $15, visa_issued_by = $16, entry_date = $17, entry_gate = $18,
+  id_issued_on = $19, id_issued_by = $20, id_expiry = $21, permanent_address = $22,
   version = version + 1, updated_at = now()
-WHERE id = $19 AND version = $20
+WHERE id = $23 AND version = $24
 `
 
 type UpdateGuestParams struct {
@@ -1311,6 +1477,10 @@ type UpdateGuestParams struct {
 	VisaIssuedBy          string   `json:"visa_issued_by"`
 	EntryDate             *day.Day `json:"entry_date"`
 	EntryGate             string   `json:"entry_gate"`
+	IDIssuedOn            *day.Day `json:"id_issued_on"`
+	IDIssuedBy            string   `json:"id_issued_by"`
+	IDExpiry              *day.Day `json:"id_expiry"`
+	PermanentAddress      string   `json:"permanent_address"`
 	ID                    int64    `json:"id"`
 	Version               int32    `json:"version"`
 }
@@ -1335,6 +1505,10 @@ func (q *Queries) UpdateGuest(ctx context.Context, arg UpdateGuestParams) (int64
 		arg.VisaIssuedBy,
 		arg.EntryDate,
 		arg.EntryGate,
+		arg.IDIssuedOn,
+		arg.IDIssuedBy,
+		arg.IDExpiry,
+		arg.PermanentAddress,
 		arg.ID,
 		arg.Version,
 	)

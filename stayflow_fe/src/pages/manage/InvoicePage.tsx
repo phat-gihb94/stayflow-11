@@ -1,4 +1,3 @@
-import { toPng } from "html-to-image";
 import { IconDownload, IconMail, IconPrinter } from "@tabler/icons-react";
 import { useRef } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -11,24 +10,12 @@ import { EmailNote, sendInvoice, useInvoiceEmail } from "@/features/invoice-emai
 import { useAction, useApi } from "@/features/useApi";
 import { date, dateTime, money, today } from "@/lib/format";
 import { method, options } from "@/lib/labels";
+import { savePng } from "@/lib/png";
 import { InvoicePaper } from "@/print/InvoicePaper";
 import { api } from "@/services/api";
 import type { InvoiceDetail } from "@/types";
 
 const reason = [{ name: "reason", label: "Lý do", required: true }];
-
-/** Chụp ở đúng bề rộng khổ A4, để ảnh tải từ điện thoại cũng giống ảnh tải từ máy tính. */
-async function savePng(node: HTMLElement, name: string) {
-  Object.assign(node.style, { width: "794px", border: "0", borderRadius: "0" });
-  try {
-    const a = document.createElement("a");
-    a.href = await toPng(node, { pixelRatio: 2, backgroundColor: "#fff", style: { margin: "0" } });
-    a.download = `${name}.png`;
-    a.click();
-  } finally {
-    Object.assign(node.style, { width: "", border: "", borderRadius: "" });
-  }
-}
 
 export default function InvoicePage() {
   const { id } = useParams();

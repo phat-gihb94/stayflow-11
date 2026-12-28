@@ -1,5 +1,3 @@
-import { ComingSoon } from "@/components/coming-soon";
-import { ready } from "@/data/features";
 import { IconAlertTriangle, IconCopy, IconLink, IconMessage2 } from "@tabler/icons-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
@@ -19,8 +17,8 @@ import type { BookingDetail, Messages } from "@/types";
 export function GuestMessages({ b }: { b: BookingDetail }) {
   const active = b.status === "CONFIRMED" || b.status === "CHECKED_IN";
   return (
-    <Popup title={`Nhắn ${b.guest_name}`} trigger={<Button variant="outline"><IconMessage2 />Nhắn khách</Button>} hint={ready.guestMessages ? "Chép rồi dán vào Zalo, WhatsApp hoặc kênh đặt phòng." : "Tạm thời hãy nhắn khách bằng Zalo hoặc kênh đặt phòng như bình thường."}>
-        {ready.guestMessages ? <Body b={b} active={active} /> : <ComingSoon />}
+    <Popup title={`Nhắn ${b.guest_name}`} trigger={<Button variant="outline"><IconMessage2 />Nhắn khách</Button>} hint="Chép rồi dán vào Zalo, WhatsApp hoặc kênh đặt phòng.">
+      <Body b={b} active={active} />
     </Popup>
   );
 }
@@ -39,9 +37,9 @@ function Body({ b, active }: { b: BookingDetail; active: boolean }) {
       const text = m && ((lang === "en" && m.en) || m.vi).replaceAll("{link}", link || "{link}");
       return (
         <div className="space-y-6 text-sm">
-          {!m ? <Empty>Chưa có tin nhắn mẫu. Thêm trong mục Gửi khách.</Empty> : (
+          {!m ? <Empty>Chưa có tin nhắn mẫu. Người quản lý thêm trong mục Gửi khách.</Empty> : (
             <section className="space-y-3">
-              <div className="flex flex-wrap gap-2"><Dropdown aria-label="Tin nhắn mẫu" className="min-w-48 flex-1" value={String(m.id)} onChange={setPicked} options={d.items.map((x) => ({ value: String(x.id), label: x.name }))} /><Chips label="Ngôn ngữ" value={lang} onChange={setLang} options={[{ value: "vi", label: "Việt" }, { value: "en", label: "Anh" }]} /></div>
+              <div className="flex flex-wrap gap-2"><Dropdown aria-label="Tin nhắn mẫu" className="min-w-48 flex-1" value={String(m.id)} onChange={setPicked} options={d.items.map((x) => ({ value: String(x.id), label: x.needed ? `${x.name} (đang cần)` : x.name }))} /><Chips label="Ngôn ngữ" value={lang} onChange={setLang} options={[{ value: "vi", label: "Việt" }, { value: "en", label: "Anh" }]} /></div>
               {lang === "en" && !m.en && <p className="text-muted-foreground">Mẫu này chưa có bản tiếng Anh, đang hiện bản tiếng Việt.</p>}
               <p className="rounded-lg bg-muted p-4 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
               {m.missing.length > 0 && <p role="alert" className="flex gap-2 rounded-md bg-[var(--st-dirty-bg)] p-3"><IconAlertTriangle className="size-5 shrink-0 text-[var(--st-dirty)]" /><span>Chưa có dữ liệu cho: {m.missing.map((k) => placeholders[k] ?? k).join(", ")}. Hãy sửa lại trước khi gửi.</span></p>}

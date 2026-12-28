@@ -248,6 +248,6 @@ func (s *Service) SendSettlement(ctx context.Context, actor *Actor, id int64, in
 		return err
 	}
 	return s.emailGuest(ctx, actor, mailGuest{g.GuestID, g.Email, g.Nationality, g.AskedLang}, in, "bookings", id, "quyết toán "+x.b.Code, x.c.PropertyName,
-		func(lang string) (mail.Invoice, error) { return s.settlementMail(ctx, x, lang) },
+		func(lang string) (mail.Mail, error) { return s.settlementMail(ctx, x, lang) },
 		func(*repo.Queries) error { return nil })
 }

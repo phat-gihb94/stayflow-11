@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	netmail "net/mail"
 	"regexp"
 	"slices"
@@ -48,14 +49,15 @@ func (s *Service) SaveGuestInfo(ctx context.Context, actor *Actor, in GuestInfoI
 // ───────────── Tin nhắn mẫu ─────────────
 
 // Placeholders là các chỗ điền tự động. Cố ý không có mã cửa và số giấy tờ, vì tin nhắn đi ra ngoài hệ thống.
-var Placeholders = []string{"ten_khach", "ma", "phong", "ngay_nhan", "ngay_tra", "gio_nhan", "gio_tra", "con_no", "dia_chi", "ban_do", "link"}
+var Placeholders = []string{"ten_khach", "ma", "phong", "ngay_nhan", "ngay_tra", "gio_nhan", "gio_tra", "con_no", "hoa_don", "chuyen_khoan", "con_lai", "dia_chi", "ban_do", "link", "co_so", "dien_thoai"}
 
 var placeholder = regexp.MustCompile(`\{([^{}]*)\}`)
 
 type TemplateInput struct {
-	Name   string `json:"name" binding:"required,max=100"`
-	BodyVi string `json:"body_vi" binding:"required,max=2000"`
-	BodyEn string `json:"body_en" binding:"max=2000"`
+	Name    string `json:"name" binding:"required,max=100"`
+	BodyVi  string `json:"body_vi" binding:"required,max=2000"`
+	BodyEn  string `json:"body_en" binding:"max=2000"`
+	UsedFor string `json:"used_for" binding:"omitempty,oneof=ANY ARRIVAL PAYMENT CHECKOUT RENEWAL LEFT"`
 }
 
 type Templates struct {
@@ -70,12 +72,11 @@ func (s *Service) ListTemplates(ctx context.Context, _ *Actor) (*Templates, erro
 
 func (s *Service) SaveTemplate(ctx context.Context, actor *Actor, id int64, in TemplateInput) error {
 	for name, body := range map[string]string{"body_vi": in.BodyVi, "body_en": in.BodyEn} {
-		for _, m := range placeholder.FindAllStringSubmatch(body, -1) {
-			if !slices.Contains(Placeholders, m[1]) {
-				return apperr.Field(name, "Không có chỗ điền "+m[0]+". Hãy chọn trong danh sách bên dưới.")
-			}
+		if err := checkPlaceholders(body, name, Placeholders); err != nil {
+			return err
 		}
 	}
+	in.UsedFor = cmp.Or(in.UsedFor, "ANY")
 	return s.write(ctx, actor, func(q *repo.Queries) (Log, error) {
 		var err error
 		action := "UPDATE"
@@ -83,7 +84,7 @@ func (s *Service) SaveTemplate(ctx context.Context, actor *Actor, id int64, in T
 			action = "CREATE"
 			id, err = q.CreateTemplate(ctx, repo.CreateTemplateParams(in))
 		} else {
-			_, err = q.UpdateTemplate(ctx, repo.UpdateTemplateParams{ID: id, Name: in.Name, BodyVi: in.BodyVi, BodyEn: in.BodyEn})
+			_, err = q.UpdateTemplate(ctx, repo.UpdateTemplateParams{ID: id, Name: in.Name, BodyVi: in.BodyVi, BodyEn: in.BodyEn, UsedFor: in.UsedFor})
 		}
 		return Log{Action: action, Entity: "message_templates", EntityID: id, Summary: "Lưu tin nhắn mẫu " + in.Name}, err
 	})
@@ -102,6 +103,8 @@ type Message struct {
 	Vi      string   `json:"vi"`
 	En      string   `json:"en"`
 	Missing []string `json:"missing"` // chỗ điền chưa có dữ liệu, còn nguyên trong nội dung
+	UsedFor string   `json:"used_for"`
+	Needed  bool     `json:"needed"` // đúng lúc cần gửi cho đặt phòng này
 }
 
 type Messages struct {
@@ -110,26 +113,86 @@ type Messages struct {
 	LinkToken string `json:"link_token"`
 }
 
-// BookingMessages điền sẵn mọi mẫu cho một booking. Không gửi đi đâu, người dùng tự sao chép.
+// messageNeeds là các tình huống đang đúng với đặt phòng này, việc gấp hơn đứng trước.
+func messageNeeds(b *BookingDetail, today day.Day, askDays int) (out []string) {
+	left := day.Between(today, b.CheckOut)
+	staying := b.Status == "CHECKED_IN"
+	add := func(on bool, name string) {
+		if on {
+			out = append(out, name)
+		}
+	}
+	add(b.Status == "CONFIRMED", "ARRIVAL")
+	add(b.Money != nil && b.Money.Debt > 0, "PAYMENT")
+	add(staying && left <= 1, "CHECKOUT")
+	add(staying && b.Type == "LONG_TERM" && left <= askDays, "RENEWAL")
+	add(b.Status == "CHECKED_OUT", "LEFT")
+	return
+}
+
+// billWords ghi phiếu nào còn nợ, hạn trả, và cách chuyển khoản.
+func billWords(b *BookingDetail, c *SettingsView, lang string) (bills, transfer string) {
+	if b.Money == nil {
+		return
+	}
+	var parts, numbers []string
+	for _, i := range b.Money.Invoices {
+		if (i.Status != "UNPAID" && i.Status != "PARTIAL") || i.Total <= i.Paid {
+			continue
+		}
+		late, vi := i.DueDate < day.Today(), lang == "vi"
+		when := "due on "
+		switch {
+		case vi && late:
+			when = "quá hạn từ "
+		case vi:
+			when = "hạn trả "
+		case late:
+			when = "overdue since "
+		}
+		parts, numbers = append(parts, i.Number+", "+when+messageDate(lang, i.DueDate)), append(numbers, i.Number)
+	}
+	bills = strings.Join(parts, "; ")
+	if c.BankBin != "" && len(numbers) > 0 {
+		form := "Bank transfer: %s, account %s, %s. Transfer note: %s."
+		if lang == "vi" {
+			form = "Chuyển khoản: %s, số tài khoản %s, %s. Nội dung: %s."
+		}
+		transfer = fmt.Sprintf(form, c.Banks[c.BankBin], c.BankAccountNo, c.BankAccountName, strings.Join(numbers, " "))
+	}
+	return
+}
+
+func messageDate(lang string, d day.Day) string {
+	if lang == "vi" {
+		return d.VN()
+	}
+	return longDate(d)
+}
+
+// BookingMessages điền sẵn mọi mẫu cho một booking, mẫu đang cần đứng trước. Không gửi đi đâu, người dùng tự sao chép.
 func (s *Service) BookingMessages(ctx context.Context, actor *Actor, id int64) (*Messages, error) {
 	b, e1 := s.GetBooking(ctx, actor, id)
-	c, e2 := s.q.GetSettings(ctx)
+	c, e2 := s.Settings(ctx)
 	info, e3 := s.q.GetGuestInfo(ctx)
 	rows, e4 := s.q.ListTemplates(ctx)
 	token, e5 := s.GuestLink(ctx, actor, id)
-	if err := errors.Join(e1, e2, e3, e4, e5); err != nil {
+	cfg, e6 := s.config(ctx)
+	if err := errors.Join(e1, e2, e3, e4, e5, e6); err != nil {
 		return nil, err
 	}
 	values := map[string]string{"ten_khach": b.GuestName, "ma": b.Code, "phong": b.RoomNumber, "gio_nhan": c.CheckInTime, "gio_tra": c.CheckOutTime,
-		"dia_chi": c.PropertyAddress, "ban_do": info.MapUrl}
-	if b.Money != nil && b.Money.Debt > 0 {
-		values["con_no"] = vnd(b.Money.Debt)
-	}
+		"dia_chi": c.PropertyAddress, "ban_do": info.MapUrl, "co_so": c.PropertyName, "dien_thoai": c.ContactPhone, "con_lai": strconv.Itoa(max(day.Between(day.Today(), b.CheckOut), 0))}
+	needs := messageNeeds(b, day.Today(), cfg.days("notice.long_days"))
 	out := &Messages{Items: []Message{}, LinkToken: token.Token}
 	for _, t := range rows {
-		m := Message{ID: t.ID, Name: t.Name, Missing: []string{}}
-		fill := func(body string, date func(day.Day) string) string {
-			values["ngay_nhan"], values["ngay_tra"] = date(b.CheckIn), date(b.CheckOut)
+		m := Message{ID: t.ID, Name: t.Name, Missing: []string{}, UsedFor: t.UsedFor, Needed: slices.Contains(needs, t.UsedFor)}
+		fill := func(body, lang string) string {
+			values["ngay_nhan"], values["ngay_tra"] = messageDate(lang, b.CheckIn), messageDate(lang, b.CheckOut)
+			values["hoa_don"], values["chuyen_khoan"] = billWords(b, c, lang)
+			if b.Money != nil && b.Money.Debt > 0 {
+				values["con_no"] = mailMoney(lang, b.Money.Debt)
+			}
 			return placeholder.ReplaceAllStringFunc(body, func(p string) string {
 				key := p[1 : len(p)-1]
 				if values[key] != "" {
@@ -141,10 +204,16 @@ func (s *Service) BookingMessages(ctx context.Context, actor *Actor, id int64) (
 				return p
 			})
 		}
-		m.Vi = fill(t.BodyVi, day.Day.VN)
-		m.En = fill(t.BodyEn, func(d day.Day) string { return d.Start().Format("2 January 2006") })
+		m.Vi, m.En = fill(t.BodyVi, "vi"), fill(t.BodyEn, "en")
 		out.Items = append(out.Items, m)
 	}
+	rank := func(m Message) int {
+		if i := slices.Index(needs, m.UsedFor); i >= 0 {
+			return i
+		}
+		return len(needs)
+	}
+	slices.SortStableFunc(out.Items, func(a, b Message) int { return rank(a) - rank(b) })
 	return out, nil
 }
 

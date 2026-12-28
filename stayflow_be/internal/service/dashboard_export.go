@@ -43,9 +43,14 @@ func (d *Dashboard) jobs() []job {
 		}
 	}
 	for _, p := range d.Permits {
-		if p.ResidencePermitExpiry != nil {
-			add(false, "%s (%s) hết hạn tạm trú %s", p.FullName, p.RoomNumber, p.ResidencePermitExpiry.VN())
+		add(p.Level == permitLate || p.Level == permitUrgent, "Nhắc %s (%s): hạn tạm trú %s", p.FullName, p.RoomNumber, p.Expiry.VN())
+	}
+	for _, r := range d.DataAsks {
+		what := "báo đã nhận"
+		if r.Acked {
+			what = "làm xong"
 		}
+		add(r.Late, "Yêu cầu dữ liệu của %s: %s trước %s", r.PersonName, what, r.StepDue.VN())
 	}
 	if n := d.States["DIRTY"]; n > 0 {
 		add(false, "%d phòng chờ dọn", n)

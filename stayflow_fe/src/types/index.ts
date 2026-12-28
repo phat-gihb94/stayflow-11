@@ -31,16 +31,37 @@ export interface BookingDetail extends Booking {
   changes: { id: number; type: string; old_value: string; new_value: string; notes: string; created_at: string }[];
   readings: { id: number; read_date: string; kind: string; electric: number; water: number }[];
   pending_charges: { id: number; type: string; description: string; quantity: number; unit_price: number }[];
-  files: FileInfo[];
+  files: FileInfo[]; renewals: Renewal[]; confirm_sent_at: string | null; confirm_sent_via: "" | "EMAIL" | "HAND";
   money?: { invoices: Invoice[]; payments: Payment[]; deposits: Deposit[]; deposit_held: number; debt: number };
 }
+export interface Renewal { id: number; number: number; sign_date: string; old_check_out: string; new_check_out: string; old_price: number; new_price: number; price_from: string; old_deposit: number; new_deposit: number; signed_file_id: string | null; cancelled_at: string | null }
+export interface RenewalOptions { version: number; check_out: string; min_check_out: string; new_check_out: string; price: number; deposit: number; price_months: string[] }
+export interface Two { vi: string; en: string }
+export interface PaperView {
+  title: Two; number: string; place: Two; parties: { title: Two; rows: { label: Two; value: string }[] }[]; clauses: { title: Two; items: Two[] }[]; signatures: { title: Two; name: string }[];
+  booking_id: number; code: string; sign: string; cancelled: boolean; missing: { text: string; href: string }[];
+}
+export interface SlipLine { label: Two; detail: string; amount: number; strong: boolean }
+export interface Slip {
+  code: string; foreign: boolean; title: Two; greeting: Two; closing: Two; facts: { label: Two; value: Two }[]; lines: SlipLine[]; sums: SlipLine[]; notes: Two[]; blocks: { title: Two; items: Two[] }[];
+  text: string; cover_id: string; missing: string[]; sent_at: string | null; sent_via: string; sent_by: string;
+}
+export interface DepositSlip { code: string; guest: string; room: string; required: number; held: number; amount: number; left: number; note: string; bank: string; account: string; holder: string; qr: string }
+export interface ContractSettings { owner_name: string; owner_id_number: string; owner_id_issued_on: string | null; owner_id_issued_by: string; owner_address: string; terms_vi: string; terms_en: string; version: number }
+export type ConfirmTexts = Record<`${"title" | "greeting" | "closing" | "cancel"}_${"vi" | "en"}`, string>;
+export interface ConfirmSettings extends ConfirmTexts { version: number; defaults: ConfirmTexts; placeholders: string[] }
 export interface FileInfo { id: string; kind: string; mime: string; size: number; created_at: string }
 export interface Quote { nights?: { date: string; price: number; label?: string }[]; total: number; tax_mode: TaxMode; monthly_price?: number; first_month?: number; first_nights?: number; first_percent?: number }
 export interface Guest {
   id: number; full_name: string; gender: string; nationality: string; id_type: string; version: number; stay_count: number;
-  private?: { date_of_birth: string | null; id_number: string; residence_permit_type: string; residence_permit_expiry: string | null; visa_number: string; visa_issued_on: string | null; visa_issued_by: string; entry_date: string | null; entry_gate: string; phone: string; email: string; license_plate: string; notes: string };
+  private?: { date_of_birth: string | null; id_number: string; residence_permit_type: string; residence_permit_expiry: string | null; visa_number: string; visa_issued_on: string | null; visa_issued_by: string; entry_date: string | null; entry_gate: string; id_issued_on: string | null; id_issued_by: string; id_expiry: string | null; permanent_address: string; phone: string; email: string; license_plate: string; notes: string };
 }
 export interface GuestDetail extends Guest { stays: { id: number; code: string; room_number: string; check_in: string; check_out: string; status: string; type: string }[]; files: FileInfo[] }
+export interface Permit { id: number; guest_id: number; booking_id: number; full_name: string; nationality: string; room_number: string; in_house: boolean; check_in: string; check_out: string; permit_type: string; expiry: string | null; days: number; level: "" | "OK" | "SOON" | "HIGH" | "URGENT" | "LATE"; conflict: string; remind: boolean; reminded_on: string | null; reminded_by: string; message: string }
+export interface Visitor { id: number; booking_id: number; code: string; room_number: string; host_name: string; full_name: string; id_type: string; id_number: string; phone: string; notes: string; arrived_at: string; left_at: string | null; recorded_by: string }
+export type KnownVisitor = Pick<Visitor, "full_name" | "id_type" | "id_number" | "phone">;
+export interface StayRow { kind: "GUEST" | "VISITOR"; booking_id: number; guest_id: number; room_number: string; full_name: string; nationality: string; id_type: string; id_number: string; from_at: string; to_at: string | null; nights: number; check_out: string; code: string; type: string; source: string; host_name: string }
+export interface DataRequest { id: number; guest_id: number | null; person_name: string; contact: string; kind: "VIEW" | "CORRECT" | "WITHDRAW" | "DELETE"; received_date: string; note: string; acked: boolean; extended: boolean; final_due: string; step_due: string; late: boolean; done_at: string | null; done_by: string; result: string; version: number }
 export interface Declaration {
   id: number; guest_id: number; booking_id: number; arrived_at: string; declared_at: string | null; declaration_ref: string; declared_by_name: string | null;
   code: string; check_in: string; check_out: string; stay_purpose: string; room_number: string; guest: Guest; missing: string[];
@@ -70,6 +91,8 @@ export interface Maintenance { id: number; room_id: number; room_number: string;
 export interface Product { id: number; name: string; unit: string; sale_price: number; min_stock: number; is_active: boolean; version: number; stock: number; last_in_at?: string | null; last_in_quantity?: number | null }
 export interface StockSummary { id: number; name: string; unit: string; opening: number; stock_in: number; sold: number; used: number; adjusted: number; closing: number; cost: number }
 export interface Expenses extends List<Expense> { totals: { category: string; amount: number }[] }
+/** Khách chưa khai báo, để chọn vào file tải lên cổng. reason: số thứ tự trong reasons, 0 là chưa có gợi ý. */
+export interface PortalList { items: { id: number; guest_id: number; full_name: string; room_number: string; from: string; to: string; reason: number; problems: string[] }[]; reasons: string[] }
 export interface Declarations extends List<Declaration> { all: number; foreigners: number }
 export interface PriceEvent { id: number; name: string; from_date: string; to_date: string; mode: "PERCENT" | "AMOUNT"; value: number; room_ids: number[] }
 export interface EventPreview { nights: number; rooms: { room_id: number; room_number: string; old_min: number; old_max: number; new_min: number; new_max: number; replaced: number; booked: number }[] }
@@ -92,7 +115,7 @@ export interface Analytics {
 export interface Dashboard {
   today: string; rooms: Room[]; states: Record<string, number>; overdue_stays: number; undeclared: number; new_requests?: number;
   upcoming: { id: number; code: string; type: string; status: string; check_in: string; check_out: string; room_number: string; guest_name: string }[];
-  expiring_permits?: { id: number; full_name: string; residence_permit_expiry: string; room_number: string; booking_id: number }[];
+  permits?: Permit[]; data_requests?: DataRequest[];
   maintenance?: Maintenance[]; low_stock?: Product[]; receivables?: { amount: number; invoices: number; overdue: number }; deposit_held?: number; report?: Report; forecast?: { date: string; short_term: number; long_term: number }[];
 }
 export interface Settings {
@@ -109,15 +132,15 @@ export interface Backups extends List<{ name: string; size: number; created_at: 
 export interface PublicLink { name: string; icon: string; url: string }
 export interface PublicInfo {
   name: string; address: string; phone: string; zalo: string; email: string; check_in_time: string; check_out_time: string; map_url: string;
-  cover: PublicPhoto | null; site: SiteContent; channels: PublicLink[]; socials: PublicLink[]; languages: { code: string; country: string }[]; i18n: Record<string, Texts | undefined>; contacts: { code: string; name: PublicName; input: ContactInput }[]; faqs: { question: PublicName; answer: PublicName }[]; has_posts: boolean; tax_mode: TaxMode; request_keep_days: number; photos: { slot: string; photo_id?: string; small_id?: string; more?: { id: string; small_id: string }[] }[];
+  cover: PublicPhoto | null; site: SiteContent; channels: PublicLink[]; socials: PublicLink[]; languages: { code: string; country: string }[]; i18n: Record<string, Texts | undefined>; contacts: { code: string; name: PublicName; input: ContactInput }[]; faqs: { question: PublicName; answer: PublicName }[]; has_posts: boolean; tax_mode: TaxMode; request_keep_days: number; logo_id: string; photos: { slot: string; photo_id?: string; small_id?: string; more?: { id: string; small_id: string }[] }[];
 }
 export interface UtilityBill { id: number; month: string; type: "ELECTRIC" | "WATER"; usage: number; amount: number; average: number; expense_id: number | null }
 export interface UtilityBills extends List<UtilityBill> { latest: UtilityBill[]; electric_price: number | null; water_price: number | null; warnings: string[] }
 export interface LostItem { id: number; room_id: number; room_number: string; description: string; found_date: string; returned_at: string | null; return_note: string; guest_name: string | null; booking_code: string | null }
 export interface CleaningLog { id: number; cleaned_at: string; room_number: string; user_name: string | null }
 export interface GuestInfo { wifi_name: string; wifi_password: string; map_url: string; emergency: string; guide_vi: string; guide_en: string }
-export interface MessageTemplate { id: number; name: string; body_vi: string; body_en: string }
-export interface Messages { items: { id: number; name: string; vi: string; en: string; missing: string[] }[]; link_token: string }
+export interface MessageTemplate { id: number; name: string; body_vi: string; body_en: string; used_for: string }
+export interface Messages { items: { id: number; name: string; vi: string; en: string; missing: string[]; used_for: string; needed: boolean }[]; link_token: string }
 export interface ExtraService { id: number; name_vi: string; name_en: string; unit: string; price: number; provider: string; is_active: boolean; is_public: boolean; billing: "USE" | "MONTHLY"; count_by: "ROOM" | "PERSON" | "ITEM"; auto_add: boolean; room_ids: number[]; icon: string }
 export interface BookingRequest {
   id: number; full_name: string; contact: string; contact_via: string; contact_name: string; contact_input: ContactInput; lang: string; type: "SHORT_TERM" | "LONG_TERM"; check_in: string; check_out: string; guests: number; note: string; status: string;

@@ -52,7 +52,7 @@ func TestS3DisasterRecovery(t *testing.T) {
 	guest := scalar[int64](e, "INSERT INTO guests (full_name) VALUES ('Anna') RETURNING id")
 	png := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte("x"), 100)...)
 	actor := &service.Actor{ID: scalar[int64](e, "SELECT id FROM users WHERE username = 'quanly'")}
-	if err := s.Upload(ctx, actor, &guest, nil, "ID_FRONT", bytes.NewReader(png)); err != nil {
+	if err := s.Upload(ctx, actor, service.FileOwner{GuestID: &guest}, "ID_FRONT", bytes.NewReader(png)); err != nil {
 		t.Fatal(err)
 	}
 	id := scalar[string](e, "SELECT id::text FROM files")

@@ -8,10 +8,10 @@ UPDATE guest_info SET wifi_name = $1, wifi_password = $2, map_url = $3, emergenc
 SELECT * FROM message_templates ORDER BY position, id;
 
 -- name: CreateTemplate :one
-INSERT INTO message_templates (name, body_vi, body_en, position) VALUES ($1, $2, $3, (SELECT COALESCE(max(position), 0) + 1 FROM message_templates)) RETURNING id;
+INSERT INTO message_templates (name, body_vi, body_en, used_for, position) VALUES ($1, $2, $3, $4, (SELECT COALESCE(max(position), 0) + 1 FROM message_templates)) RETURNING id;
 
 -- name: UpdateTemplate :one
-UPDATE message_templates SET name = $2, body_vi = $3, body_en = $4 WHERE id = $1 RETURNING id;
+UPDATE message_templates SET name = $2, body_vi = $3, body_en = $4, used_for = $5 WHERE id = $1 RETURNING id;
 
 -- name: DeleteTemplate :one
 DELETE FROM message_templates WHERE id = $1 RETURNING name;

@@ -58,7 +58,7 @@ export function useBookingForms(b: BookingDetail) {
     },
     dates: () => open({
       title: "Đổi ngày trả phòng", description: `Đang hẹn trả ${date(b.check_out)}. Chọn ngày sau để gia hạn, ngày trước để trả sớm.`, done: "Đã đổi ngày trả.",
-      initial: { check_out: addDays(b.check_out, 1) }, fields: [{ name: "check_out", label: "Ngày trả mới", type: "date", required: true, min: addDays(b.check_in, 1) }, { name: "notes", label: "Ghi chú" }], submit: (v) => api.post(`${url}/dates`, v),
+      initial: { check_out: addDays(b.check_out, 1) }, fields: [{ name: "check_out", label: "Ngày trả mới", type: "date", required: true, min: addDays(b.check_in, 1) }, { name: "notes", label: "Ghi chú" }], submit: (v, confirm) => api.post(`${url}/dates`, { ...v, confirm }),
     }),
     move: async () => {
       const rooms = await api.get<Room[]>("/rooms");
@@ -86,6 +86,14 @@ export function useBookingForms(b: BookingDetail) {
       fields: [{ name: "type", label: "Loại", type: "select", options: options(depositType, "APPLIED") }, { name: "amount", label: "Số tiền", type: "money", required: true, half: true }, { name: "method", label: "Cách trả", type: "select", options: options(method, "DEPOSIT", "OTA"), half: true }, { name: "date", label: "Ngày", type: "date", required: true, max: today() }, { name: "notes", label: "Ghi chú" }],
       submit: (v) => api.post(`${url}/deposits`, v),
     }),
+    depositSlip: () => {
+      const left = Math.max(b.deposit_required - held, 0);
+      open({
+        title: "Phiếu chuyển tiền cọc", description: `Còn thiếu ${money(left)}. Phiếu có mã QR đúng số tiền để khách quét. Tiền về rồi bạn mới bấm Ghi tiền cọc.`, action: "Mở phiếu", initial: { amount: left },
+        fields: [{ name: "amount", label: "Khách chuyển lần này", type: "money", required: true, hint: `Tối đa ${money(left)}.` }],
+        submit: async (v) => { await api.get("/papers/deposit", { id: b.id, amount: v.amount }); window.open(`/print/deposit-slip/${b.id}?amount=${v.amount}`, "_blank"); },
+      });
+    },
     guest: () => open({
       title: "Thêm khách ở cùng", done: "Đã thêm khách.", initial: { ...newGuest, mode: "new" },
       fields: [{ name: "mode", label: "Khách", type: "select", options: [{ value: "new", label: "Khách mới" }, { value: "old", label: "Khách đã có hồ sơ" }] },

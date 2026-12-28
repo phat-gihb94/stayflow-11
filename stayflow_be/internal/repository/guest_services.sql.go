@@ -132,17 +132,23 @@ func (q *Queries) CreateService(ctx context.Context, arg CreateServiceParams) (i
 }
 
 const createTemplate = `-- name: CreateTemplate :one
-INSERT INTO message_templates (name, body_vi, body_en, position) VALUES ($1, $2, $3, (SELECT COALESCE(max(position), 0) + 1 FROM message_templates)) RETURNING id
+INSERT INTO message_templates (name, body_vi, body_en, used_for, position) VALUES ($1, $2, $3, $4, (SELECT COALESCE(max(position), 0) + 1 FROM message_templates)) RETURNING id
 `
 
 type CreateTemplateParams struct {
-	Name   string `json:"name"`
-	BodyVi string `json:"body_vi"`
-	BodyEn string `json:"body_en"`
+	Name    string `json:"name"`
+	BodyVi  string `json:"body_vi"`
+	BodyEn  string `json:"body_en"`
+	UsedFor string `json:"used_for"`
 }
 
 func (q *Queries) CreateTemplate(ctx context.Context, arg CreateTemplateParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createTemplate, arg.Name, arg.BodyVi, arg.BodyEn)
+	row := q.db.QueryRow(ctx, createTemplate,
+		arg.Name,
+		arg.BodyVi,
+		arg.BodyEn,
+		arg.UsedFor,
+	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -331,7 +337,7 @@ func (q *Queries) ListServices(ctx context.Context) ([]Service, error) {
 }
 
 const listTemplates = `-- name: ListTemplates :many
-SELECT id, name, body_vi, body_en, position FROM message_templates ORDER BY position, id
+SELECT id, name, body_vi, body_en, position, used_for FROM message_templates ORDER BY position, id
 `
 
 func (q *Queries) ListTemplates(ctx context.Context) ([]MessageTemplate, error) {
@@ -349,6 +355,7 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]MessageTemplate, error) 
 			&i.BodyVi,
 			&i.BodyEn,
 			&i.Position,
+			&i.UsedFor,
 		); err != nil {
 			return nil, err
 		}
@@ -543,14 +550,15 @@ func (q *Queries) UpdateService(ctx context.Context, arg UpdateServiceParams) (i
 }
 
 const updateTemplate = `-- name: UpdateTemplate :one
-UPDATE message_templates SET name = $2, body_vi = $3, body_en = $4 WHERE id = $1 RETURNING id
+UPDATE message_templates SET name = $2, body_vi = $3, body_en = $4, used_for = $5 WHERE id = $1 RETURNING id
 `
 
 type UpdateTemplateParams struct {
-	ID     int64  `json:"id"`
-	Name   string `json:"name"`
-	BodyVi string `json:"body_vi"`
-	BodyEn string `json:"body_en"`
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	BodyVi  string `json:"body_vi"`
+	BodyEn  string `json:"body_en"`
+	UsedFor string `json:"used_for"`
 }
 
 func (q *Queries) UpdateTemplate(ctx context.Context, arg UpdateTemplateParams) (int64, error) {
@@ -559,6 +567,7 @@ func (q *Queries) UpdateTemplate(ctx context.Context, arg UpdateTemplateParams) 
 		arg.Name,
 		arg.BodyVi,
 		arg.BodyEn,
+		arg.UsedFor,
 	)
 	var id int64
 	err := row.Scan(&id)

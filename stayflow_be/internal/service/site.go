@@ -90,6 +90,7 @@ type Public struct {
 	I18n            map[string]Texts  `json:"i18n"`
 	TaxMode         string            `json:"tax_mode"`
 	Photos          []PublicSitePhoto `json:"photos"`
+	LogoID          string            `json:"logo_id"` // trống thì phiếu in dùng logo của app
 	RequestKeepDays int               `json:"request_keep_days"`
 }
 
@@ -113,6 +114,11 @@ func (s *Service) loadPublic(ctx context.Context) (*Public, error) {
 	}
 	p := &Public{Name: c.PropertyName, Address: c.PropertyAddress, Phone: c.ContactPhone, Zalo: c.ContactZalo, Email: c.ContactEmail, CheckInTime: c.CheckInTime, CheckOutTime: c.CheckOutTime,
 		MapURL: info.MapUrl, Site: site, Channels: []PublicLink{}, Socials: []PublicLink{}, Contacts: []PublicContact{}, Faqs: publicFaqs(faqs, tr), HasPosts: posts > 0, Languages: languages(lookups), TaxMode: cfg["tax.mode"], Photos: publicSitePhotos(photos, slides), RequestKeepDays: cfg.days("request.keep_days"), I18n: map[string]Texts{}}
+	for _, x := range photos {
+		if x.Slot == logoSlot && x.PhotoID != nil {
+			p.LogoID = *x.PhotoID
+		}
+	}
 	for k, v := range tr {
 		if k[0] == "site_content" {
 			p.I18n[k[2]] = v

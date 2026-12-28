@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light">
+<title>{{.Subject}}</title>
+</head>
+<body style="margin:0;padding:0;background:#e9efec;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e9efec;"><tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16251f;">
+  <tr><td style="font-size:0;line-height:0;"><img src="cid:banner" width="600" alt="" style="display:block;width:100%;height:auto;border:0;"></td></tr>
+  {{if .Logo}}<tr><td style="padding:24px 28px 0;"><img src="cid:logo" height="48" alt="" style="display:block;height:48px;width:auto;border:0;"></td></tr>{{end}}
+  {{range $i, $p := .Parts}}
+  {{if $i}}<tr><td style="padding:32px 28px 0;"><div style="border-top:1px solid #dfe7e3;font-size:0;line-height:0;">&nbsp;</div></td></tr>{{end}}
+  <tr><td style="padding:28px 28px 0;">
+    <h1 style="margin:0 0 12px;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-0.3px;">{{.Title}}</h1>
+    {{range .Greeting}}{{if .}}<p style="margin:0 0 8px;font-size:15px;line-height:23px;">{{.}}</p>{{end}}{{end}}
+  </td></tr>
+  <tr><td style="padding:16px 28px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{{range .Rows}}<tr><td style="padding:6px 16px 6px 0;font-size:15px;line-height:23px;color:#50625b;vertical-align:top;">{{.Label}}</td><td align="right" style="padding:6px 0;font-size:15px;line-height:23px;font-weight:600;vertical-align:top;">{{.Value}}</td></tr>{{end}}</table></td></tr>
+  <tr><td style="padding:16px 28px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #dfe7e3;">
+    {{range .Items}}<tr><td style="padding:8px 16px 0 0;font-size:15px;line-height:23px;vertical-align:top;">{{.Label}}{{if .Sub}}<br><span style="color:#50625b;">{{.Sub}}</span>{{end}}</td><td align="right" style="padding:8px 0 0;font-size:15px;line-height:23px;white-space:nowrap;vertical-align:top;">{{.Value}}</td></tr>{{end}}
+    {{range .Sums}}<tr><td style="padding:8px 16px 0 0;font-size:15px;line-height:23px;{{if .Strong}}font-weight:700;{{end}}">{{.Label}}</td><td align="right" style="padding:8px 0 0;font-size:15px;line-height:23px;white-space:nowrap;{{if .Strong}}font-weight:700;{{end}}">{{.Value}}</td></tr>{{end}}
+  </table></td></tr>
+  {{range .Notes}}<tr><td style="padding:16px 28px 0;"><p style="margin:0;font-size:15px;line-height:23px;color:#50625b;">{{.}}</p></td></tr>{{end}}
+  {{range .Blocks}}<tr><td style="padding:20px 28px 0;"><p style="margin:0 0 4px;font-size:15px;line-height:23px;font-weight:700;">{{.Title}}</p><ul style="margin:0;padding:0 0 0 20px;font-size:15px;line-height:23px;">{{range .Items}}<li>{{.}}</li>{{end}}</ul></td></tr>{{end}}
+  <tr><td style="padding:20px 28px 0;">{{range .Closing}}{{if .}}<p style="margin:0 0 8px;font-size:15px;line-height:23px;">{{.}}</p>{{end}}{{end}}</td></tr>
+  {{end}}
+  <tr><td style="padding:0 0 32px;font-size:0;line-height:0;">&nbsp;</td></tr>
+</table>
+<p style="max-width:600px;margin:18px auto 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:23px;color:#5d6f68;">{{.Footer}}</p>
+</td></tr></table>
+</body>
+</html>

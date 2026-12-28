@@ -94,6 +94,67 @@ Mỗi vị trí để được tối đa 5 ảnh, khách xem lần lượt: ản
 
 Vào **Khai báo lưu trú**, bấm **Phiếu NA17, CT14** để lập một phiếu cho nhiều khách theo khoảng ngày, hoặc bấm **Mở phiếu** ở từng khách. NA17 dành cho khách nước ngoài, CT14 dành cho khách Việt Nam. Phiếu mở ở tab mới, ở đó in hoặc bấm **Tải Word**. Tên công an nhận phiếu và người khai điền một lần ở **Cấu hình → Thông số hệ thống → Phiếu khai báo lưu trú**; chỗ nào để trống thì phiếu còn dòng chấm để ghi tay. Mã hồ sơ do cổng của Bộ Công an cấp: có mã rồi thì bấm **Ghi mã**.
 
+## File tải lên cổng Bộ Công an
+
+Vào **Khai báo lưu trú**, bấm **File cho cổng** để khai nhiều khách một lần:
+
+1. Chọn **Khách nước ngoài** hoặc **Khách Việt Nam**. Cổng nhận hai nhóm bằng hai file khác nhau.
+2. Bỏ chọn người chưa muốn khai. Người còn thiếu thông tin thì bấm **Mở hồ sơ** để bổ sung. Khách Việt cần chọn thêm lý do cư trú.
+3. Bấm **Tải file**, đưa file lên cổng và xem lại từng dòng trước khi gửi.
+4. Cổng nhận xong mới bấm **Đánh dấu đã khai báo**. Lần đầu nên thử với một khách.
+
+File có số giấy tờ của khách, gửi xong thì xóa khỏi máy.
+
+## Hạn tạm trú của khách nước ngoài
+
+Trong hồ sơ khách, chọn **Loại thị thực hoặc thẻ tạm trú** và ghi **Được tạm trú tới ngày** theo dấu nhập cảnh. Khách miễn thị thực thì ghi ngày nhập cảnh, app gợi ý ngày hết hạn cho một số quốc tịch; hãy đối chiếu với dấu trong hộ chiếu.
+
+Tới lúc phải nhắc, tên khách hiện trong **Cần làm**. Vào **Hạn tạm trú**, bấm **Nhắc khách**, bấm **Chép** rồi dán vào Zalo hoặc email, sau đó bấm **Đã nhắc khách**. Ba mốc nhắc sửa ở **Cấu hình**, **Thông số hệ thống**, nhóm Nhắc việc.
+
+## Người đến thăm và lịch sử khách
+
+**Người đến thăm**: bấm **Ghi người đến thăm** khi họ vào, bấm **Đã về** khi họ ra. Người từng đến thì chọn lại, khỏi nhập. Ghi được cả trong trang đặt phòng, ở **Thao tác khác**. Ai ở lại qua đêm thì phải thêm vào khách của phòng và khai báo lưu trú.
+
+**Lịch sử khách**: chọn **Đang ở** để xem phòng nào đang có ai; chọn phòng hoặc tháng để xem lại những ai đã ở và đã đến thăm. **Xuất Excel** ra file hai trang.
+
+## Khách hỏi về dữ liệu cá nhân
+
+Khách muốn xem, sửa, ngừng dùng hoặc xóa dữ liệu của họ thì ghi vào **Yêu cầu dữ liệu**. App nhắc hạn báo đã nhận và hạn làm xong. Bấm **In thông báo** để có tờ hai thứ tiếng đặt ở quầy.
+
+## Điền hồ sơ từ ảnh giấy tờ
+
+Chọn ảnh ngay trong form khách hoặc form người đến thăm, app tự đọc và điền:
+
+- **Căn cước**: chụp mặt có mã QR.
+- **Hộ chiếu**: chụp trang có ảnh, thấy đủ **hai dòng mã ở cuối trang**, chụp thẳng, đủ sáng, không lóa. App điền họ tên, số hộ chiếu, ngày sinh, giới tính, quốc tịch, ngày hết hạn. Lần đầu trong ngày có thể chờ vài giây.
+
+Luôn đối chiếu lại với giấy tờ, nhất là các ô app nhắc. Hộ chiếu Việt Nam ghi tên không dấu nên phải tự thêm dấu. Hạn tạm trú và thị thực không có trong hai dòng mã, phải nhập tay. Đã có số giấy tờ thì app không đọc lại, muốn đọc lại thì xóa số rồi chọn lại ảnh. Ảnh chỉ được đọc trên máy đang dùng, không gửi đi đâu.
+
+## Hợp đồng và phiếu cho khách
+
+Điền một lần ở **Cấu hình**, tab **Hợp đồng và phiếu**: họ tên, số CCCD của chủ nhà, chính sách hủy, logo và ảnh bìa. Sau đó mở đặt phòng, bấm **In** và chọn giấy cần dùng.
+
+- **Phiếu xác nhận đặt phòng**: bấm **Tải ảnh** hoặc **Chép chữ** để gửi qua Zalo, WhatsApp, gửi xong bấm **Đã gửi**. Hoặc bấm **Gửi email**.
+- **Hợp đồng thuê phòng**: chỉ có với khách theo tháng. Khung vàng phía trên báo còn thiếu gì. Bấm **Tải Word** nếu muốn sửa câu chữ. Nhờ luật sư xem mẫu trước khi ký lần đầu.
+- **Phiếu chuyển tiền cọc có mã QR**: nằm trong **Thao tác khác** khi khách còn thiếu cọc. In phiếu chưa phải là đã nhận tiền; tiền về thì bấm **Ghi tiền cọc**.
+- **Phiếu đăng ký lưu trú**: in lúc khách nhận phòng. Trang sau là thông báo về dữ liệu cá nhân.
+
+## Khách theo tháng muốn ở tiếp
+
+1. Mở đặt phòng, chọn **Thao tác khác → Gia hạn hợp đồng**.
+2. Điền ngày trả mới, giá, tháng bắt đầu giá mới và tiền cọc, bấm **Lập phụ lục**.
+3. In phụ lục cho hai bên ký, rồi bấm **Tải bản đã ký lên**.
+
+Tháng đã lập phiếu thì giữ giá cũ. Nếu tháng cũ mới tính theo số đêm lẻ mà khách ở thêm, phiếu sau tự cộng phần còn thiếu. Lập nhầm thì bấm **Hủy phụ lục**; đã lập phiếu theo giá mới thì phải hủy phiếu đó trước.
+
+## Nhắn khách
+
+Trong đặt phòng bấm **Nhắn khách**, chọn mẫu và ngôn ngữ, bấm **Chép tin nhắn** rồi dán vào Zalo hoặc WhatsApp. App không tự gửi. Sửa mẫu, Wi-Fi và chỉ đường ở **Gửi khách**.
+
+## Giấy tờ của khách thuê dài hạn
+
+Hồ sơ khách có nhóm **Để lập hợp đồng**: ngày cấp, nơi cấp, ngày hết hạn giấy tờ và địa chỉ thường trú. Quét mã QR trên căn cước thì app điền ngày cấp và địa chỉ, còn nơi cấp chỉ là gợi ý theo ngày cấp nên hãy đối chiếu mặt sau thẻ. Hợp đồng in ra tự lấy các mục này.
+
 ## Câu hỏi hay gặp và Blog
 
 Hai mục này nằm trong nhóm **Trang web**. **Câu hỏi hay gặp**: thêm, sửa, ẩn, đổi thứ tự. **Blog**: bấm **Viết bài**, bài mới là bản nháp cho tới khi bấm **Đăng bài**. Dán bài từ Word, Google Docs hay trang web thì tiêu đề, danh sách và link được giữ, còn ảnh phải chọn lại ở các ô trống. Ảnh chèn bằng nút **Chèn ảnh**, dán, hoặc kéo thả. Mục Blog chỉ hiện trên trang giới thiệu khi có ít nhất một bài đã đăng. Khách chọn kênh liên lạc nào khi hỏi phòng thì sửa ở **Danh mục → Kênh liên lạc**.
@@ -101,7 +162,3 @@ Hai mục này nằm trong nhóm **Trang web**. **Câu hỏi hay gặp**: thêm,
 ## Ngôn ngữ trang giới thiệu
 
 Khách chọn được 6 thứ tiếng: Việt, Anh, Hàn, Trung, Tây Ban Nha, Nga. Tiếng Việt và tiếng Anh sửa ở từng màn hình; bốn thứ tiếng còn lại sửa ở **Bản dịch**. Tắt một thứ tiếng ở **Danh mục**, mục Ngôn ngữ trang giới thiệu.
-
-## Đang phát triển
-
-Tin nhắn mẫu và trang thông tin riêng cho khách (**Gửi khách**, nút **Nhắn khách**) đang tạm khóa.

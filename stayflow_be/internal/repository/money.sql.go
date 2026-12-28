@@ -460,46 +460,6 @@ func (q *Queries) ExpensesByMonth(ctx context.Context, arg ExpensesByMonthParams
 	return items, nil
 }
 
-const expiringPermits = `-- name: ExpiringPermits :many
-SELECT g.id, g.full_name, g.residence_permit_expiry, r.room_number, b.id AS booking_id
-FROM guests g JOIN booking_guests bg ON bg.guest_id = g.id AND bg.left_at IS NULL JOIN bookings b ON b.id = bg.booking_id AND b.status = 'CHECKED_IN'
-JOIN rooms r ON r.id = b.room_id WHERE g.residence_permit_expiry <= $1::date ORDER BY g.residence_permit_expiry
-`
-
-type ExpiringPermitsRow struct {
-	ID                    int64    `json:"id"`
-	FullName              string   `json:"full_name"`
-	ResidencePermitExpiry *day.Day `json:"residence_permit_expiry"`
-	RoomNumber            string   `json:"room_number"`
-	BookingID             int64    `json:"booking_id"`
-}
-
-func (q *Queries) ExpiringPermits(ctx context.Context, horizon day.Day) ([]ExpiringPermitsRow, error) {
-	rows, err := q.db.Query(ctx, expiringPermits, horizon)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ExpiringPermitsRow{}
-	for rows.Next() {
-		var i ExpiringPermitsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.FullName,
-			&i.ResidencePermitExpiry,
-			&i.RoomNumber,
-			&i.BookingID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const exportInvoiceItems = `-- name: ExportInvoiceItems :many
 SELECT it.id, it.invoice_id, it.type, it.description, it.quantity, it.unit_price, it.amount, it.old_reading, it.new_reading, it.tax_rate FROM invoice_items it WHERE it.invoice_id = ANY($1::bigint[]) ORDER BY it.invoice_id DESC, it.id LIMIT $2
 `
@@ -1372,7 +1332,7 @@ func (q *Queries) LockProduct(ctx context.Context, id int64) (Product, error) {
 }
 
 const longTermInMonth = `-- name: LongTermInMonth :many
-SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, r.room_number, g.full_name AS guest_name FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
+SELECT b.id, b.code, b.room_id, b.primary_guest_id, b.type, b.source, b.check_in, b.check_out, b.actual_check_in_at, b.actual_check_out_at, b.monthly_price, b.deposit_required, b.status, b.group_code, b.stay_purpose, b.notes, b.version, b.created_at, b.updated_at, b.thanked_at, b.thanks_tries, b.thanks_tried_at, b.confirm_sent_at, b.confirm_sent_via, b.confirm_sent_by, r.room_number, g.full_name AS guest_name FROM bookings b JOIN rooms r ON r.id = b.room_id JOIN guests g ON g.id = b.primary_guest_id
 WHERE b.type = 'LONG_TERM' AND b.status = 'CHECKED_IN' AND b.check_in < $1 AND b.check_out > $2 ORDER BY r.floor, r.position
 `
 
@@ -1404,6 +1364,9 @@ type LongTermInMonthRow struct {
 	ThankedAt        *time.Time `json:"thanked_at"`
 	ThanksTries      int32      `json:"thanks_tries"`
 	ThanksTriedAt    *time.Time `json:"thanks_tried_at"`
+	ConfirmSentAt    *time.Time `json:"confirm_sent_at"`
+	ConfirmSentVia   string     `json:"confirm_sent_via"`
+	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
 	RoomNumber       string     `json:"room_number"`
 	GuestName        string     `json:"guest_name"`
 }
@@ -1440,6 +1403,9 @@ func (q *Queries) LongTermInMonth(ctx context.Context, arg LongTermInMonthParams
 			&i.ThankedAt,
 			&i.ThanksTries,
 			&i.ThanksTriedAt,
+			&i.ConfirmSentAt,
+			&i.ConfirmSentVia,
+			&i.ConfirmSentBy,
 			&i.RoomNumber,
 			&i.GuestName,
 		); err != nil {

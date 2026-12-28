@@ -165,6 +165,21 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.post("/bookings/:id/deposits", constants.PaymentsCreate, ct.PostID(s.AddDeposit))
 	r.post("/bookings/:id/files", constants.GuestsSensitive, h.UploadContract)
 
+	// Hợp đồng, phụ lục và phiếu cho khách. Bản có số giấy tờ thì cần thêm quyền xem số giấy tờ.
+	r.get("/papers/contract", constants.BookingsUpdate, ct.Sensitive(ct.ReadQuery(s.Contract)))
+	r.get("/papers/contract/word", constants.BookingsUpdate, ct.Sensitive(ct.Word("hop-dong", s.ExportContract)))
+	r.get("/papers/addendum", constants.BookingsUpdate, ct.Sensitive(ct.ReadQuery(s.Addendum)))
+	r.get("/papers/addendum/word", constants.BookingsUpdate, ct.Sensitive(ct.Word("phu-luc", s.ExportAddendum)))
+	r.get("/papers/deposit", constants.PaymentsCreate, ct.ReadQuery(s.DepositSlip))
+	r.get("/bookings/:id/renewals", constants.BookingsUpdate, ct.ReadID(s.RenewalOptions))
+	r.post("/bookings/:id/renewals", constants.BookingsUpdate, ct.PostIDData(s.CreateRenewal))
+	r.post("/renewals/:id/cancel", constants.BookingsUpdate, ct.Do(s.CancelRenewal))
+	r.post("/renewals/:id/files", constants.BookingsUpdate, ct.Sensitive(h.UploadRenewal))
+	r.get("/bookings/:id/confirmation", constants.BookingsUpdate, ct.ReadID(s.ConfirmSlip))
+	r.post("/bookings/:id/confirmation/sent", constants.BookingsUpdate, ct.Do(s.MarkConfirmSent))
+	r.get("/bookings/:id/confirmation/email", constants.BookingsUpdate, ct.ReadID(s.ConfirmEmail))
+	r.post("/bookings/:id/confirmation/email", constants.BookingsUpdate, ct.PostID(s.SendConfirm))
+
 	r.get("/bookings/:id/messages", constants.BookingsUpdate, ct.ReadID(s.BookingMessages))
 	r.get("/bookings/:id/settlement-email", constants.PaymentsCreate, ct.ReadID(s.SettlementEmail))
 	r.post("/bookings/:id/settlement-email", constants.PaymentsCreate, ct.PostID(s.SendSettlement))
@@ -189,6 +204,21 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.post("/guests/:id/files", constants.GuestsSensitive, h.UploadGuestFile)
 	r.get("/files/:id", constants.GuestsSensitive, h.File)
 	r.del("/files/:id", constants.GuestsSensitive, h.DeleteFile)
+	r.get("/permits", constants.GuestsSensitive, ct.ReadQuery(s.ListPermits))
+	r.post("/permits/:id/reminded", constants.GuestsUpdate, ct.Do(s.MarkPermitReminded))
+	r.get("/visitors", constants.GuestsSensitive, ct.ReadQuery(s.ListVisitors))
+	r.get("/visitors/known", constants.GuestsSensitive, ct.Read(s.KnownVisitors))
+	r.get("/visitors/export", constants.GuestsDeclare, ct.Sensitive(ct.Export("so-nguoi-den-tham", s.ExportVisitors)))
+	r.post("/visitors", constants.GuestsUpdate, ct.PostData(s.CreateVisitor))
+	r.post("/visitors/:id/left", constants.GuestsUpdate, ct.Do(s.VisitorLeft))
+	r.get("/visitors/:id/files", constants.GuestsSensitive, ct.ReadID(s.VisitorFiles))
+	r.post("/visitors/:id/files", constants.GuestsSensitive, h.UploadVisitorFile)
+	r.get("/stay-history", constants.GuestsView, ct.ReadQuery(s.ListHistory))
+	r.get("/stay-history/export", constants.GuestsDeclare, ct.Sensitive(ct.Export("lich-su-o", s.ExportHistory)))
+	r.get("/data-requests", constants.GuestsSensitive, ct.ReadQuery(s.ListDataRequests))
+	r.get("/data-requests/notice", constants.GuestsView, ct.Read(s.PrivacyNotice))
+	r.post("/data-requests", constants.GuestsUpdate, ct.Sensitive(ct.Post(s.CreateDataRequest)))
+	r.post("/data-requests/:id", constants.GuestsUpdate, ct.Sensitive(ct.PostID(s.UpdateDataRequest)))
 	r.get("/declarations", constants.GuestsView, ct.ReadQuery(s.ListDeclarations))
 	r.get("/declarations/print", constants.GuestsView, ct.ReadQuery(s.GuestRegister))
 	r.get("/declarations/export", constants.GuestsDeclare, ct.Sensitive(ct.ExportDays("khai-bao-luu-tru", func(c *gin.Context, a actor, _ []day.Day) ([]byte, error) { return s.ExportDeclarations(c, a, "", "") })))
@@ -197,6 +227,13 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	}, "from", "to")))
 	r.get("/declarations/form", constants.GuestsDeclare, ct.Sensitive(ct.ReadQuery(s.OfficialForm)))
 	r.get("/declarations/form/word", constants.GuestsDeclare, ct.Sensitive(ct.Word("phieu-khai-bao", s.ExportOfficialForm)))
+	r.get("/declarations/portal", constants.GuestsDeclare, ct.Sensitive(ct.ReadQuery(s.PortalGuests)))
+	r.get("/declarations/portal/file", constants.GuestsDeclare, ct.Sensitive(ct.Export("khai-bao-cong-bca", s.ExportPortal)))
+	r.post("/declarations/declared", constants.GuestsDeclare, ct.Post(func(c ctx, a actor, in struct {
+		IDs []int64 `json:"ids" binding:"required,min=1,max=500,unique"`
+	}) error {
+		return s.DeclareMany(c, a, in.IDs)
+	}))
 	r.post("/declarations/:id", constants.GuestsDeclare, ct.PostID(func(c ctx, a actor, id int64, in struct {
 		Ref string `json:"ref" binding:"max=100"`
 	}) error {
@@ -271,6 +308,10 @@ func New(cfg *config.Config, s *service.Service) (*gin.Engine, []Route) {
 	r.get("/settings/email", constants.SettingsManage, ct.Read(s.EmailStatus))
 	r.post("/settings/email/test", constants.SettingsManage, ct.Post(s.TestEmail))
 	r.put("/settings", constants.SettingsManage, ct.Post(s.SaveSettings))
+	r.get("/contract-settings", constants.SettingsManage, ct.Sensitive(ct.Read(s.ContractSettings)))
+	r.put("/contract-settings", constants.SettingsManage, ct.Sensitive(ct.Post(s.SaveContractSettings)))
+	r.get("/confirm-settings", constants.SettingsManage, ct.Read(s.ConfirmSettings))
+	r.put("/confirm-settings", constants.SettingsManage, ct.Post(s.SaveConfirmSettings))
 	r.get("/guest-info", constants.SettingsManage, ct.Read(s.GuestInfo))
 	r.put("/guest-info", constants.SettingsManage, ct.Post(s.SaveGuestInfo))
 	r.get("/message-templates", constants.SettingsManage, ct.Read(s.ListTemplates))

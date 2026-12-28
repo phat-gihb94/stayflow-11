@@ -1,4 +1,4 @@
-import { IconCheck, IconClock, IconExternalLink, IconFileSpreadsheet, IconFileText, IconHome, IconNotebook, IconPrinter, IconWorld } from "@tabler/icons-react";
+import { IconCheck, IconClock, IconExternalLink, IconFileSpreadsheet, IconFileText, IconFileUpload, IconHome, IconNotebook, IconPrinter, IconWorld } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Chips, Search } from "@/components/filters";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useForm } from "@/contexts/FormContext";
 import { DeclarePopup, OfficialForm, PORTAL } from "@/features/declare-popup";
+import { PortalPopup } from "@/features/portal-popup";
 import { useAction, useApi } from "@/features/useApi";
 import { useFilters } from "@/hooks/useFilters";
 import { addDays, country, date, dateTime, today } from "@/lib/format";
@@ -31,6 +32,7 @@ export default function DeclarationsPage() {
   const f = useFilters();
   const state = f.get("status") || "PENDING", who = f.get("who");
   const [item, setItem] = useState<Declaration | null>(null);
+  const [portal, setPortal] = useState(false);
   const query = useApi<Declarations>("/declarations", { ...f.list, status: state, who });
   const { can } = useAuth();
   const open = useForm();
@@ -48,10 +50,9 @@ export default function DeclarationsPage() {
     <Page title="Khai báo lưu trú" guide="declarations" actions={exportable && <>
       <Button variant="outline" onClick={paper}><IconFileText />Phiếu NA17, CT14</Button>
       <Button variant="outline" onClick={() => range("In sổ khách lưu trú", "Bản in mở ở tab mới, gồm mọi khách đã đến trong khoảng ngày.", "In", async (v) => { window.open(`/print/register?from=${v.from}&to=${v.to}`, "_blank", "noopener"); })}><IconPrinter />In sổ khách</Button>
-      <Button variant="outline" onClick={() => range("Sổ khách lưu trú", "Danh sách mọi khách đã đến trong khoảng ngày, cả đã khai và chưa khai.", "Tải Excel", (v) => api.download("/declarations/register", v))}><IconNotebook />Sổ khách lưu trú</Button>
-      <Button disabled={download.isPending} onClick={() => download.mutate(() => api.download("/declarations/export"))}><IconFileSpreadsheet />Xuất Excel</Button></>}>
-      <div className="flex flex-wrap items-center justify-between gap-3"><Chips label="Trạng thái" value={state} onChange={(v) => f.set({ status: v })} options={[{ value: "PENDING", label: "Chưa khai báo", icon: IconClock }, { value: "DECLARED", label: "Đã khai báo", icon: IconCheck }]} /><Button variant="link" asChild><a href={PORTAL} target="_blank" rel="noreferrer">Mở cổng khai báo của Bộ Công an<IconExternalLink /></a></Button></div>
-      <div className="flex flex-wrap gap-3"><Chips label="Loại khách" value={who} onChange={(v) => f.set({ who: v })} options={[{ value: "", label: `Tất cả (${all})` }, { value: "FOREIGN", label: `Nước ngoài (${foreigners})`, icon: IconWorld }, { value: "VN", label: `Việt Nam (${all - foreigners})`, icon: IconHome }]} /><Search value={f.get("search")} onChange={f.search} placeholder="Tên khách, phòng, mã hồ sơ" /></div>
+      <Button variant="outline" onClick={() => range("Sổ khách lưu trú", "Danh sách mọi khách đã đến trong khoảng ngày, cả đã khai và chưa khai.", "Tải Excel", (v) => api.download("/declarations/register", v))}><IconNotebook />Sổ khách lưu trú</Button></>}>
+      <div className="flex flex-wrap items-center justify-between gap-3"><Chips label="Trạng thái" value={state} onChange={(v) => f.set({ status: v })} options={[{ value: "PENDING", label: "Chưa khai báo", icon: IconClock }, { value: "DECLARED", label: "Đã khai báo", icon: IconCheck }]} /><div className="flex flex-wrap items-center gap-2"><Button variant="link" asChild><a href={PORTAL} target="_blank" rel="noreferrer">Mở cổng khai báo của Bộ Công an<IconExternalLink /></a></Button>{exportable && <Button onClick={() => setPortal(true)}><IconFileUpload />File cho cổng</Button>}</div></div>
+      <div className="flex flex-wrap gap-3"><Chips label="Loại khách" value={who} onChange={(v) => f.set({ who: v })} options={[{ value: "", label: `Tất cả (${all})` }, { value: "FOREIGN", label: `Nước ngoài (${foreigners})`, icon: IconWorld }, { value: "VN", label: `Việt Nam (${all - foreigners})`, icon: IconHome }]} /><Search value={f.get("search")} onChange={f.search} placeholder="Tên khách, phòng, mã hồ sơ" />{exportable && <Button className="sm:ml-auto" variant="outline" disabled={download.isPending} onClick={() => download.mutate(() => api.download("/declarations/export"))}><IconFileSpreadsheet />Xuất Excel</Button>}</div>
       <Panel flush><PagedTable query={query} filters={f} rowKey={(r) => r.id} empty={who ? "Không có khách nào thuộc nhóm này." : pending ? "Mọi khách đã đến đều được khai báo." : "Chưa có khách nào được khai báo."} columns={[
         { head: "Khách", cell: (r) => <Link className="font-medium text-primary underline-offset-4 hover:underline" to={`/manage/guests/${r.guest_id}`}>{r.guest.full_name}</Link> },
         { head: "Quốc tịch", cell: (r) => country(r.guest.nationality) }, { head: "Phòng", cell: (r) => <b>{r.room_number}</b> }, { head: "Đến lúc", cell: (r) => dateTime(r.arrived_at) }, { head: "Dự kiến đi", cell: (r) => date(r.check_out) },
@@ -62,6 +63,7 @@ export default function DeclarationsPage() {
         ] : [{ head: "Khai lúc", cell: (r: Declaration) => dateTime(r.declared_at) }, { head: "Người khai", cell: (r: Declaration) => r.declared_by_name ?? "–" }, { head: "Mã đặt phòng", cell: (r: Declaration) => <Link className="text-primary underline-offset-4 hover:underline" to={`/manage/bookings/${r.booking_id}`}>{r.code}</Link> }, { head: "Mã hồ sơ Bộ Công an", cell: (r: Declaration) => r.declaration_ref || <span className="text-muted-foreground">Chưa ghi</span> },
           { head: "", right: true, cell: (r: Declaration) => can("guests:declare") && <span className="flex justify-end gap-2">{exportable && <OfficialForm d={r} small />}<Button size="sm" variant="outline" onClick={() => setCode(r)}>{r.declaration_ref ? "Sửa mã" : "Ghi mã"}</Button></span> }]),
       ]} /></Panel>
+      {portal && <PortalPopup onClose={() => setPortal(false)} />}
       <DeclarePopup item={item} onClose={() => setItem(null)} onDeclared={declare} />
     </Page>
   );

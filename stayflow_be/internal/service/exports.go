@@ -102,7 +102,7 @@ func (s *Service) ExportDeclarations(ctx context.Context, actor *Actor, from, to
 		return nil, err
 	}
 	notes := func(form string) []string {
-		return []string{"Người thông báo: " + actor.FullName + ". Các cột theo " + form + ". Đây không phải file mẫu của cổng: khi tải lên tbltkbtt.bocongan.gov.vn, hãy chép sang file mẫu lấy trong tài khoản của cơ sở."}
+		return []string{"Người thông báo: " + actor.FullName + ". Các cột theo " + form + ". File này để đối chiếu và lưu. Muốn tải lên tbltkbtt.bocongan.gov.vn thì dùng nút File cho cổng ở màn Khai báo lưu trú."}
 	}
 	sign := []string{"Người thông báo", "Chủ cơ sở lưu trú"}
 	vn := sheet{name: "Khách Việt Nam", title: "THÔNG BÁO LƯU TRÚ – CÔNG DÂN VIỆT NAM", notes: notes("mẫu CT14, Thông tư 116/2026/TT-BCA"), sign: sign, cols: []column{{name: "STT", width: 6, center: true}, {name: "Họ và tên", width: 25}, {name: "Ngày sinh", width: 12}, {name: "Giới tính", width: 9, center: true},
@@ -174,14 +174,14 @@ func (s *Service) ExportGuests(ctx context.Context, actor *Actor, f SearchFilter
 	t := sheet{name: "Hồ sơ khách", title: "DANH SÁCH KHÁCH LƯU TRÚ", subtitle: describe(count(len(rows), "khách"), searched(f.Search)),
 		notes: []string{"File có thông tin cá nhân. Chỉ gửi cho người có trách nhiệm và xóa khi dùng xong."},
 		cols: []column{{name: "STT", width: 6, center: true}, {name: "Họ và tên", width: 25}, {name: "Giới tính", width: 9, center: true}, {name: "Ngày sinh", width: 12}, {name: "Quốc tịch", width: 10, center: true},
-			{name: "Loại giấy tờ", width: 16}, {name: "Số giấy tờ", width: 16, center: true}, {name: "Loại thị thực / thẻ tạm trú", width: 16}, {name: "Hạn tạm trú", width: 12}, {name: "Số điện thoại", width: 14, center: true},
+			{name: "Loại giấy tờ", width: 16}, {name: "Số giấy tờ", width: 16, center: true}, {name: "Ngày cấp", width: 12}, {name: "Nơi cấp", width: 22}, {name: "Giấy tờ hết hạn", width: 12}, {name: "Địa chỉ thường trú", width: 30}, {name: "Loại thị thực / thẻ tạm trú", width: 16}, {name: "Hạn tạm trú", width: 12}, {name: "Số điện thoại", width: 14, center: true},
 			{name: "Email", width: 25}, {name: "Biển số xe", width: 13, center: true}, {name: "Số lần ở", width: 9, center: true}, {name: "Ghi chú", width: 26}}}
 	for i, g := range rows {
 		number, err := s.unseal(g.IDNumberEnc, idContext)
 		if err != nil {
 			return nil, err
 		}
-		t.rows = append(t.rows, []any{i + 1, g.FullName, genderVN[g.Gender], g.DateOfBirth, g.Nationality, idTypeVN[g.IDType], number, g.ResidencePermitType, g.ResidencePermitExpiry, g.Phone,
+		t.rows = append(t.rows, []any{i + 1, g.FullName, genderVN[g.Gender], g.DateOfBirth, g.Nationality, idTypeVN[g.IDType], number, g.IDIssuedOn, g.IDIssuedBy, g.IDExpiry, g.PermanentAddress, g.ResidencePermitType, g.ResidencePermitExpiry, g.Phone,
 			g.Email, g.LicensePlate, g.StayCount, g.Notes})
 	}
 	b, err := s.newBook(ctx, actor)

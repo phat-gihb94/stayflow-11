@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
+	"strconv"
 
 	repo "github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/repository"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/apperr"
@@ -57,8 +59,52 @@ func monthCharge(price int64, tiers []Tier, checkIn, checkOut, month day.Day) (n
 	return nights, percent, (price*percent + 50) / 100
 }
 
-func roomItem(b repo.Booking, tiers []Tier, month day.Day) (item, bool) {
-	nights, percent, amount := monthCharge(*b.MonthlyPrice, tiers, b.CheckIn, b.CheckOut, month)
+// rentAt là giá thuê của tháng chứa month. Phụ lục đổi giá từ một tháng về sau, nên tháng trước đó vẫn tính giá cũ.
+// renewals xếp mới nhất đứng đầu.
+func rentAt(b repo.Booking, renewals []repo.BookingRenewal, month day.Day) int64 {
+	price := *b.MonthlyPrice
+	for _, r := range renewals {
+		if r.CancelledAt == nil && r.NewPrice != r.OldPrice && r.PriceFrom > month.MonthStart() {
+			price = r.OldPrice
+		}
+	}
+	return price
+}
+
+var billedMonth = regexp.MustCompile(`tháng (\d{2})/(\d{4})(?: \((\d+) đêm, \d+%\))?`)
+
+// extraRent: tháng trả phòng đã lập phiếu theo số đêm cũ, sau đó khách ở thêm. Trả về phần còn thiếu của các tháng trước before.
+func extraRent(b repo.Booking, tiers []Tier, renewals []repo.BookingRenewal, billed []repo.BilledRentRow, before day.Day) (out []item) {
+	type done struct {
+		nights int
+		amount int64
+	}
+	months := map[day.Day]done{}
+	for _, r := range billed {
+		m := billedMonth.FindStringSubmatch(r.Description)
+		if m == nil {
+			continue
+		}
+		month := day.Day(m[2] + "-" + m[1] + "-01")
+		n, _ := strconv.Atoi(m[3]) // biểu thức chỉ nhận chữ số
+		if m[3] == "" {
+			n = 31 // không ghi số đêm là đã tính trọn tháng
+		}
+		d := months[month]
+		months[month] = done{max(d.nights, n), d.amount + r.Amount}
+	}
+	for month := b.CheckIn.MonthStart(); month < before; month = month.NextMonth() {
+		d, ok := months[month]
+		nights, percent, amount := monthCharge(rentAt(b, renewals, month), tiers, b.CheckIn, b.CheckOut, month)
+		if more := amount - d.amount; ok && nights > d.nights && more > 0 {
+			out = append(out, item{Type: "ROOM", Description: fmt.Sprintf("Tiền phòng ở thêm tháng %s (%d đêm, %d%%)", month.VN()[3:], nights, percent), Quantity: 1, UnitPrice: more, Amount: more})
+		}
+	}
+	return
+}
+
+func roomItem(b repo.Booking, tiers []Tier, renewals []repo.BookingRenewal, month day.Day) (item, bool) {
+	nights, percent, amount := monthCharge(rentAt(b, renewals, month), tiers, b.CheckIn, b.CheckOut, month)
 	if nights == 0 {
 		return item{}, false
 	}

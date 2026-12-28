@@ -44,6 +44,9 @@ type Booking struct {
 	ThankedAt        *time.Time `json:"thanked_at"`
 	ThanksTries      int32      `json:"thanks_tries"`
 	ThanksTriedAt    *time.Time `json:"thanks_tried_at"`
+	ConfirmSentAt    *time.Time `json:"confirm_sent_at"`
+	ConfirmSentVia   string     `json:"confirm_sent_via"`
+	ConfirmSentBy    *int64     `json:"confirm_sent_by"`
 }
 
 type BookingChange struct {
@@ -76,20 +79,42 @@ type BookingFee struct {
 }
 
 type BookingGuest struct {
-	ID             int64      `json:"id"`
-	BookingID      int64      `json:"booking_id"`
-	GuestID        int64      `json:"guest_id"`
-	ArrivedAt      *time.Time `json:"arrived_at"`
-	LeftAt         *time.Time `json:"left_at"`
-	DeclaredAt     *time.Time `json:"declared_at"`
-	DeclaredBy     *int64     `json:"declared_by"`
-	DeclarationRef string     `json:"declaration_ref"`
+	ID                int64      `json:"id"`
+	BookingID         int64      `json:"booking_id"`
+	GuestID           int64      `json:"guest_id"`
+	ArrivedAt         *time.Time `json:"arrived_at"`
+	LeftAt            *time.Time `json:"left_at"`
+	DeclaredAt        *time.Time `json:"declared_at"`
+	DeclaredBy        *int64     `json:"declared_by"`
+	DeclarationRef    string     `json:"declaration_ref"`
+	PermitRemindedAt  *time.Time `json:"permit_reminded_at"`
+	PermitRemindedFor *day.Day   `json:"permit_reminded_for"`
+	PermitRemindedBy  *int64     `json:"permit_reminded_by"`
 }
 
 type BookingNight struct {
 	BookingID int64   `json:"booking_id"`
 	Date      day.Day `json:"date"`
 	Price     int64   `json:"price"`
+}
+
+type BookingRenewal struct {
+	ID           int64      `json:"id"`
+	BookingID    int64      `json:"booking_id"`
+	Number       int32      `json:"number"`
+	SignDate     day.Day    `json:"sign_date"`
+	RoomNumber   string     `json:"room_number"`
+	OldCheckOut  day.Day    `json:"old_check_out"`
+	NewCheckOut  day.Day    `json:"new_check_out"`
+	OldPrice     int64      `json:"old_price"`
+	NewPrice     int64      `json:"new_price"`
+	PriceFrom    day.Day    `json:"price_from"`
+	OldDeposit   int64      `json:"old_deposit"`
+	NewDeposit   int64      `json:"new_deposit"`
+	SignedFileID *string    `json:"signed_file_id"`
+	CreatedBy    *int64     `json:"created_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	CancelledAt  *time.Time `json:"cancelled_at"`
 }
 
 type BookingRequest struct {
@@ -148,9 +173,51 @@ type ConfigValue struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+type ConfirmTemplate struct {
+	ID         int32  `json:"id"`
+	TitleVi    string `json:"title_vi"`
+	TitleEn    string `json:"title_en"`
+	GreetingVi string `json:"greeting_vi"`
+	GreetingEn string `json:"greeting_en"`
+	ClosingVi  string `json:"closing_vi"`
+	ClosingEn  string `json:"closing_en"`
+	CancelVi   string `json:"cancel_vi"`
+	CancelEn   string `json:"cancel_en"`
+	Version    int32  `json:"version"`
+}
+
+type ContractSetting struct {
+	ID              int32    `json:"id"`
+	OwnerName       string   `json:"owner_name"`
+	OwnerIDEnc      []byte   `json:"-"`
+	OwnerIDIssuedOn *day.Day `json:"owner_id_issued_on"`
+	OwnerIDIssuedBy string   `json:"owner_id_issued_by"`
+	OwnerAddress    string   `json:"owner_address"`
+	TermsVi         string   `json:"terms_vi"`
+	TermsEn         string   `json:"terms_en"`
+	Version         int32    `json:"version"`
+}
+
 type Counter struct {
 	Key   string `json:"key"`
 	Value int64  `json:"value"`
+}
+
+type DataRequest struct {
+	ID           int64      `json:"id"`
+	GuestID      *int64     `json:"guest_id"`
+	PersonName   string     `json:"person_name"`
+	Contact      string     `json:"contact"`
+	Kind         string     `json:"kind"`
+	ReceivedDate day.Day    `json:"received_date"`
+	Note         string     `json:"note"`
+	AckedAt      *time.Time `json:"acked_at"`
+	Extended     bool       `json:"extended"`
+	DoneAt       *time.Time `json:"done_at"`
+	DoneBy       *int64     `json:"done_by"`
+	Result       string     `json:"result"`
+	Version      int32      `json:"version"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 type DepositEntry struct {
@@ -198,6 +265,7 @@ type File struct {
 	RoomID    *int64    `json:"room_id"`
 	SiteSlot  *string   `json:"site_slot"`
 	PostID    *int64    `json:"post_id"`
+	VisitorID *int64    `json:"visitor_id"`
 }
 
 type Guest struct {
@@ -223,6 +291,10 @@ type Guest struct {
 	VisaIssuedBy          string    `json:"visa_issued_by"`
 	EntryDate             *day.Day  `json:"entry_date"`
 	EntryGate             string    `json:"entry_gate"`
+	IDIssuedOn            *day.Day  `json:"id_issued_on"`
+	IDIssuedBy            string    `json:"id_issued_by"`
+	IDExpiry              *day.Day  `json:"id_expiry"`
+	PermanentAddress      string    `json:"permanent_address"`
 }
 
 type GuestInfo struct {
@@ -333,6 +405,7 @@ type MessageTemplate struct {
 	BodyVi   string `json:"body_vi"`
 	BodyEn   string `json:"body_en"`
 	Position int32  `json:"position"`
+	UsedFor  string `json:"used_for"`
 }
 
 type MeterReading struct {
@@ -652,4 +725,19 @@ type UtilityBill struct {
 	Amount    int64     `json:"amount"`
 	ExpenseID *int64    `json:"expense_id"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type Visitor struct {
+	ID           int64      `json:"id"`
+	BookingID    int64      `json:"booking_id"`
+	RoomID       int64      `json:"room_id"`
+	FullName     string     `json:"full_name"`
+	IDType       string     `json:"id_type"`
+	IDNumberEnc  []byte     `json:"-"`
+	IDNumberHash string     `json:"-"`
+	Phone        string     `json:"phone"`
+	Notes        string     `json:"notes"`
+	ArrivedAt    time.Time  `json:"arrived_at"`
+	LeftAt       *time.Time `json:"left_at"`
+	RecordedBy   *int64     `json:"recorded_by"`
 }

@@ -61,10 +61,10 @@ export function IdPhotos({ values, set, onPick }: { values: Values; set: (v: Val
 }
 
 /** Gửi ảnh sau khi đã có hồ sơ. Ảnh lỗi không làm hỏng việc lưu khách hay đặt phòng, chỉ báo để tải lại. */
-export async function uploadIdPhotos(guestId: number, values: Values) {
+export async function uploadIdPhotos(id: number, values: Values, base = "/guests") {
   for (const k of SIDES) {
     const photo: Photo | undefined = values.photos?.[k];
     if (!photo) continue;
-    try { await api.upload(`/guests/${guestId}/files`, photo.file, k); URL.revokeObjectURL(photo.url); } catch (e) { toast.error(`Đã lưu khách, nhưng chưa tải được ảnh "${sideNames(values.id_type)[k]}": ${(e as Error).message} Hãy mở hồ sơ khách để tải lại.`, { duration: 12_000 }); }
+    try { await api.upload(`${base}/${id}/files`, photo.file, k); URL.revokeObjectURL(photo.url); } catch (e) { toast.error(`Đã lưu, nhưng chưa tải được ảnh "${sideNames(values.id_type)[k]}": ${(e as Error).message} ${base === "/guests" ? "Hãy mở hồ sơ khách để tải lại." : "Hãy bấm Ảnh ở dòng vừa ghi để tải lại."}`, { duration: 12_000 }); }
   }
 }

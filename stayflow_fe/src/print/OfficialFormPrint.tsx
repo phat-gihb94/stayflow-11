@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Loaded } from "@/components/page";
 import { useAction, useApi } from "@/features/useApi";
-import { PrintPage } from "@/print/kit";
+import { PrintPage, toolButton } from "@/print/kit";
 import { api } from "@/services/api";
 
 // Chữ và bố cục giữ đúng mẫu gốc của Bộ Công an (stayflow_be/internal/forms/*.docx). Đổi mẫu thì đổi cả hai nơi.
@@ -78,7 +78,7 @@ export default function OfficialFormPrint() {
   return (
     <PrintPage title={ct ? "Phiếu thông báo lưu trú CT14" : "Phiếu khai báo tạm trú NA17"} size={ct ? "A4" : "A4 landscape"} margin={ct ? "20mm 15mm 20mm 30mm" : "20mm 20mm 18mm"} back="/manage/declarations"
       note="Ô còn chấm là chỗ chưa có thông tin. Phần người khai và công an nhận phiếu điền ở Cấu hình, Thông số hệ thống. Kiểm tra lại trước khi ký."
-      tools={<button className="inline-flex h-10 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60" disabled={download.isPending || !query.data} onClick={() => download.mutate(() => api.download("/declarations/form/word", params))}><IconFileTypeDocx className="size-4.5" />Tải Word</button>}>
+      tools={<button className={toolButton} disabled={download.isPending || !query.data} onClick={() => download.mutate(() => api.download("/declarations/form/word", params))}><IconFileTypeDocx className="size-4.5" />Tải Word</button>}>
       <Loaded query={query}>{(d) => (d.form === "CT14" ? <Ct14 d={d} /> : <Na17 d={d} />)}</Loaded>
     </PrintPage>
   );

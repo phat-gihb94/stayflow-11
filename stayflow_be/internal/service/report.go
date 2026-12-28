@@ -154,7 +154,8 @@ type Dashboard struct {
 	Overdue     int                        `json:"overdue_stays"`
 	Undeclared  int                        `json:"undeclared"`
 	NewRequests int64                      `json:"new_requests"`
-	Permits     []repo.ExpiringPermitsRow  `json:"expiring_permits,omitempty"`
+	Permits     []Permit                   `json:"permits,omitempty"`       // khách cần nhắc hạn tạm trú hôm nay
+	DataAsks    []DataRequest              `json:"data_requests,omitempty"` // yêu cầu về dữ liệu cá nhân đang chờ
 	Maintenance []repo.ListMaintenancesRow `json:"maintenance,omitempty"`
 	LowStock    []repo.ListProductsRow     `json:"low_stock,omitempty"`
 	Receivables *repo.ReceivablesRow       `json:"receivables,omitempty"`
@@ -220,7 +221,10 @@ func (s *Service) GetDashboard(ctx context.Context, actor *Actor) (*Dashboard, e
 		d.Undeclared = int(n.Total)
 	}
 	if actor.Can("guests:sensitive") {
-		d.Permits, err = s.q.ExpiringPermits(ctx, today.Add(cfg.days("notice.permit_days")))
+		list, err := s.ListPermits(ctx, actor, Query{Page: Page{Limit: 100}, Status: "REMIND"})
+		keep(err)
+		d.Permits = list.Items
+		d.DataAsks, err = s.openDataRequests(ctx)
 		keep(err)
 	}
 	if actor.Can("maintenance:view") {

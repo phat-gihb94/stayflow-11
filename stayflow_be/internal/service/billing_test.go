@@ -1,7 +1,9 @@
 package service
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	repo "github.com/thinhldh-skyf/stayflow-11/stayflow_be/internal/repository"
 	"github.com/thinhldh-skyf/stayflow-11/stayflow_be/pkg/day"
@@ -57,6 +59,49 @@ func TestVND(t *testing.T) {
 	for n, want := range map[int64]string{0: "0 ₫", 999: "999 ₫", 4_500_000: "4.500.000 ₫", -12_000: "-12.000 ₫"} {
 		if vnd(n) != want {
 			t.Errorf("%d → %s", n, vnd(n))
+		}
+	}
+}
+
+// Phụ lục đổi giá từ tháng 8, khách ở thêm sau khi phiếu tháng 7 đã lập theo số đêm cũ.
+func TestRentAfterRenewal(t *testing.T) {
+	price := int64(9_000_000)
+	b := repo.Booking{CheckIn: "2027-01-10", CheckOut: "2028-07-10", MonthlyPrice: &price}
+	now := time.Now()
+	renewals := []repo.BookingRenewal{ // mới nhất đứng đầu
+		{OldPrice: 9_000_000, NewPrice: 9_500_000, PriceFrom: "2028-08-01", CancelledAt: &now},
+		{OldPrice: 8_500_000, NewPrice: 9_000_000, PriceFrom: "2028-02-01"},
+		{OldPrice: 8_000_000, NewPrice: 8_500_000, PriceFrom: "2027-08-01"},
+	}
+	for month, want := range map[day.Day]int64{"2027-07-01": 8_000_000, "2027-07-31": 8_000_000, "2027-08-01": 8_500_000, "2028-01-15": 8_500_000, "2028-02-01": 9_000_000, "2028-09-01": 9_000_000} {
+		if got := rentAt(b, renewals, month); got != want {
+			t.Errorf("giá tháng %s: %d, cần %d", month, got, want)
+		}
+	}
+	tiers := []Tier{{7, 25}, {14, 50}, {21, 75}}
+	billed := []repo.BilledRentRow{{Description: "Tiền phòng tháng 06/2027", Amount: 8_000_000}, {Description: "Tiền phòng tháng 07/2027 (9 đêm, 50%)", Amount: 4_000_000}}
+	more := extraRent(b, tiers, renewals, billed, "2027-08-01")
+	if len(more) != 1 || more[0].Amount != 4_000_000 || more[0].Description != "Tiền phòng ở thêm tháng 07/2027 (31 đêm, 100%)" {
+		t.Fatal("phần ở thêm của tháng 7:", more)
+	}
+	billed = append(billed, repo.BilledRentRow{Description: more[0].Description, Amount: more[0].Amount})
+	if again := extraRent(b, tiers, renewals, billed, "2027-09-01"); len(again) != 0 {
+		t.Fatal("đã tính rồi mà tính lại:", again)
+	}
+}
+
+func TestPriceMonths(t *testing.T) {
+	for _, c := range []struct {
+		out    day.Day
+		billed []day.Day
+		want   string
+	}{{"2027-07-10", nil, "[2027-07-01 2027-08-01]"}, {"2027-07-01", nil, "[2027-07-01]"}, {"2027-07-10", []day.Day{"2027-07-01"}, "[2027-08-01]"}, {"2027-07-01", []day.Day{"2027-07-01"}, "[2027-08-01]"}} {
+		billed := map[day.Day]time.Time{}
+		for _, m := range c.billed {
+			billed[m] = time.Now()
+		}
+		if got := fmt.Sprint(priceMonths(c.out, billed)); got != c.want {
+			t.Errorf("%s %v: %s, cần %s", c.out, c.billed, got, c.want)
 		}
 	}
 }
